@@ -5,11 +5,12 @@ import AppKit
 // hoặc không dùng (ẩn hẳn). Nút Cài đặt luôn có ở cuối thanh công cụ. Mỗi cột tối đa 3 nút.
 
 enum NotchAction: String, CaseIterable, Codable, Identifiable {
-    case keepAwake, usage, vietQR, chirp, lyrics, headphones, cleanKeyboard, quit
+    case rai, keepAwake, usage, vietQR, chirp, lyrics, headphones, cleanKeyboard, quit
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .rai: return L("Hỏi Rái", "Ask Rái")
         case .keepAwake: return L("Giữ máy thức", "Keep awake")
         case .usage: return L("Mức dùng Claude", "Claude usage")
         case .vietQR: return L("Mã QR nhận tiền", "Bank QR")
@@ -23,6 +24,7 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .rai: return "text.bubble"
         case .keepAwake: return "cup.and.saucer"
         case .usage: return "gauge.with.dots.needle.33percent"
         case .vietQR: return "qrcode"
@@ -47,6 +49,7 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
 
     @MainActor func perform(model: NotchModel?) {
         switch self {
+        case .rai: RaiAssistant.shared.toggle()
         case .keepAwake: KeepAwakeMenu.shared.pop()
         case .usage:
             if ClaudeUsageAPI.shared.enabled || ClaudeUsage.shared.hasData {
@@ -73,7 +76,7 @@ struct NotchLayout: Codable, Equatable {
 
     var left: [NotchAction] = []
     var right: [NotchAction] = []
-    var toolbar: [NotchAction] = [.usage, .keepAwake, .chirp]
+    var toolbar: [NotchAction] = [.rai, .usage, .keepAwake, .chirp]
 
     static let standard = NotchLayout()
 

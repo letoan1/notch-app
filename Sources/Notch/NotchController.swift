@@ -110,6 +110,8 @@ final class NotchController {
 
     private let settings = SettingsStore.shared
     private let hotKey = HotKey()
+    /// Phím tắt gọi Rái (trợ lý), id riêng để không lẫn với phím mở notch.
+    private let raiHotKey = HotKey(id: 2)
     private var cancellables = Set<AnyCancellable>()
     /// Menu chuột phải đang mở: giữ notch, không thu lại (thu lại sẽ đóng menu).
     private var menuTracking = false
@@ -182,6 +184,7 @@ final class NotchController {
         hotKey.onPress = { [weak self] in
             MainActor.assumeIsolated { self?.toggleFromHotkey() }
         }
+        setUpRai()
         for (name, tracking) in [(NSMenu.didBeginTrackingNotification, true),
                                  (NSMenu.didEndTrackingNotification, false)] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -318,6 +321,69 @@ final class NotchController {
         }
     }
 
+    // MARK: - Rái
+
+    private func setUpRai() {
+        let rai = RaiAssistant.shared
+        raiHotKey.onPress = { [weak self] in
+            MainActor.assumeIsolated { self?.raiFromHotkey() }
+        }
+        rai.$hotkey.receive(on: DispatchQueue.main).sink { [weak self] key in
+            MainActor.assumeIsolated {
+                if let (code, mods) = key.carbon { self?.raiHotKey.register(keyCode: code, modifiers: mods) }
+                else { self?.raiHotKey.unregister() }
+            }
+        }.store(in: &cancellables)
+        // Mở: panel nhận bàn phím ngay (ô hỏi có focus). Đóng: trả bàn phím, mở bằng phím tắt thì thu notch.
+        rai.$panelOpen.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.active != nil else { return }
+                if RaiAssistant.shared.panelOpen {
+                    self.updateKeyFocus()
+                    if self.model.expanded { self.panel.makeKey() }
+                } else if self.model.expanded, self.pinned {
+                    self.setExpanded(false)
+                }
+                self.tick()
+            }
+        }.store(in: &cancellables)
+        rai.collapseNotch = { [weak self] in
+            guard let self, self.active != nil, self.model.expanded else { return }
+            self.setExpanded(false)
+        }
+        // Bấm sang app khác (panel mất key) thì đóng Rái; notch thu theo chuột như thường.
+        NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: nil,
+                                               queue: .main) { note in
+            MainActor.assumeIsolated {
+                guard note.object is NotchPanel, RaiAssistant.shared.panelOpen else { return }
+                RaiAssistant.shared.close()
+            }
+        }
+    }
+
+    /// Phím tắt Rái: đọc đoạn đang chọn trước (khi app kia còn giữ bàn phím), rồi mở notch.
+    private func raiFromHotkey() {
+        let rai = RaiAssistant.shared
+        if model.expanded, rai.panelOpen {
+            rai.close()
+            if model.expanded { setExpanded(false) }
+            return
+        }
+        Task { @MainActor [weak self] in
+            let grab = await SelectionGrabber.grab()
+            guard let self else { return }
+            if !self.model.expanded {
+                self.activateSlotUnderMouse()
+                self.pinned = true
+                self.setExpanded(true)
+            }
+            rai.open(selection: grab.text, app: grab.app, pid: grab.pid)
+            self.updateKeyFocus()
+            self.panel.makeKey()
+            self.scheduleHover(Self.fastPoll)
+        }
+    }
+
     private func toggleFromHotkey() {
         if !model.expanded { activateSlotUnderMouse() }
         if model.expanded {
@@ -398,9 +464,11 @@ final class NotchController {
         updatePet()
         let questions = permissions.current?.questions ?? []
         let isQuestion = !questions.isEmpty
-        if model.tall != isQuestion { model.tall = isQuestion }
-        let questionHeight = Self.questionBodyHeight(questions)
-        if isQuestion, model.tallHeight != questionHeight { model.tallHeight = questionHeight }
+        // Rái cần chỗ cho câu trả lời: notch cao như thẻ câu hỏi.
+        let raiOpen = RaiAssistant.shared.panelOpen && model.expanded && permissions.current == nil
+        if model.tall != (isQuestion || raiOpen) { model.tall = isQuestion || raiOpen }
+        let questionHeight = isQuestion ? Self.questionBodyHeight(questions) : NotchModel.tallBodyHeight
+        if model.tall, model.tallHeight != questionHeight { model.tallHeight = questionHeight }
         let wantMirror = model.tab == .mirror
         if model.mirrorMode != wantMirror { model.mirrorMode = wantMirror }
         updateKeyFocus()
@@ -412,6 +480,12 @@ final class NotchController {
             return
         }
         // Menu chuột phải hoặc Quick Look đang mở: giữ notch mở (chuột rời notch để xem Quick Look là bình thường).
+        // Rái đang mở: giữ notch tới khi Esc, bấm phím tắt lại hoặc bấm sang app khác.
+        if RaiAssistant.shared.panelOpen && model.expanded {
+            lastInside = Date()
+            scheduleHover(nil)
+            return
+        }
         if menuTracking || TrayQuickLook.shared.isActive {
             lastInside = Date()
             TrayQuickLook.shared.checkClosed()
@@ -500,7 +574,8 @@ final class NotchController {
         let isQuestion = permissions.current?.questions?.isEmpty == false
         // Tab Ngân hàng có ô nhập số tiền: cho phép nhận bàn phím khi bấm vào ô, nhưng không tự giành focus.
         let bank = model.expanded && VietQRStore.shared.panelOpen
-        let wantsKey = isQuestion || (trayWantsKey && !TrayQuickLook.shared.isActive)
+        let rai = model.expanded && RaiAssistant.shared.panelOpen
+        let wantsKey = isQuestion || rai || (trayWantsKey && !TrayQuickLook.shared.isActive)
         panel.allowsKey = wantsKey
         // Quick Look đang mở (kể cả lúc còn chạy hiệu ứng hiện ra): không giành key, nếu không nó tự đóng.
         if bank, panel.isKeyWindow { keyFromBank = true }
@@ -967,6 +1042,7 @@ final class NotchController {
             pinned = false
             if VietQRStore.shared.panelOpen { VietQRStore.shared.panelOpen = false }
             if ChirpClient.shared.panelOpen { ChirpClient.shared.panelOpen = false }
+            RaiAssistant.shared.close()
             model.dropTargeted = false
             if !tray.selection.isEmpty { tray.selection = [] }
             // Đợi hiệu ứng đóng chạy xong mới đưa lịch về hôm nay (tránh vẽ lại giữa chừng).

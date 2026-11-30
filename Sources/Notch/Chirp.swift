@@ -240,7 +240,7 @@ final class ChirpClient: ObservableObject {
     func toggle() {
         withAnimation(.easeOut(duration: 0.2)) {
             panelOpen.toggle()
-            if panelOpen { VietQRStore.shared.panelOpen = false }
+            if panelOpen { VietQRStore.shared.panelOpen = false; RaiAssistant.shared.close() }
         }
         if panelOpen { Task { await sync() } }
     }

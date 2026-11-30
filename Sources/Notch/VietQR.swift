@@ -102,7 +102,10 @@ final class VietQRStore: ObservableObject {
     /// Màn hình Ngân hàng đang thay nội dung notch (mở từ nút QR trong Bố cục notch).
     @Published var panelOpen = false
 
-    func toggle() { withAnimation(.easeOut(duration: 0.2)) { panelOpen.toggle() } }
+    func toggle() {
+        withAnimation(.easeOut(duration: 0.2)) { panelOpen.toggle() }
+        if panelOpen { RaiAssistant.shared.close() }
+    }
     @Published private(set) var bin: String = UserDefaults.standard.string(forKey: "vietqr.bin") ?? ""
     @Published private(set) var name: String = UserDefaults.standard.string(forKey: "vietqr.name") ?? ""
     /// Đọc Keychain lần đầu khi cần (màn Ngân hàng), không lúc mở app: hộp thoại Keychain sẽ chặn main thread.
