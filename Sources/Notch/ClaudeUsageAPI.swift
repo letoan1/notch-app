@@ -628,6 +628,10 @@ struct AIBrandIcon: View {
             let apps = ["/Applications/ChatGPT.app"]
                 + ["com.openai.codex", "com.openai.chat"].compactMap { ws.urlForApplication(withBundleIdentifier: $0)?.path }
             search: for app in apps {
+                // Lớp tiền cảnh của icon Codex (đám mây ">_" nền trong suốt), giống logo nhỏ trong app Codex; không có thì dùng PNG có nền ô vuông.
+                if let img = Bundle(path: app + "/Contents/Resources/icon-codex.bundle")?.image(forResource: "icon_Assets/Render") {
+                    found = img; break search
+                }
                 for name in ["icon-codex-dark-color.png", "icon-codex.png", "icon-codex-light.png"] {
                     if let img = NSImage(contentsOfFile: app + "/Contents/Resources/" + name) { found = img; break search }
                 }
