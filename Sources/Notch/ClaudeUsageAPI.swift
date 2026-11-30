@@ -470,7 +470,7 @@ struct ClaudeUsagePanel: View {
                         .foregroundStyle(s.secondary).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 4)
-                Text(l.map { "\(Int((frac * 100).rounded()))%" } ?? (empty ?? "--"))
+                Text(l.map { _ in "\(Int((frac * 100).rounded()))%" } ?? (empty ?? "--"))
                     .font(.ui(11.5, weight: l == nil ? .regular : .semibold).monospacedDigit())
                     .foregroundStyle(l == nil ? s.secondary : s.text).lineLimit(1).layoutPriority(1)
             }
