@@ -864,7 +864,7 @@ struct VGLetterCard: View {
                 .background(RoundedRectangle(cornerRadius: 6).fill(Color(red: 0.91, green: 0.85, blue: 0.7)))
                 .overlay(alignment: .leading) { Capsule().fill(VG.yellow2).frame(width: 3).padding(.vertical, 4) }
                 .opacity(waiting ? 1 : 0.55)
-                ScopeLine(request: request, paper: true)
+                if request.risk != nil { RiskLine(request: request, paper: true) } else { ScopeLine(request: request, paper: true) }
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
                     Text(L("Thân, Claude", "Yours, Claude"))
@@ -881,6 +881,7 @@ struct VGLetterCard: View {
                         .buttonStyle(.plain)
                         .help(L("Đưa app đang chạy phiên này lên trước", "Bring the app running this session to the front"))
                     }
+                    DetailLink(request: request, font: .ui(11), color: VG.paperInk.opacity(0.6))
                     Spacer()
                     if waiting {
                         Button(request.kind == .plan ? L("Chưa duyệt", "Keep planning") : L("Từ chối", "Deny")) { decide(.deny) }

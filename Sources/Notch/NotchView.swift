@@ -431,16 +431,16 @@ struct ExpandedView: View {
                 QuestionCard(request: request, questions: questions,
                              answer: { permissions.answer(request, $0) },
                              dismiss: { permissions.dismiss(request) })
-                    .background {
-                        if Theme.isCassette { Corkboard().padding(.horizontal, 10).padding(.bottom, 6) }
-                        if Theme.isPixel { PixelDialogFrame().padding(.horizontal, 10).padding(.bottom, 6) }
-                        if Theme.isVanGogh {
-                            RoundedRectangle(cornerRadius: 14).fill(VG.night.opacity(0.72))
-                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(VG.yellow.opacity(0.5), lineWidth: 1.2))
-                                .padding(.horizontal, 10).padding(.bottom, 6)
-                        }
-                    }
+                    .claudeTallBackground()
                     .id(request.id)
+                    .transition(.opacity)
+            } else if let request = permissions.current, permissions.detailOpen {
+                // Màn chi tiết: diff, cả kế hoạch / lệnh, ô nhắn Claude.
+                ClaudeDetailPanel(request: request,
+                                  decide: { permissions.resolve(request, $0, message: $1) },
+                                  back: { permissions.hideDetail() })
+                    .claudeTallBackground()
+                    .id("detail-" + request.id)
                     .transition(.opacity)
             } else if let request = permissions.current {
                 Group {

@@ -27,6 +27,8 @@ final class ClaudeExtras: ObservableObject {
     @Published var usageShow: UsageShow { didSet { save(usageShow.rawValue, "claude.usageShow") } }
     /// Báo trên notch khi hạn mức 5 giờ / tuần được đặt lại.
     @Published var resetNotice: Bool { didSet { save(resetNotice, "claude.resetNotice") } }
+    /// ⌃⌥Y cho phép, ⌃⌥N từ chối thẻ đang xem (chỉ đăng ký khi có thẻ chờ).
+    @Published var keys: Bool { didSet { save(keys, "claude.keys"); PermissionCenter.active?.updateHotKeys() } }
 
     /// Âm thanh có sẵn của macOS, xếp từ nhẹ tới rõ.
     static let sounds = ["Tink", "Pop", "Purr", "Glass", "Ping", "Morse", "Hero", "Submarine"]
@@ -38,6 +40,7 @@ final class ClaudeExtras: ObservableObject {
         usageStyle = UsageStyle(rawValue: d.string(forKey: "claude.usageStyle") ?? "") ?? .ring
         usageShow = UsageShow(rawValue: d.string(forKey: "claude.usageShow") ?? "") ?? .used
         resetNotice = d.object(forKey: "claude.resetNotice") as? Bool ?? true
+        keys = d.object(forKey: "claude.keys") as? Bool ?? true
     }
 
     private func save(_ value: Any, _ key: String) { UserDefaults.standard.set(value, forKey: key) }

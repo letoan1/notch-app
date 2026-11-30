@@ -161,6 +161,10 @@ final class NotchController {
         permissions.$requests.receive(on: DispatchQueue.main).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }.store(in: &cancellables)
+        // Mở / đóng màn chi tiết của thẻ Claude: đổi chiều cao notch và quyền nhận bàn phím.
+        permissions.$detailID.receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }.store(in: &cancellables)
         // Mở / đóng từ script (kiểm thử, phím tắt bên ngoài): DistributedNotificationCenter, không phải notifyutil.
         // osascript -l JavaScript -e 'ObjC.import("Foundation"); $.NSDistributedNotificationCenter.defaultCenter
         //   .postNotificationNameObjectUserInfoDeliverImmediately("io.github.letoan1.roost.toggle", $(), $(), true)'
@@ -351,6 +355,19 @@ final class NotchController {
             guard let self, self.active != nil, self.model.expanded else { return }
             self.setExpanded(false)
         }
+        // Bấm thẻ "Rái trả lời xong": mở notch về đúng cuộc trò chuyện.
+        rai.showInNotch = { [weak self] in
+            guard let self else { return }
+            if !self.model.expanded {
+                self.activateSlotUnderMouse()
+                self.pinned = true
+                self.setExpanded(true)
+            }
+            RaiAssistant.shared.present()
+            self.updateKeyFocus()
+            self.panel.makeKey()
+            self.scheduleHover(Self.fastPoll)
+        }
         // Bấm sang app khác (panel mất key) thì đóng Rái; notch thu theo chuột như thường.
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: nil,
                                                queue: .main) { note in
@@ -464,10 +481,11 @@ final class NotchController {
         updatePet()
         let questions = permissions.current?.questions ?? []
         let isQuestion = !questions.isEmpty
-        // Rái cần chỗ cho câu trả lời: notch cao như thẻ câu hỏi.
+        // Rái cần chỗ cho câu trả lời: notch cao như thẻ câu hỏi. Màn chi tiết của thẻ Claude cũng vậy.
         let raiOpen = RaiAssistant.shared.panelOpen && model.expanded && permissions.current == nil
-        if model.tall != (isQuestion || raiOpen) { model.tall = isQuestion || raiOpen }
-        let questionHeight = isQuestion ? Self.questionBodyHeight(questions) : NotchModel.tallBodyHeight
+        let detail = permissions.detailOpen && !isQuestion
+        if model.tall != (isQuestion || raiOpen || detail) { model.tall = isQuestion || raiOpen || detail }
+        let questionHeight = isQuestion ? Self.questionBodyHeight(questions) : detail ? 252 : NotchModel.tallBodyHeight
         if model.tall, model.tallHeight != questionHeight { model.tallHeight = questionHeight }
         let wantMirror = model.tab == .mirror
         if model.mirrorMode != wantMirror { model.mirrorMode = wantMirror }
@@ -571,7 +589,7 @@ final class NotchController {
     /// Panel chỉ nhận bàn phím khi Claude hỏi (ô "Khác…") hoặc khay đang chọn file.
     private func updateKeyFocus() {
         guard active != nil else { return }
-        let isQuestion = permissions.current?.questions?.isEmpty == false
+        let isQuestion = permissions.current?.questions?.isEmpty == false || permissions.detailOpen
         // Tab Ngân hàng có ô nhập số tiền: cho phép nhận bàn phím khi bấm vào ô, nhưng không tự giành focus.
         let bank = model.expanded && VietQRStore.shared.panelOpen
         let rai = model.expanded && RaiAssistant.shared.panelOpen

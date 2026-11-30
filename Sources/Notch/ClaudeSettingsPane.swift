@@ -105,6 +105,13 @@ struct ClaudePane: View {
                 }
             }
 
+            SSection(L("Phím tắt", "Shortcuts"),
+                     note: L("Chỉ bật khi có thẻ xin quyền đang chờ, nên không chiếm tổ hợp phím lúc khác. Áp dụng cho thẻ đang xem trên notch.",
+                             "Active only while a permission card is waiting, so the keys stay free otherwise. Applies to the card shown on the notch.")) {
+                SToggleRow(icon: "keyboard", title: L("⌃⌥Y cho phép, ⌃⌥N từ chối", "⌃⌥Y allows, ⌃⌥N denies"),
+                           divider: false, isOn: $extras.keys)
+            }
+
             SSection(L("Luôn cho phép do Roost cấp", "Always allow rules granted by Roost"),
                      note: L("Luật chỉ trong phiên sẽ hết khi phiên Claude Code kết thúc nên không cần thu hồi. Thu hồi chỉ gỡ đúng chuỗi luật đó, các luật khác trong file giữ nguyên.",
                              "Session-only rules end with the Claude Code session, so there is nothing to revoke. Revoking removes only that exact rule and leaves the rest of the file alone.")) {

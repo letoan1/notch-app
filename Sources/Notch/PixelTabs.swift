@@ -838,7 +838,7 @@ struct PixelDialogCard: View {
                 }
                 .opacity(waiting ? 1 : 0.55)
                 Spacer(minLength: 0)
-                ScopeLine(request: request)
+                if request.risk != nil { RiskLine(request: request) } else { ScopeLine(request: request) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -858,6 +858,7 @@ struct PixelDialogCard: View {
                     StateBanner(state: request.state)
                 }
                 Spacer(minLength: 0)
+                DetailLink(request: request, color: PixelPalette.border.opacity(0.8))
                 if request.host != nil {
                     Button { PermissionCenter.active?.openHost(request) } label: {
                         Text(L("Mở \(request.host?.name ?? "")", "Open \(request.host?.name ?? "")"))

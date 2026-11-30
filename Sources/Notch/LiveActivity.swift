@@ -74,6 +74,8 @@ final class LiveActivityCenter: ObservableObject {
 
     /// Một timer một lần tới hạn gần nhất (gỡ thẻ đã xong / hết hạn), không chạy liên tục.
     private var timer: Timer?
+    /// Hoạt động do chính app tạo (vd. Claude chờ ở terminal): bấm vào chạy hành động này thay vì mở URL.
+    private var actions: [String: () -> Void] = [:]
 
     /// Hoạt động đang hiện trên cánh: mới bắt đầu nhất, ưu tiên cái chưa kết thúc.
     var primary: LiveActivity? {
@@ -180,7 +182,11 @@ final class LiveActivityCenter: ObservableObject {
 
     // MARK: - Gỡ
 
+    func setAction(_ id: String, _ action: @escaping () -> Void) { actions[id] = action }
+    func hasAction(_ id: String) -> Bool { actions[id] != nil }
+
     func remove(_ id: String) {
+        actions[id] = nil
         activities.removeAll { $0.id == id }
         AlertCenter.shared.dismiss(key: "push:live:" + id)
         if activities.isEmpty { panelOpen = false }
@@ -190,12 +196,13 @@ final class LiveActivityCenter: ObservableObject {
     func clearAll() {
         for a in activities { AlertCenter.shared.dismiss(key: "push:live:" + a.id) }
         activities.removeAll()
+        actions.removeAll()
         panelOpen = false
         reschedule()
     }
 
     func open(_ a: LiveActivity) {
-        if let url = a.url { NSWorkspace.shared.open(url) }
+        if let action = actions[a.id] { action() } else if let url = a.url { NSWorkspace.shared.open(url) }
     }
 
     private func reschedule() {
@@ -212,6 +219,7 @@ final class LiveActivityCenter: ObservableObject {
     private func sweep() {
         let now = Date()
         activities.removeAll { ($0.removeAt ?? $0.staleAt) <= now.addingTimeInterval(0.05) }
+        actions = actions.filter { entry in activities.contains { $0.id == entry.key } }
         if activities.isEmpty { panelOpen = false }
         reschedule()
     }
@@ -379,7 +387,7 @@ struct LivePanel: View {
             }
             Spacer(minLength: 6)
             LiveCompactText(activity: a, font: .ui(13, weight: .bold).monospacedDigit())
-            if a.url != nil {
+            if a.url != nil || center.hasAction(a.id) {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(ink.opacity(0.35))

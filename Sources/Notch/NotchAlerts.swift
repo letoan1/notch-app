@@ -66,7 +66,7 @@ struct NotchAlert: Equatable, Identifiable {
         case battery(Double)
         case symbol(String)
     }
-    enum Action: Equatable { case none, batterySettings, networkSettings, extendAwake, unlockKeyboard, grantPermission, automationSettings, open(URL) }
+    enum Action: Equatable { case none, batterySettings, networkSettings, extendAwake, unlockKeyboard, grantPermission, automationSettings, open(URL), claudeSession(String), openRai }
 
     /// Cập nhật thẻ đang hiện (cùng `key`) thì giữ id cũ để SwiftUI chỉ đổi nội dung, không thả lại.
     var id = UUID()
@@ -163,6 +163,10 @@ final class AlertCenter {
             openPrivacyPane("Privacy_Automation")
         case let .open(url):
             NSWorkspace.shared.open(url)
+        case let .claudeSession(session):
+            PermissionCenter.active?.openStalled(session)
+        case .openRai:
+            RaiAssistant.shared.showInNotch?()
         }
         hovering = false
         finish()

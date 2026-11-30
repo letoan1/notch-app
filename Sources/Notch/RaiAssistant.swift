@@ -137,6 +137,13 @@ enum SelectionGrabber {
 
 // MARK: - Trợ lý
 
+/// Một lượt hỏi đáp đã xong (hiện lại phía trên khi hỏi tiếp).
+struct RaiTurn: Identifiable {
+    let id = UUID()
+    let asked: String
+    let answer: String
+}
+
 @MainActor
 final class RaiAssistant: ObservableObject {
     static let shared = RaiAssistant()
@@ -153,6 +160,8 @@ final class RaiAssistant: ObservableObject {
     @Published private(set) var contextApp: String?
     /// Câu hỏi vừa gửi (hiện phía trên câu trả lời).
     @Published private(set) var asked = ""
+    /// Các lượt hỏi trước trong cùng cuộc trò chuyện (hiện thu gọn phía trên lượt đang hỏi).
+    @Published private(set) var earlier: [RaiTurn] = []
     @Published private(set) var answer = ""
     @Published private(set) var phase: Phase = .idle
     /// Tăng mỗi lần mở: ô nhập lấy lại focus.
@@ -176,6 +185,8 @@ final class RaiAssistant: ObservableObject {
     private var system = ""
     /// NotchController gắn vào: thu notch để app cũ lấy lại bàn phím.
     var collapseNotch: (() -> Void)?
+    /// NotchController gắn vào: mở notch và hiện Rái (bấm thẻ "Rái trả lời xong").
+    var showInNotch: (() -> Void)?
 
     private init() {}
 
@@ -201,6 +212,12 @@ final class RaiAssistant: ObservableObject {
         if panelOpen { close() } else { show() }
     }
 
+    /// Mở lại cuộc trò chuyện đang có (không đổi gì).
+    func present() {
+        if !panelOpen { show() }
+        AlertCenter.shared.dismiss(key: "push:" + Self.alertID)
+    }
+
     private func show() {
         withAnimation(.easeOut(duration: 0.2)) {
             panelOpen = true
@@ -210,9 +227,9 @@ final class RaiAssistant: ObservableObject {
         focusToken += 1
     }
 
+    /// Đóng màn Rái. Câu đang trả lời vẫn chạy tiếp; xong thì có thẻ báo, mở lại là thấy.
     func close() {
         guard panelOpen else { return }
-        request?.cancel()
         withAnimation(.easeOut(duration: 0.2)) { panelOpen = false }
     }
 
@@ -225,6 +242,7 @@ final class RaiAssistant: ObservableObject {
     func resetConversation() {
         request?.cancel()
         messages = []
+        earlier = []
         asked = ""
         answer = ""
         phase = .idle
@@ -293,6 +311,12 @@ final class RaiAssistant: ObservableObject {
             prompt = Self.instruction(task, extra: source != nil ? typed : "") + "\n\n<text>\n\(text)\n</text>"
             if !messages.isEmpty, source == nil { messages = [] }
         }
+        // Lượt vừa xong lên danh sách cũ; cuộc trò chuyện mới (lịch sử rỗng) thì bỏ danh sách.
+        if messages.isEmpty {
+            earlier = []
+        } else if phase == .done, !asked.isEmpty {
+            earlier.append(RaiTurn(asked: asked, answer: answer))
+        }
         if messages.isEmpty { system = Self.systemPrompt() }
         messages.append(["role": "user", "content": prompt])
         asked = label
@@ -309,14 +333,40 @@ final class RaiAssistant: ObservableObject {
     }
 
     /// Dán câu trả lời đè lên đoạn đã chọn: chép, đóng notch (app cũ lấy lại bàn phím) rồi ⌘V.
+    /// Chỉ dán khi app gốc vẫn ở phía trước; app khác đang ở trước thì chỉ để trong clipboard và báo.
     func replaceSelection() {
-        guard canReplace else { return }
+        guard canReplace, let pid = sourcePid else { return }
         copyAnswer()
         close()
         collapseNotch?()
+        let app = contextApp
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-            SelectionGrabber.postKey(kVK_ANSI_V, command: true)
+            MainActor.assumeIsolated {
+                guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
+                    AlertCenter.shared.post(NotchAlert(
+                        kind: .push, title: "Rái", highlight: L("chưa dán", "not pasted"),
+                        subtitle: L("\(app ?? "App gốc") không còn ở phía trước. Câu trả lời đã nằm trong clipboard.",
+                                    "\(app ?? "The original app") is no longer in front. The answer is on the clipboard."),
+                        icon: .symbol("doc.on.clipboard"), tone: .yellow, priority: 1, duration: 5,
+                        action: .none, pushID: Self.alertID))
+                    return
+                }
+                SelectionGrabber.postKey(kVK_ANSI_V, command: true)
+            }
         }
+    }
+
+    static let alertID = "rai"
+
+    /// Trả lời xong (hoặc lỗi) lúc màn Rái đang đóng: thẻ báo, bấm vào mở lại.
+    private func notifyIfClosed(failed: Bool) {
+        guard !panelOpen else { return }
+        AlertCenter.shared.post(NotchAlert(
+            kind: .push, title: "Rái",
+            highlight: failed ? L("lỗi", "failed") : L("trả lời xong", "answered"),
+            subtitle: asked,
+            icon: .symbol(failed ? "exclamationmark.bubble" : "text.bubble"), tone: failed ? .red : .blue,
+            priority: 1, duration: 6, action: .openRai, pushID: Self.alertID))
     }
 
     // MARK: Claude API
@@ -432,6 +482,7 @@ final class RaiAssistant: ObservableObject {
         messages.append(["role": "assistant", "content": Self.replayable(blocks)])
         if stop == "max_tokens" { answer += L("\n\n(Câu trả lời bị cắt vì quá dài.)", "\n\n(The answer was cut off for length.)") }
         phase = .done
+        notifyIfClosed(failed: false)
     }
 
     /// Sau fallback giữa chừng: bỏ khối thinking nằm trước khối fallback cuối, giữ nguyên phần còn lại.
@@ -451,6 +502,7 @@ final class RaiAssistant: ObservableObject {
     private func fail(_ message: String) {
         rollback()
         phase = .failed(message)
+        notifyIfClosed(failed: true)
     }
 
     private static func message(status: Int, body: String?) -> String {
@@ -552,15 +604,21 @@ struct RaiAssistantPanel: View {
                 .font(.ui(11.5)).foregroundStyle(.white.opacity(0.6))
                 .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
         case .failed(let m):
-            VStack(alignment: .leading, spacing: 4) {
-                if !rai.asked.isEmpty { askedLine }
-                Text(m).font(.ui(11.5)).foregroundStyle(Color(red: 1, green: 0.55, blue: 0.5))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    earlierTurns
+                    if !rai.asked.isEmpty { askedLine }
+                    Text(m).font(.ui(11.5)).foregroundStyle(Color(red: 1, green: 0.55, blue: 0.5))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
+            .defaultScrollAnchor(.bottom)
+            .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity, alignment: .topLeading)
         default:
-            VStack(alignment: .leading, spacing: 4) {
-                askedLine
-                ScrollView {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    earlierTurns
+                    askedLine
                     Group {
                         if rai.phase == .waiting {
                             Text(L("Rái đang nghĩ…", "Rái is thinking…")).foregroundStyle(.white.opacity(0.5))
@@ -571,9 +629,23 @@ struct RaiAssistantPanel: View {
                     .font(.ui(12))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxHeight: .infinity)
             }
+            // Hỏi tiếp: cuộn sẵn tới lượt mới nhất, kéo lên để xem các lượt trước.
+            .defaultScrollAnchor(.bottom)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+
+    /// Các lượt trước: câu hỏi + câu trả lời mờ hơn, ngăn bằng một vạch mảnh.
+    @ViewBuilder private var earlierTurns: some View {
+        ForEach(rai.earlier) { turn in
+            VStack(alignment: .leading, spacing: 3) {
+                Text(turn.asked).font(.ui(10.5, weight: .semibold)).foregroundStyle(.white.opacity(0.4)).lineLimit(1)
+                Text(Self.rich(turn.answer)).font(.ui(11.5)).foregroundStyle(.white.opacity(0.62)).textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 6)
+            .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.08)).frame(height: 1) }
         }
     }
 

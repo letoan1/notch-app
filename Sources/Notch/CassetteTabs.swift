@@ -323,7 +323,10 @@ struct CassettePermissionCard: View {
                     .help(request.detail ?? request.summary)
                     .modifier(PrintLine(shown: printed.wrappedValue > 1))
                 Group {
-                    if let scope = request.allowScope, waiting {
+                    if let risk = request.risk, waiting {
+                        field(L("Cảnh báo", "Warning"), risk)
+                            .foregroundStyle(CassettePalette.marker)
+                    } else if let scope = request.allowScope, waiting {
                         field(L("Luôn duyệt", "Always"), scope.what + ", " + scope.whereText)
                             .help(request.alwaysHelp)
                     } else if let detail = request.detail, !detail.isEmpty {
@@ -342,6 +345,9 @@ struct CassettePermissionCard: View {
                         }
                         .buttonStyle(.plain)
                         .help(L("Đưa app đang chạy phiên này lên trước", "Bring the app running this session to the front"))
+                    }
+                    if stamped.wrappedValue == nil {
+                        DetailLink(request: request, font: .typewriter(12), color: CassettePalette.faded)
                     }
                     Spacer()
                     if waiting && stamped.wrappedValue == nil {
