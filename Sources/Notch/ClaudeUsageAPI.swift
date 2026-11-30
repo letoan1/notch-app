@@ -623,10 +623,14 @@ struct AIBrandIcon: View {
             let path = ws.urlForApplication(withBundleIdentifier: "com.anthropic.claudefordesktop")?.path ?? "/Applications/Claude.app"
             if fm.fileExists(atPath: path) { found = ws.icon(forFile: path) }
         } else {
-            // Codex nằm trong ChatGPT.app (bundle id com.openai.codex cũng trỏ vào ChatGPT, nên không dùng icon app).
-            let chatGPT = ws.urlForApplication(withBundleIdentifier: "com.openai.chat")?.path ?? "/Applications/ChatGPT.app"
-            for name in ["icon-codex-dark-color.png", "icon-codex.png", "icon-codex-light.png"] {
-                if let img = NSImage(contentsOfFile: chatGPT + "/Contents/Resources/" + name) { found = img; break }
+            // Codex nằm trong ChatGPT.app (bundle id com.openai.codex trỏ vào ChatGPT.app, nên không dùng icon app).
+            // com.openai.chat có thể là "ChatGPT Classic.app" (không có icon Codex), nên thử lần lượt.
+            let apps = ["/Applications/ChatGPT.app"]
+                + ["com.openai.codex", "com.openai.chat"].compactMap { ws.urlForApplication(withBundleIdentifier: $0)?.path }
+            search: for app in apps {
+                for name in ["icon-codex-dark-color.png", "icon-codex.png", "icon-codex-light.png"] {
+                    if let img = NSImage(contentsOfFile: app + "/Contents/Resources/" + name) { found = img; break search }
+                }
             }
             if found == nil, fm.fileExists(atPath: "/Applications/Codex.app") { found = ws.icon(forFile: "/Applications/Codex.app") }
         }
