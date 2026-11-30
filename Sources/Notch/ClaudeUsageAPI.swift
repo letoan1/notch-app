@@ -328,7 +328,7 @@ struct ClaudeUsagePanel: View {
     @StateObject private var tabBox = TabBox()
     /// true: nằm trong tab Mức dùng AI (rộng hết notch, không viền nổi); false: bảng nhỏ thả xuống từ chip.
     var embedded = false
-    private var ringSize: CGFloat { embedded ? 52 : 42 }
+    private var ringSize: CGFloat { embedded ? 48 : 40 }
 
     private var showCodex: Bool { CodexUsage.installed }
 
@@ -341,6 +341,7 @@ struct ClaudeUsagePanel: View {
                     columns(s, now: ctx.date, scoped: true)
                     columns(s, now: ctx.date, scoped: false)
                 }
+                if embedded { Spacer(minLength: 0) }
                 footer(s)
             }
         }
@@ -356,10 +357,10 @@ struct ClaudeUsagePanel: View {
 
     @ViewBuilder private func columns(_ s: UsageStyleSet, now: Date, scoped: Bool) -> some View {
         HStack(alignment: .top, spacing: 0) {
-            claudeColumn(s, now: now, scoped: scoped).frame(maxWidth: .infinity, alignment: .top)
+            claudeColumn(s, now: now, scoped: scoped).frame(maxWidth: .infinity, alignment: .topLeading)
             if showCodex {
-                Rectangle().fill(s.track).frame(width: 1).padding(.horizontal, 10)
-                codexColumn(s, now: now).frame(maxWidth: .infinity, alignment: .top)
+                Rectangle().fill(s.track.opacity(0.7)).frame(width: 1).padding(.horizontal, embedded ? 20 : 12)
+                codexColumn(s, now: now).frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -368,7 +369,7 @@ struct ClaudeUsagePanel: View {
     // MARK: Cột
 
     @ViewBuilder private func claudeColumn(_ s: UsageStyleSet, now: Date, scoped: Bool) -> some View {
-        VStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: embedded ? 12 : 8) {
             header(s, brand: .claude, name: "Claude", badge: nil,
                    help: usage.account?.email ?? "") {
                 Button { tabBox.tab == .quota ? api.refreshNow() : stats.refresh() } label: {
@@ -380,9 +381,9 @@ struct ClaudeUsagePanel: View {
             }
             switch tabBox.tab {
             case .quota:
-                HStack(spacing: 0) {
-                    ring(usage.fiveHour, label: "5H", s, now: now).frame(maxWidth: .infinity)
-                    ring(usage.sevenDay, label: "7D", s, now: now).frame(maxWidth: .infinity)
+                HStack(spacing: 12) {
+                    ring(usage.fiveHour, label: L("5 giờ", "5 hours"), s, now: now)
+                    ring(usage.sevenDay, label: L("7 ngày", "7 days"), s, now: now)
                 }
                 if scoped, !usage.scoped.isEmpty {
                     VStack(spacing: 4) { ForEach(usage.scoped) { sc in scopedRow(sc, s) } }
@@ -398,7 +399,7 @@ struct ClaudeUsagePanel: View {
     }
 
     @ViewBuilder private func codexColumn(_ s: UsageStyleSet, now: Date) -> some View {
-        VStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: embedded ? 12 : 8) {
             header(s, brand: .codex, name: "Codex",
                    badge: codex.plan.map { $0.uppercased() }, help: "") {
                 ageCapsule(s, loading: tabBox.tab != .quota && stats.loading,
@@ -408,10 +409,12 @@ struct ClaudeUsagePanel: View {
             switch tabBox.tab {
             case .quota:
                 if codex.hasData {
-                    HStack(spacing: 0) {
+                    HStack(spacing: 12) {
                         // Gói không có hạn mức 5 giờ (vd. Plus hiện tại): chỉ một vòng tuần, đặt giữa cột.
-                        if codex.fiveHour != nil { ring(codex.fiveHour, label: "5H", s, now: now).frame(maxWidth: .infinity) }
-                        ring(codex.weekly, label: "7D", s, now: now).frame(maxWidth: .infinity)
+                        // Gói không có hạn mức 5 giờ (vd. Plus): ô tuần đứng đầu, ô thứ hai để trống cho thẳng lưới với Claude.
+                        if codex.fiveHour != nil { ring(codex.fiveHour, label: L("5 giờ", "5 hours"), s, now: now) }
+                        ring(codex.weekly, label: L("7 ngày", "7 days"), s, now: now)
+                        if codex.fiveHour == nil { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
                     }
                     .help(codex.fiveHour == nil ? L("Gói này chỉ có hạn mức tuần", "This plan only has a weekly limit") : "")
                 } else {
@@ -432,35 +435,33 @@ struct ClaudeUsagePanel: View {
             AIBrandIcon(brand: brand, size: 16)
             Text(name).font(.ui(13, weight: .bold)).foregroundStyle(s.text).help(help)
             if let badge, !badge.isEmpty {
-                Text(badge).font(.ui(9, weight: .bold)).foregroundStyle(s.secondary)
-                    .padding(.horizontal, 5).padding(.vertical, 1)
-                    .background(RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : 4).fill(s.track))
+                Text(badge).font(.ui(8.5, weight: .bold)).foregroundStyle(s.secondary)
+                    .padding(.horizontal, 4).padding(.vertical, 1)
+                    .overlay(RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : 3).stroke(s.secondary.opacity(0.5), lineWidth: 1))
             }
             Spacer(minLength: 4)
             trailing()
         }
     }
 
+    /// Tuổi số liệu, chữ nhỏ không nền; bấm (ở cột Claude) để làm mới.
     private func ageCapsule(_ s: UsageStyleSet, loading: Bool, at: Date?, now: Date) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: "arrow.clockwise").font(.system(size: 9, weight: .bold))
-            if loading { Text(L("đang lấy", "loading")).font(.ui(10)) }
-            else if let at { Text(Self.age(at, now: now)).font(.ui(10).monospacedDigit()) }
+        Group {
+            if loading { Text(L("đang lấy…", "loading…")) }
+            else if let at { Text(Self.age(at, now: now)) }
         }
-        .foregroundStyle(s.secondary)
-        .padding(.horizontal, 6).padding(.vertical, 2)
-        .background(Capsule().fill(s.track.opacity(0.6)))
+        .font(.ui(10).monospacedDigit())
+        .foregroundStyle(s.secondary.opacity(0.8))
     }
 
-    /// Nhãn trên, vòng có % ở giữa, thời gian tới lúc đặt lại bên dưới.
+    /// Ô hạn mức: vòng có % ở giữa, bên phải là tên hạn mức và thời gian tới lúc đặt lại. Các ô thẳng hàng theo lưới.
     private func ring(_ l: ClaudeUsage.Limit?, label: String, _ s: UsageStyleSet, now: Date) -> some View {
-        VStack(spacing: 3) {
-            Text(label).font(.ui(10, weight: .semibold)).foregroundStyle(s.secondary)
+        HStack(spacing: 10) {
             ZStack {
-                Circle().stroke(s.track, lineWidth: 4.5)
+                Circle().stroke(s.track, lineWidth: 4)
                 if let l {
                     Circle().trim(from: 0, to: ClaudeUsage.fraction(l, show: extras.usageShow))
-                        .stroke(ClaudeUsage.color(l), style: StrokeStyle(lineWidth: 4.5, lineCap: Theme.isPixel ? .butt : .round))
+                        .stroke(ClaudeUsage.color(l), style: StrokeStyle(lineWidth: 4, lineCap: Theme.isPixel ? .butt : .round))
                         .rotationEffect(.degrees(-90))
                 }
                 Text(l.map { "\(Int((ClaudeUsage.fraction($0, show: extras.usageShow) * 100).rounded()))%" } ?? "--")
@@ -469,13 +470,14 @@ struct ClaudeUsagePanel: View {
                     .minimumScaleFactor(0.7).lineLimit(1).padding(.horizontal, 6)
             }
             .frame(width: ringSize, height: ringSize)
-            HStack(spacing: 3) {
-                Image(systemName: "timer").font(.system(size: 9, weight: .semibold))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.ui(12, weight: .semibold)).foregroundStyle(s.text)
                 Text(l.map { Self.until($0.resetsAt, now: now) } ?? "--")
-                    .font(.ui(10).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.8)
+                    .font(.ui(10.5).monospacedDigit()).foregroundStyle(s.secondary).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .foregroundStyle(s.secondary)
+            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .help(l.map { ClaudeUsage.resetText($0.resetsAt, now: now) } ?? "")
     }
 
@@ -529,24 +531,24 @@ struct ClaudeUsagePanel: View {
         }
     }
 
+    /// Ba tab chữ, tab đang chọn sáng hơn và có gạch nhỏ bên dưới.
     private func footer(_ s: UsageStyleSet) -> some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 18) {
             ForEach(Tab.allCases, id: \.self) { t in
                 Button {
                     withAnimation(.easeOut(duration: 0.15)) { tabBox.tab = t }
                     if t != .quota { stats.refresh() }
                 } label: {
-                    Text(t.title).font(.ui(10.5, weight: tabBox.tab == t ? .semibold : .regular))
-                        .foregroundStyle(tabBox.tab == t ? s.text : s.secondary)
-                        .padding(.horizontal, 10).padding(.vertical, 2)
-                        .background(Capsule().fill(tabBox.tab == t ? s.track : .clear))
-                        .contentShape(Capsule())
+                    VStack(spacing: 3) {
+                        Text(t.title).font(.ui(11, weight: tabBox.tab == t ? .semibold : .regular))
+                            .foregroundStyle(tabBox.tab == t ? s.text : s.secondary)
+                        Capsule().fill(tabBox.tab == t ? s.text.opacity(0.8) : .clear).frame(width: 14, height: 2)
+                    }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(2)
-        .background(Capsule().fill(s.track.opacity(0.35)))
     }
 
     // MARK: Định dạng
