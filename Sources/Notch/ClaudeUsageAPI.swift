@@ -615,11 +615,19 @@ struct AIBrandIcon: View {
     @MainActor static func image(_ brand: Brand) -> NSImage? {
         if let hit = cache[brand] { return hit }
         let ws = NSWorkspace.shared
-        let ids = brand == .claude ? ["com.anthropic.claudefordesktop"] : ["com.openai.codex"]
-        var paths: [String] = ids.compactMap { ws.urlForApplication(withBundleIdentifier: $0)?.path }
-        paths += brand == .claude ? ["/Applications/Claude.app"]
-            : ["/Applications/Codex.app", "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app"]
-        let found = paths.first { FileManager.default.fileExists(atPath: $0) }.map { ws.icon(forFile: $0) }
+        let fm = FileManager.default
+        var found: NSImage?
+        if brand == .claude {
+            let path = ws.urlForApplication(withBundleIdentifier: "com.anthropic.claudefordesktop")?.path ?? "/Applications/Claude.app"
+            if fm.fileExists(atPath: path) { found = ws.icon(forFile: path) }
+        } else {
+            // Codex nằm trong ChatGPT.app (bundle id com.openai.codex cũng trỏ vào ChatGPT, nên không dùng icon app).
+            let chatGPT = ws.urlForApplication(withBundleIdentifier: "com.openai.chat")?.path ?? "/Applications/ChatGPT.app"
+            for name in ["icon-codex-dark-color.png", "icon-codex.png", "icon-codex-light.png"] {
+                if let img = NSImage(contentsOfFile: chatGPT + "/Contents/Resources/" + name) { found = img; break }
+            }
+            if found == nil, fm.fileExists(atPath: "/Applications/Codex.app") { found = ws.icon(forFile: "/Applications/Codex.app") }
+        }
         cache[brand] = found
         return found
     }
