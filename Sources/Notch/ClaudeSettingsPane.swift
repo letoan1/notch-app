@@ -7,6 +7,27 @@ private final class ClaudePaneModel: ObservableObject {
     @Published var socketExists = false
     @Published var message: String?
     @Published var copiedCodex = false
+    @Published var installNote: String?
+
+    /// ~/.claude/settings.json đã có đủ các event của Roost chưa.
+    var globalComplete: Bool {
+        let file = ClaudeHookInstaller.file.path
+        guard let found = hooks.first(where: { $0.file == file }) else { return false }
+        return ClaudeHookInstaller.events.allSatisfy { found.events.contains($0.0) }
+    }
+
+    func install(projects: [String]) {
+        switch ClaudeHookInstaller.install() {
+        case let .installed(backup):
+            installNote = backup.map { L("Đã cài. Bản cũ lưu ở \(ClaudePaths.short($0)). Phiên Claude Code mới (Terminal hay app desktop) sẽ dùng hook.", "Installed. The old file is saved at \(ClaudePaths.short($0)). New Claude Code sessions (Terminal or the desktop app) will use the hook.") }
+                ?? L("Đã cài. Phiên Claude Code mới (Terminal hay app desktop) sẽ dùng hook.", "Installed. New Claude Code sessions (Terminal or the desktop app) will use the hook.")
+        case .alreadyThere:
+            installNote = L("Hook đã có sẵn.", "The hook is already there.")
+        case let .failed(why):
+            installNote = why
+        }
+        refresh(projects: projects)
+    }
 
     func refresh(projects: [String]) {
         socketExists = FileManager.default.fileExists(atPath: PermissionCenter.socketPath)
@@ -59,6 +80,16 @@ struct ClaudePane: View {
                                 .foregroundStyle(found.events.contains("PermissionRequest") ? .green : .orange)
                         }
                     }
+                }
+                if !model.globalComplete {
+                    SRow("wand.and.stars", L("Cài hook cho mọi phiên", "Install the hook for every session"),
+                         detail: L("Thêm hook của Roost vào ~/.claude/settings.json, dùng cho cả Terminal lẫn tab Code của app Claude desktop. Chỉ thêm phần còn thiếu, file cũ được sao lưu cạnh bên.",
+                                   "Adds Roost's hook to ~/.claude/settings.json, used by both Terminal and the Code tab of the Claude desktop app. Only adds what's missing; the old file is backed up next to it.")) {
+                        Button(L("Cài hook", "Install")) { model.install(projects: activity.projects) }.controlSize(.small)
+                    }
+                }
+                if let note = model.installNote {
+                    SBlock { Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                 }
                 SRow("arrow.clockwise", L("Kiểm tra lại cấu hình hook", "Check the hook setup again")) {
                     Button(L("Kiểm tra", "Check")) { model.refresh(projects: activity.projects) }.controlSize(.small)
@@ -202,6 +233,13 @@ struct ClaudeUsagePane: View {
         SPage {
             SSection(L("Hiện tại", "Now")) {
                 SBlock(divider: false) { ClaudeUsageRows() }
+            }
+            if CodexUsage.installed {
+                SSection("Codex",
+                         note: L("Codex (CLI hoặc trong app ChatGPT) ghi mức dùng vào file phiên ở ~/.codex/sessions sau mỗi lượt trả lời. Roost chỉ đọc file đó, không gọi mạng, nên số liệu mới tới lần cuối bạn dùng Codex.",
+                                 "Codex (the CLI or inside the ChatGPT app) writes usage to its session files in ~/.codex/sessions after each turn. Roost only reads those files and makes no network calls, so the numbers are as fresh as your last Codex turn.")) {
+                    SBlock(divider: false) { CodexUsageRows() }
+                }
             }
             SSection(L("Nguồn số liệu", "Data source"),
                      note: L("Roost đọc phiên đăng nhập Claude Code trong Keychain (lần đầu macOS sẽ hỏi, chọn Always Allow) và hỏi mức dùng từ api.anthropic.com mỗi 5 phút, chỉ khi có chỗ đang hiện mức dùng. Token chỉ gửi tới Anthropic, không lưu ở đâu khác. Đây là API Claude Code dùng cho /usage, chưa được công bố nên có thể đổi.",

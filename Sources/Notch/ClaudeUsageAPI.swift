@@ -7,7 +7,7 @@ import SwiftUI
 // chỉ gửi tới api.anthropic.com. Không đụng refresh token, không ghi Keychain, không lưu hay in token.
 
 private enum UsageFetch: Sendable {
-    case success(five: ClaudeUsage.Limit?, seven: ClaudeUsage.Limit?, scoped: [ClaudeUsage.Scoped])
+    case success(five: ClaudeUsage.Limit?, seven: ClaudeUsage.Limit?, scoped: [ClaudeUsage.Scoped], account: ClaudeUsage.Account?)
     case needsLogin
     case denied
     case failed(String)
@@ -97,7 +97,8 @@ final class ClaudeUsageAPI: ObservableObject {
         lastFetch = Date()
         guard enabled else { return }
         switch result {
-        case let .success(five, seven, scoped):
+        case let .success(five, seven, scoped, account):
+            ClaudeUsage.shared.apply(account: account)
             ClaudeUsage.shared.ingestAPI(fiveHour: five, sevenDay: seven, scoped: scoped)
             status = .ok
             interval = Self.base
@@ -190,7 +191,16 @@ final class ClaudeUsageAPI: ObservableObject {
 
     nonisolated private static func forgetToken() { cacheLock.lock(); cached = nil; cacheLock.unlock() }
 
+    nonisolated(unsafe) private static var lastAccount: String?
+
     nonisolated private static func load(_ done: @escaping @Sendable (UsageFetch) -> Void) {
+        // /login sang tài khoản khác: token trong bộ nhớ còn hạn nhưng là của tài khoản cũ, phải đọc lại Keychain.
+        let account = ClaudeUsage.readAccount()
+        cacheLock.lock()
+        let switched = account != nil && lastAccount != nil && account?.uuid != lastAccount
+        if account != nil { lastAccount = account?.uuid }
+        if switched { cached = nil }
+        cacheLock.unlock()
         let (tok, denied) = token()
         if denied { done(.denied); return }
         guard let token = tok else { done(.needsLogin); return }
@@ -221,7 +231,11 @@ final class ClaudeUsageAPI: ObservableObject {
             guard let body, let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
                 done(.failed(L("Số liệu không đọc được", "Unreadable response"))); return
             }
-            done(parse(json))
+            if case let .success(five, seven, scoped, _) = parse(json) {
+                done(.success(five: five, seven: seven, scoped: scoped, account: account))
+            } else {
+                done(parse(json))
+            }
         }.resume()
     }
 
@@ -241,7 +255,7 @@ final class ClaudeUsageAPI: ObservableObject {
         }
         let five = window(json["five_hour"]), seven = window(json["seven_day"])
         guard five != nil || seven != nil else { return .failed(L("Không có số liệu mức dùng", "No usage data")) }
-        return .success(five: five, seven: seven, scoped: scoped)
+        return .success(five: five, seven: seven, scoped: scoped, account: nil)
     }
 
     /// "2026-11-15T11:09:59.645831+00:00": bỏ phần lẻ của giây rồi đọc ISO 8601.
@@ -282,14 +296,16 @@ struct ClaudeUsagePanel: View {
     @ObservedObject var api = ClaudeUsageAPI.shared
     @ObservedObject var usage = ClaudeUsage.shared
     @ObservedObject var extras = ClaudeExtras.shared
+    @ObservedObject var codex = CodexUsage.shared
 
     var body: some View {
         let s = UsageStyleSet.current
         TimelineView(.everyMinute) { ctx in
-            // Notch thấp: bỏ các hạn mức riêng từng model trước, để bảng không bị đáy notch cắt mất.
+            // Notch thấp: bỏ các hạn mức riêng từng model trước, rồi tới Codex, để bảng không bị đáy notch cắt mất.
             ViewThatFits(in: .vertical) {
-                content(s, now: ctx.date, scoped: true)
-                content(s, now: ctx.date, scoped: false)
+                content(s, now: ctx.date, scoped: true, codex: true)
+                content(s, now: ctx.date, scoped: false, codex: true)
+                content(s, now: ctx.date, scoped: false, codex: false)
             }
         }
         .padding(10)
@@ -297,18 +313,44 @@ struct ClaudeUsagePanel: View {
         .background(RoundedRectangle(cornerRadius: s.radius).fill(s.bg))
         .overlay(RoundedRectangle(cornerRadius: s.radius).stroke(s.border, lineWidth: Theme.isPixel ? 2 : 1))
         .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
-        .onAppear { api.retain() }
-        .onDisappear { api.release() }
+        .onAppear { api.retain(); codex.retain() }
+        .onDisappear { api.release(); codex.release() }
     }
 
-    @ViewBuilder private func content(_ s: UsageStyleSet, now: Date, scoped: Bool) -> some View {
+    /// Codex: cùng kiểu vòng, chỉ các cửa sổ Codex có (gói Plus hiện chỉ có hạn mức tuần).
+    @ViewBuilder private func codexSection(_ s: UsageStyleSet, now: Date) -> some View {
+        Rectangle().fill(s.track).frame(height: 1)
+        HStack(spacing: 6) {
+            Image(systemName: "chevron.left.forwardslash.chevron.right").font(.system(size: 10, weight: .bold))
+                .foregroundStyle(s.text.opacity(0.8))
+            Text("Codex").font(.ui(13, weight: .bold)).foregroundStyle(s.text)
+            if let plan = codex.plan, !plan.isEmpty {
+                Text(plan.capitalized).font(.ui(10)).foregroundStyle(s.secondary)
+            }
+            Spacer()
+            if let at = codex.updatedAt {
+                Text(Self.age(at, now: now)).font(.ui(10).monospacedDigit()).foregroundStyle(s.secondary)
+                    .help(L("Codex ghi số liệu này sau mỗi lượt trả lời", "Codex writes these numbers after each turn"))
+            }
+        }
+        HStack(spacing: 10) {
+            if codex.fiveHour != nil {
+                ringTile(codex.fiveHour, title: L("5 giờ", "5 hours"), s, now: now).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            ringTile(codex.weekly, title: L("Tuần", "Weekly"), s, now: now).frame(maxWidth: .infinity, alignment: .leading)
+            if codex.fiveHour == nil { Spacer().frame(maxWidth: .infinity) }
+        }
+    }
+
+    @ViewBuilder private func content(_ s: UsageStyleSet, now: Date, scoped: Bool, codex showCodex: Bool) -> some View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "sparkle").font(.system(size: 11, weight: .bold))
                         .foregroundStyle(Color(red: 0.85, green: 0.47, blue: 0.34))
                     Text("Claude").font(.ui(13, weight: .bold)).foregroundStyle(s.text)
-                    Text(extras.usageShow == .used ? L("phần đã dùng", "used") : L("phần còn lại", "left"))
-                        .font(.ui(10)).foregroundStyle(s.secondary)
+                    Text(usage.account?.email.nilIfEmpty ?? (extras.usageShow == .used ? L("phần đã dùng", "used") : L("phần còn lại", "left")))
+                        .font(.ui(10)).foregroundStyle(s.secondary).lineLimit(1).truncationMode(.middle)
+                        .help(extras.usageShow == .used ? L("Số trên vòng là phần đã dùng", "Rings show the used part") : L("Số trên vòng là phần còn lại", "Rings show what's left"))
                     Spacer()
                     Button { api.refreshNow() } label: {
                         HStack(spacing: 3) {
@@ -342,6 +384,7 @@ struct ClaudeUsagePanel: View {
                 if api.status != .loading, let note = api.statusText {
                     Text(note).font(.ui(10)).foregroundStyle(s.secondary).fixedSize(horizontal: false, vertical: true)
                 }
+                if showCodex, codex.hasData { codexSection(s, now: now) }
                 if !api.enabled {
                     Text(L("Bật \"Tự lấy số liệu\" trong Cài đặt › Claude Code để số liệu luôn mới.", "Turn on \"Fetch automatically\" in Settings › Claude Code to keep these numbers fresh."))
                         .font(.ui(10)).foregroundStyle(s.secondary).fixedSize(horizontal: false, vertical: true)
@@ -351,7 +394,10 @@ struct ClaudeUsagePanel: View {
 
     /// Vòng nhỏ có % ở giữa, tên hạn mức và thời gian tới lúc đặt lại nằm bên phải: thấp hơn kiểu vòng lớn xếp dọc.
     @ViewBuilder private func ringTile(_ w: ClaudeUsage.Window, _ s: UsageStyleSet, now: Date) -> some View {
-        let l = usage.limit(w)
+        ringTile(usage.limit(w), title: w == .fiveHour ? L("5 giờ", "5 hours") : L("Tuần", "Weekly"), s, now: now)
+    }
+
+    @ViewBuilder private func ringTile(_ l: ClaudeUsage.Limit?, title: String, _ s: UsageStyleSet, now: Date) -> some View {
         HStack(spacing: 8) {
             ZStack {
                 Circle().stroke(s.track, lineWidth: 4.5)
@@ -367,7 +413,7 @@ struct ClaudeUsagePanel: View {
             }
             .frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
-                Text(w == .fiveHour ? L("5 giờ", "5 hours") : L("Tuần", "Weekly"))
+                Text(title)
                     .font(.ui(12, weight: .semibold)).foregroundStyle(s.text)
                 HStack(spacing: 3) {
                     Image(systemName: "timer").font(.system(size: 9, weight: .semibold))
@@ -421,4 +467,8 @@ struct ClaudeUsagePanelHost: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
         }
     }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }

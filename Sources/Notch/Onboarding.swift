@@ -71,6 +71,7 @@ private final class OnboardingState: ObservableObject {
     @Published var accessibility: Grant = .unknown
     @Published var hooks: [ClaudeHookDetector.Found] = []
     @Published var copied = false
+    @Published var installError: String?
 }
 
 private struct OnboardingView: View {
@@ -184,8 +185,8 @@ private struct OnboardingView: View {
             }
             SBlock {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(L("Duyệt quyền và trả lời câu hỏi của Claude Code ngay trên notch, có âm báo khi một phiên đang chờ bạn. Dán đoạn này vào ~/.claude/settings.json hoặc .claude/settings.json của một project:",
-                           "Approve Claude Code permissions and answer its questions on the notch, with a sound when a session is waiting for you. Paste this into ~/.claude/settings.json or a project's .claude/settings.json:"))
+                    Text(L("Duyệt quyền và trả lời câu hỏi của Claude Code ngay trên notch, có âm báo khi một phiên đang chờ bạn. Bấm Cài để Roost tự thêm vào ~/.claude/settings.json (dùng cho cả Terminal và app Claude desktop), hoặc tự dán đoạn này vào settings của một project:",
+                           "Approve Claude Code permissions and answer its questions on the notch, with a sound when a session is waiting for you. Click Install to let Roost add it to ~/.claude/settings.json (used by both Terminal and the Claude desktop app), or paste this into a project's settings yourself:"))
                         .font(.system(size: 12)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     ScrollView {
@@ -200,6 +201,13 @@ private struct OnboardingView: View {
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.06)))
                     HStack(spacing: 8) {
                         Button {
+                            if case let .failed(why) = ClaudeHookInstaller.install() { state.installError = why } else { state.installError = nil }
+                            refresh()
+                        } label: {
+                            Label(L("Cài vào ~/.claude/settings.json", "Install into ~/.claude/settings.json"), systemImage: "wand.and.stars")
+                        }
+                        .help(L("Chỉ thêm phần còn thiếu, file cũ được sao lưu cạnh bên.", "Only adds what's missing; the old file is backed up next to it."))
+                        Button {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(Self.hookConfig, forType: .string)
                             state.copied = true
@@ -209,6 +217,9 @@ private struct OnboardingView: View {
                         }
                         Button(L("Kiểm tra lại", "Check again")) { refresh() }
                             .buttonStyle(SButtonStyle(.link))
+                    }
+                    if let why = state.installError {
+                        Text(why).font(.system(size: 11)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .padding(.leading, 40)
