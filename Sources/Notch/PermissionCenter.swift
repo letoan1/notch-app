@@ -457,6 +457,8 @@ final class PermissionCenter: ObservableObject {
                 notify(obj)
             case "Push":
                 PushAlerts.handle(obj)
+            case "Live":
+                LiveActivityCenter.shared.handle(obj)
             default:
                 clear(after: event, obj)
             }

@@ -241,6 +241,19 @@ roost push --clear --id build                         # gỡ thẻ
 - **n8n**: dùng node *Execute Command* với đường dẫn đầy đủ (`/opt/homebrew/bin/roost push "…"` hoặc đường dẫn trong app), vì n8n thường không có PATH của Homebrew. n8n phải chạy trực tiếp trên máy (npx, app desktop); n8n trong Docker không thấy socket của Roost.
 - Tắt ở **Cài đặt › Thông báo › Thông báo từ lệnh roost push**.
 
+### Hoạt động trực tiếp: `roost live`
+
+Như Live Activity của iPhone: đơn giao hàng, tỷ số, build CI hay lệnh chạy lâu nằm luôn trên cánh notch và tự cập nhật tới khi xong.
+
+```bash
+roost live start "Đơn GrabFood" --id grab --icon bag.fill --state "Đang chuẩn bị" --eta 25m
+roost live update --id grab --state "Tài xế đang tới" --eta 8m --progress 70
+roost live end --id grab --state "Đã giao"
+roost live run "Build release" -- ./build.sh install     # bọc một lệnh: đang chạy, xong hoặc lỗi
+```
+
+Toàn bộ tuỳ chọn, giao thức socket cho app khác và ví dụ (giao hàng, tỷ số, GitHub Actions, Python) ở [docs/LIVE-ACTIVITY.md](docs/LIVE-ACTIVITY.md).
+
 ---
 
 ## Quyền riêng tư

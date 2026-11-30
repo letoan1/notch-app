@@ -4,6 +4,8 @@ import SwiftUI
 enum WingContent: Equatable {
     case artwork, equalizer, battery, clock, coffee, claudeUsage, chirp
     case meeting(start: Date, end: Date, video: Bool)
+    /// Live Activity: icon trong vòng tiến độ / chữ ngắn / cả hai gói vào một bên.
+    case liveIcon, liveValue, liveBoth
 
     func width(height: CGFloat) -> CGFloat {
         switch self {
@@ -14,6 +16,9 @@ enum WingContent: Equatable {
         case .coffee: return 26
         case .battery: return 58
         case .meeting: return 64
+        case .liveIcon: return height
+        case .liveValue: return 56
+        case .liveBoth: return 76
         }
     }
 }
@@ -55,6 +60,10 @@ struct WingLayout: Equatable {
         // Đang giữ máy thức: ly cà phê nhỏ ở bên còn trống (hết chỗ thì thay bên phải).
         if KeepAwake.shared.active {
             if left == nil { left = .coffee } else { right = .coffee }
+        }
+        // Live Activity (roost live): bên trái trống thì chia đôi kiểu Dynamic Island, không thì gói vào bên phải.
+        if AlertSettings.shared.live, LiveActivityCenter.shared.primary != nil {
+            if left == nil { left = .liveIcon; right = .liveValue } else { right = .liveBoth }
         }
         let width = [left, right].compactMap { $0?.width(height: height) }.max() ?? 0
         return WingLayout(left: left, right: right, width: width)
@@ -147,6 +156,12 @@ struct CollapsedWings: View {
             ClaudeUsageWing()
         case .chirp?:
             ChirpWing()
+        case .liveIcon?:
+            LiveWing(part: .icon, height: height)
+        case .liveValue?:
+            LiveWing(part: .value, height: height)
+        case .liveBoth?:
+            LiveWing(part: .both, height: height)
         case .coffee?:
             Image(systemName: "cup.and.saucer.fill")
                 .font(.system(size: 11, weight: .semibold))

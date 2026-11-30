@@ -8,6 +8,7 @@ import Foundation
 // - --statusline: lệnh statusLine, xem bên dưới.
 // - `push`: lệnh `roost push "Deploy xong" --progress 80 --id deploy` cho script, cron, n8n… (xem pushUsage).
 //   Khác hook: lỗi thì in ra stderr và thoát 1 để script biết.
+// - `live`: Live Activity trên cánh notch (`roost live start|update|end|clear|run`, xem liveUsage, docs/LIVE-ACTIVITY.md).
 // Mọi lỗi (app tắt, app chết giữa chừng, socket cũ, hết giờ, JSON hỏng) → thoát 0 không in gì
 // = không quyết định, Claude Code giữ luồng hỏi quyền bình thường.
 // Không bao giờ được treo quá timeout của Claude Code (110 s): có watchdog SIGALRM chặn cứng.
@@ -44,16 +45,48 @@ Cách dùng: roost push "Tiêu đề" [tuỳ chọn]
 Ví dụ: roost push "Deploy xong" --progress 80 --id deploy
 
 """
+let liveUsage = """
+Live Activity: hoạt động nằm trên cánh notch và cập nhật tới khi xong.
+  roost live start "Tiêu đề" [--id ID] [tuỳ chọn]   in ra ID (tự tạo nếu không có --id)
+  roost live update --id ID [tuỳ chọn]
+  roost live end --id ID [tuỳ chọn] [--dismiss GIÂY]
+  roost live clear [--id ID]                          không --id: gỡ hết
+  roost live run "Tiêu đề" [tuỳ chọn] -- lệnh ...     chạy lệnh, báo đang chạy / xong / lỗi
+Tuỳ chọn:
+  --state TEXT       dòng trạng thái ("Tài xế đang tới")
+  --value TEXT       chữ ngắn trên cánh notch, tối đa 10 ký tự ("2-1", "3/5")
+  --progress N       vòng tiến độ 0-100
+  --eta THỜI-GIAN    đếm ngược: 15m, 90s, 1h30m, 18:45 hoặc Unix time
+  --icon NAME        tên SF Symbol, ví dụ box.truck.fill
+  --tone TONE        red, green, yellow, blue
+  --open URL         bấm vào thì mở URL
+  --app TÊN          tên nguồn hiện nhỏ cạnh tiêu đề
+  --alert            (update) thả thẻ xuống cho lần cập nhật này
+  --quiet            (start, end) không thả thẻ
+  --stale GIÂY       không cập nhật quá lâu thì tự gỡ (mặc định 4 giờ)
+  --dismiss GIÂY     (end) giữ trên notch bao lâu sau khi xong (mặc định 8)
+Ví dụ:
+  roost live start "Đơn GrabFood" --id grab --icon bag.fill --state "Đang chuẩn bị" --eta 25m
+  roost live update --id grab --state "Tài xế đang tới" --eta 8m --progress 70
+  roost live end --id grab --state "Đã giao"
+  roost live run "Build release" -- ./build.sh
+
+"""
 let push = args.first == "push"
+let live = args.first == "live"
 if args.first.map({ ["help", "--help", "-h"].contains($0) }) == true
     || (args.isEmpty && isatty(STDIN_FILENO) == 1) || (push && args.count == 1) {
-    FileHandle.standardOutput.write(Data(pushUsage.utf8))
+    FileHandle.standardOutput.write(Data((pushUsage + "\n" + liveUsage).utf8))
+    exit(0)
+}
+if live && (args.count == 1 || ["help", "--help", "-h"].contains(args[1])) {
+    FileHandle.standardOutput.write(Data(liveUsage.utf8))
     exit(0)
 }
 
-/// Lỗi của `roost push`: báo rõ rồi thoát 1. Chế độ hook: im lặng, thoát 0.
+/// Lỗi của `roost push` / `roost live`: báo rõ rồi thoát 1. Chế độ hook: im lặng, thoát 0.
 func fail(_ reason: String = "Không gửi được tới Roost. App có đang chạy không?") -> Never {
-    if push { FileHandle.standardError.write(Data("roost: \(reason)\n".utf8)); exit(1) }
+    if push || live { FileHandle.standardError.write(Data("roost: \(reason)\n".utf8)); exit(1) }
     exit(0)
 }
 
@@ -106,6 +139,8 @@ func parsePush(_ list: [String]) -> [String: Any] {
     out["title"] = title
     return out
 }
+
+if live { runLive(Array(args.dropFirst())) }
 
 // `roost-hook --statusline`: dùng làm lệnh statusLine của Claude Code. In dòng trạng thái ngắn
 // (mức dùng 5 giờ / tuần) và chuyển `rate_limits` cho app. Không bao giờ chờ quá 2 giây.
