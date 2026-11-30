@@ -1,0 +1,404 @@
+import AppKit
+import SwiftUI
+
+/// Live Activity cho Mac: script hoặc app khác (giao hàng, tỷ số, build CI…) giữ một hoạt động
+/// trên cánh notch và cập nhật nó theo thời gian. Nhận qua socket của roost-hook (`roost live …`).
+/// Giao thức và ví dụ: docs/LIVE-ACTIVITY.md.
+struct LiveActivity: Identifiable, Equatable {
+    let id: String
+    var title: String
+    /// Dòng trạng thái, ví dụ "Tài xế đang tới".
+    var state: String = ""
+    /// Chữ ngắn trên cánh notch, ví dụ "2-1" (nil: tự lấy từ ETA, tiến độ hoặc thời gian chạy).
+    var value: String?
+    /// 0...1
+    var progress: Double?
+    /// Đếm ngược tới mốc này (giao hàng, cuộc họp…).
+    var eta: Date?
+    /// Đếm lên từ mốc này (lệnh đang chạy).
+    var since: Date?
+    var symbol: String = "dot.radiowaves.left.and.right"
+    var tone: NotchAlert.Tone = .blue
+    var url: URL?
+    /// Tên nguồn hiện nhỏ cạnh tiêu đề ("Grab", "GitHub").
+    var app: String?
+    var started = Date()
+    var updated = Date()
+    /// Không cập nhật quá hạn này thì tự kết thúc (script chết giữa chừng).
+    var staleAt = Date().addingTimeInterval(LiveActivityCenter.defaultStale)
+    /// Đã kết thúc: còn hiện tới `removeAt` rồi gỡ.
+    var ended = false
+    var removeAt: Date?
+
+    /// Chữ trên cánh lúc `now`. Đổi theo phút, không theo giây.
+    func compact(now: Date) -> String {
+        if let value, !value.isEmpty { return value }
+        if !ended, let eta { return Self.minutes(eta.timeIntervalSince(now), countdown: true) }
+        if let progress { return "\(Int((progress * 100).rounded()))%" }
+        if !ended, let since { return Self.minutes(now.timeIntervalSince(since), countdown: false) }
+        return ""
+    }
+
+    static func minutes(_ seconds: TimeInterval, countdown: Bool) -> String {
+        if countdown && seconds <= 30 { return L("Tới nơi", "Now") }
+        let m = Int((max(seconds, 0) / 60).rounded(countdown ? .up : .down))
+        if m < 60 { return L("\(m)p", "\(m)m") }
+        return L("\(m / 60)g\(String(format: "%02d", m % 60))", "\(m / 60)h\(String(format: "%02d", m % 60))")
+    }
+
+    /// "3 phút 12 giây" / "3m 12s".
+    static func duration(_ seconds: TimeInterval) -> String {
+        let t = Int(max(seconds, 0).rounded())
+        if t < 60 { return L("\(t) giây", "\(t)s") }
+        if t < 3600 { return L("\(t / 60) phút \(t % 60) giây", "\(t / 60)m \(t % 60)s") }
+        return L("\(t / 3600) giờ \(t % 3600 / 60) phút", "\(t / 3600)h \(t % 3600 / 60)m")
+    }
+
+    /// Có chữ phụ thuộc giờ (ETA, đếm lên): cánh vẽ lại mỗi phút.
+    var ticks: Bool { (value ?? "").isEmpty && !ended && (eta != nil || (progress == nil && since != nil)) }
+}
+
+@MainActor
+final class LiveActivityCenter: ObservableObject {
+    static let shared = LiveActivityCenter()
+
+    static let maxActivities = 6
+    nonisolated static let defaultStale: TimeInterval = 4 * 3600
+    static let maxStale: TimeInterval = 12 * 3600
+    static let defaultLinger: TimeInterval = 8
+
+    /// Thứ tự bắt đầu: phần tử cuối là hoạt động mới nhất, hiện trên cánh.
+    @Published private(set) var activities: [LiveActivity] = []
+    /// Bảng danh sách trong notch mở (bấm chip trên hàng tab).
+    @Published var panelOpen = false
+
+    /// Một timer một lần tới hạn gần nhất (gỡ thẻ đã xong / hết hạn), không chạy liên tục.
+    private var timer: Timer?
+
+    /// Hoạt động đang hiện trên cánh: mới bắt đầu nhất, ưu tiên cái chưa kết thúc.
+    var primary: LiveActivity? {
+        activities.last(where: { !$0.ended }) ?? activities.last
+    }
+
+    // MARK: - Nhận lệnh
+
+    func handle(_ obj: [String: Any]) {
+        guard AlertSettings.shared.live else { return }
+        let action = obj["action"] as? String ?? "update"
+        let id = (obj["id"] as? String).map { String($0.prefix(80)) } ?? ""
+        let quiet = obj["quiet"] as? Bool == true
+        switch action {
+        case "clear":
+            if id.isEmpty { clearAll() } else { remove(id) }
+        case "end":
+            guard let i = activities.firstIndex(where: { $0.id == id }) else { return }
+            var a = activities[i]
+            apply(obj, to: &a)
+            // `roost live run`: ghép dòng kết quả theo ngôn ngữ của app.
+            if obj["state"] == nil, let code = obj["exit_code"] as? Int {
+                let took = (obj["elapsed"] as? Double).map { " " + LiveActivity.duration($0) } ?? ""
+                a.state = code == 0 ? L("Xong sau\(took)", "Done in\(took)") : L("Lỗi, mã \(code), sau\(took)", "Failed with code \(code) after\(took)")
+                a.value = code == 0 ? L("Xong", "Done") : L("Lỗi", "Failed")
+            }
+            if obj["tone"] == nil { a.tone = .green }
+            if obj["icon"] == nil { a.symbol = a.tone == .red ? "xmark.circle.fill" : "checkmark.circle.fill" }
+            if obj["progress"] == nil, a.progress != nil, a.tone != .red { a.progress = 1 }
+            a.ended = true
+            let linger = (obj["dismiss"] as? Double).map { min(max($0, 0), 3600) } ?? Self.defaultLinger
+            a.removeAt = Date().addingTimeInterval(linger)
+            activities[i] = a
+            if !quiet { card(a, duration: 5) }
+        default:   // start, update
+            guard !id.isEmpty else { return }
+            if let i = activities.firstIndex(where: { $0.id == id }), action != "start" || !activities[i].ended {
+                var a = activities[i]
+                apply(obj, to: &a)
+                a.ended = false
+                a.removeAt = nil
+                activities[i] = a
+                if obj["alert"] as? Bool == true { card(a, duration: 5) }
+            } else {
+                // start, hoặc update mà app chưa biết ID (app vừa mở lại): tạo mới nếu có tiêu đề.
+                activities.removeAll { $0.id == id }
+                var a = LiveActivity(id: id, title: "")
+                apply(obj, to: &a)
+                guard !a.title.isEmpty else { return }
+                activities.append(a)
+                if activities.count > Self.maxActivities {
+                    // Bỏ cái đã xong trước, rồi cái cũ nhất.
+                    let drop = activities.firstIndex(where: \.ended) ?? 0
+                    activities.remove(at: drop)
+                }
+                if !quiet { card(a, duration: 4) }
+            }
+        }
+        reschedule()
+    }
+
+    /// Gộp các trường có trong lệnh; trường không gửi thì giữ nguyên. Chuỗi rỗng = xoá trường đó.
+    private func apply(_ obj: [String: Any], to a: inout LiveActivity) {
+        func text(_ key: String, _ limit: Int) -> String? {
+            (obj[key] as? String).map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(limit)) }
+        }
+        func date(_ key: String) -> Date?? {
+            guard let raw = obj[key] else { return nil }
+            guard let t = raw as? Double, t > 0 else { return .some(nil) }
+            return .some(Date(timeIntervalSince1970: t))
+        }
+        if let t = text("title", 80), !t.isEmpty { a.title = t }
+        if let t = text("state", 160) { a.state = t }
+        if let t = text("value", 10) { a.value = t.isEmpty ? nil : t }
+        if let t = text("app", 30) { a.app = t.isEmpty ? nil : t }
+        if let p = obj["progress"] as? Double { a.progress = p < 0 ? nil : min(p, 100) / 100 }
+        if let d = date("eta") { a.eta = d }
+        if let d = date("since") { a.since = d }
+        if let name = obj["icon"] as? String, NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil {
+            a.symbol = name
+        }
+        if let tone = obj["tone"] as? String {
+            a.tone = switch tone { case "red": .red; case "green": .green; case "yellow": .yellow; default: .blue }
+        }
+        if let raw = obj["open"] as? String {
+            a.url = URL(string: raw).flatMap { $0.scheme == nil ? nil : $0 }
+        }
+        let stale = (obj["stale"] as? Double).map { min(max($0, 60), Self.maxStale) } ?? Self.defaultStale
+        a.updated = Date()
+        a.staleAt = a.updated.addingTimeInterval(stale)
+    }
+
+    /// Thẻ thả xuống lúc bắt đầu / kết thúc (dùng chung hàng đợi thông báo, cùng ID thì thay nhau).
+    private func card(_ a: LiveActivity, duration: TimeInterval) {
+        let compact = a.compact(now: Date())
+        AlertCenter.shared.post(NotchAlert(
+            kind: .push, title: a.title,
+            highlight: compact.isEmpty ? nil : compact,
+            subtitle: a.state.isEmpty ? (a.app ?? "") : a.state,
+            icon: .symbol(a.symbol), tone: a.tone, priority: 1,
+            duration: duration, action: a.url.map { .open($0) } ?? .none,
+            pushID: "live:" + a.id, progress: a.progress))
+    }
+
+    // MARK: - Gỡ
+
+    func remove(_ id: String) {
+        activities.removeAll { $0.id == id }
+        AlertCenter.shared.dismiss(key: "push:live:" + id)
+        if activities.isEmpty { panelOpen = false }
+        reschedule()
+    }
+
+    func clearAll() {
+        for a in activities { AlertCenter.shared.dismiss(key: "push:live:" + a.id) }
+        activities.removeAll()
+        panelOpen = false
+        reschedule()
+    }
+
+    func open(_ a: LiveActivity) {
+        if let url = a.url { NSWorkspace.shared.open(url) }
+    }
+
+    private func reschedule() {
+        timer?.invalidate()
+        timer = nil
+        let next = activities.map { $0.removeAt ?? $0.staleAt }.min()
+        guard let next else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: max(next.timeIntervalSinceNow, 0.05), repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sweep() }
+        }
+    }
+
+    /// Gỡ thẻ đã xong quá hạn; hoạt động không ai cập nhật quá lâu thì gỡ luôn (script đã chết).
+    private func sweep() {
+        let now = Date()
+        activities.removeAll { ($0.removeAt ?? $0.staleAt) <= now.addingTimeInterval(0.05) }
+        if activities.isEmpty { panelOpen = false }
+        reschedule()
+    }
+}
+
+// MARK: - Giao diện
+
+/// Icon hoạt động trong vòng tiến độ (có tiến độ) hoặc đứng riêng.
+struct LiveGlyph: View {
+    let activity: LiveActivity
+    let size: CGFloat
+
+    var body: some View {
+        let color = AlertCard.color(activity.tone)
+        ZStack {
+            if let p = activity.progress {
+                Circle().stroke(color.opacity(0.22), lineWidth: max(1.6, size * 0.11))
+                Circle().trim(from: 0, to: CGFloat(min(max(p, 0), 1)))
+                    .stroke(color, style: StrokeStyle(lineWidth: max(1.6, size * 0.11), lineCap: Theme.isPixel ? .butt : .round))
+                    .rotationEffect(.degrees(-90))
+                Image(systemName: activity.symbol)
+                    .font(.system(size: size * 0.46, weight: .bold))
+                    .foregroundStyle(color)
+            } else {
+                Image(systemName: activity.symbol)
+                    .font(.system(size: size * 0.7, weight: .semibold))
+                    .foregroundStyle(color)
+            }
+        }
+        .frame(width: size, height: size)
+        .animation(.easeOut(duration: 0.35), value: activity.progress)
+    }
+}
+
+/// Chữ ngắn của hoạt động; chỉ có TimelineView theo phút khi chữ phụ thuộc giờ.
+struct LiveCompactText: View {
+    let activity: LiveActivity
+    var font: Font = .ui(11.5, weight: .semibold).monospacedDigit()
+
+    var body: some View {
+        if activity.ticks {
+            TimelineView(.everyMinute) { ctx in label(activity.compact(now: ctx.date)) }
+        } else {
+            label(activity.compact(now: Date()))
+        }
+    }
+
+    private func label(_ text: String) -> some View {
+        Text(text)
+            .font(font)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .foregroundStyle(AlertCard.color(activity.tone))
+            .contentTransition(.numericText())
+    }
+}
+
+/// Cánh notch thu gọn. `.icon` bên trái, `.value` bên phải; `.both` gói cả hai vào một bên (bên kia đang bận).
+struct LiveWing: View {
+    enum Part { case icon, value, both }
+    @ObservedObject var center = LiveActivityCenter.shared
+    let part: Part
+    let height: CGFloat
+
+    var body: some View {
+        if let a = center.primary {
+            let glyph = max(12, height - 14)
+            HStack(spacing: 5) {
+                if part != .value { LiveGlyph(activity: a, size: glyph) }
+                if part != .icon { LiveCompactText(activity: a) }
+                if part != .icon, center.activities.count > 1 {
+                    Text("+\(center.activities.count - 1)")
+                        .font(.ui(9, weight: .bold).monospacedDigit())
+                        .foregroundStyle(Theme.isVanGogh ? VG.muted : .white.opacity(0.45))
+                }
+            }
+            .id(a.id)
+            .transition(.opacity)
+        }
+    }
+}
+
+/// Chip trên hàng tab của notch mở: icon hoạt động mới nhất + số hoạt động. Bấm để mở bảng.
+struct LiveHeaderChip: View {
+    @ObservedObject var center = LiveActivityCenter.shared
+
+    var body: some View {
+        if let a = center.primary {
+            let p = HeaderPalette.current
+            Button { withAnimation(.easeOut(duration: 0.18)) { center.panelOpen.toggle() } } label: {
+                HStack(spacing: 4) {
+                    LiveGlyph(activity: a, size: 14)
+                    LiveCompactText(activity: a, font: .ui(10, weight: .semibold).monospacedDigit())
+                    if center.activities.count > 1 {
+                        Text("\(center.activities.count)")
+                            .font(.ui(9, weight: .bold).monospacedDigit())
+                            .foregroundStyle(p.secondary)
+                    }
+                }
+                .padding(.horizontal, 7)
+                .frame(height: 22)
+                .background(RoundedRectangle(cornerRadius: p.radius).fill(center.panelOpen ? p.track : p.fill))
+                .overlay(RoundedRectangle(cornerRadius: p.radius).stroke(p.border, lineWidth: Theme.isPixel ? 2 : 1))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(L("Hoạt động trực tiếp", "Live activities"))
+        }
+    }
+}
+
+/// Bảng danh sách hoạt động, thay cho nội dung tab khi mở từ chip.
+struct LivePanel: View {
+    @ObservedObject var center = LiveActivityCenter.shared
+    private var ink: Color { Theme.isVanGogh ? VG.cream : .white }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "dot.radiowaves.left.and.right")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(AlertCard.color(.blue))
+                Text(L("Hoạt động trực tiếp", "Live activities"))
+                    .font(.ui(11.5, weight: .semibold)).foregroundStyle(ink)
+                Spacer()
+                if !center.activities.isEmpty {
+                    Button(L("Gỡ hết", "Clear all")) { withAnimation { center.clearAll() } }
+                        .buttonStyle(.plain)
+                        .font(.ui(10.5, weight: .medium))
+                        .foregroundStyle(ink.opacity(0.5))
+                }
+            }
+            if center.activities.isEmpty {
+                Text(L("Chưa có hoạt động nào. Thử: roost live start \"Đơn hàng\" --eta 15m",
+                       "Nothing live. Try: roost live start \"Order\" --eta 15m"))
+                    .font(.ui(12)).foregroundStyle(ink.opacity(0.5))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 4) {
+                        ForEach(Array(center.activities.reversed())) { a in row(a) }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background { if Theme.isVanGogh { VGScrim(strength: 0.6).padding(-6) } }
+    }
+
+    private func row(_ a: LiveActivity) -> some View {
+        HStack(spacing: 10) {
+            LiveGlyph(activity: a, size: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text(a.title).font(.ui(12.5, weight: .semibold)).foregroundStyle(ink).lineLimit(1)
+                    if let app = a.app {
+                        Text(app).font(.ui(10)).foregroundStyle(ink.opacity(0.45)).lineLimit(1)
+                    }
+                }
+                if !a.state.isEmpty {
+                    Text(a.state).font(.ui(11)).foregroundStyle(ink.opacity(0.62)).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 6)
+            LiveCompactText(activity: a, font: .ui(13, weight: .bold).monospacedDigit())
+            if a.url != nil {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(ink.opacity(0.35))
+            }
+            Button { withAnimation { center.remove(a.id) } } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(ink.opacity(0.4))
+                    .frame(width: 18, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(L("Gỡ khỏi notch", "Remove from notch"))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : 10).fill(ink.opacity(0.06)))
+        .opacity(a.ended ? 0.75 : 1)
+        .contentShape(Rectangle())
+        .onTapGesture { center.open(a) }
+    }
+}

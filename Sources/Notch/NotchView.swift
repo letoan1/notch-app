@@ -12,6 +12,7 @@ struct NotchRootView: View {
     @ObservedObject var awake = KeepAwake.shared
     @ObservedObject var usage = ClaudeUsage.shared
     @ObservedObject var chirp = ChirpClient.shared   // cánh Chirp đổi số thẻ / chuỗi ngày
+    @ObservedObject var live = LiveActivityCenter.shared   // có / hết hoạt động thì đổi cánh
 
     private let spring = Animation.spring(response: 0.42, dampingFraction: 0.82)
     // Không dùng macro @Namespace/@State (plugin chỉ có trong Xcode).
@@ -334,6 +335,7 @@ private struct BatteryGlyph: View {
 
 struct ExpandedView: View {
     @ObservedObject var qr = VietQRStore.shared
+    @ObservedObject var live = LiveActivityCenter.shared
     @ObservedObject var chirp = ChirpClient.shared
     @ObservedObject var model: NotchModel
     @ObservedObject var media: NowPlaying
@@ -401,6 +403,7 @@ struct ExpandedView: View {
                     PetView().frame(width: 34, height: notchHeight)
                 }
                 // Góc phải gọn: viên trạng thái (mức dùng Claude, ly cà phê khi đang bật), nút đặt trên thanh công cụ, nút Cài đặt.
+                LiveHeaderChip()
                 HeaderStatusPill()
                 HeaderToolbarItems(model: model, media: media, settings: settings)
                 HeaderSettingsButton()
@@ -461,6 +464,9 @@ struct ExpandedView: View {
                     .transition(.opacity)
             } else if chirp.panelOpen && !model.dropTargeted {
                 ChirpReviewPanel()
+                    .transition(.opacity)
+            } else if live.panelOpen && !model.dropTargeted {
+                LivePanel()
                     .transition(.opacity)
             } else if settings.showTray && (model.tab == .tray || model.dropTargeted) {
                 if Theme.isCassette {
