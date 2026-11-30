@@ -291,10 +291,10 @@ final class ClaudeUsage: ObservableObject {
         return show == .used ? used : 1 - used
     }
 
-    /// Màu theo phần đã dùng: dưới 70% êm (xanh), 70–90% cảnh báo (vàng cam), từ 90% đỏ.
+    /// Màu theo phần đã dùng: dưới 50% xanh, 50–80% vàng, từ 80% đỏ.
     static func color(_ l: Limit) -> Color {
-        l.usedPercent >= 90 ? Color(red: 1, green: 0.33, blue: 0.27)
-            : l.usedPercent >= 70 ? Color(red: 1, green: 0.74, blue: 0.2)
+        l.usedPercent >= 80 ? Color(red: 1, green: 0.33, blue: 0.27)
+            : l.usedPercent >= 50 ? Color(red: 1, green: 0.74, blue: 0.2)
             : Color(red: 0.36, green: 0.8, blue: 0.56)
     }
 

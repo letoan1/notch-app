@@ -337,8 +337,9 @@ struct ClaudeUsagePanel: View {
             VStack(spacing: embedded ? 12 : 8) {
                 // Notch thấp: bỏ hạn mức riêng từng model trước để bảng không bị đáy notch cắt mất.
                 ViewThatFits(in: .vertical) {
-                    columns(s, now: ctx.date, scoped: true)
-                    columns(s, now: ctx.date, scoped: false)
+                    columns(s, now: ctx.date, scoped: true, tall: true)
+                    columns(s, now: ctx.date, scoped: false, tall: true)
+                    columns(s, now: ctx.date, scoped: false, tall: false)
                 }
                 footer(s)
             }
@@ -354,12 +355,13 @@ struct ClaudeUsagePanel: View {
         .onDisappear { api.release(); codex.release() }
     }
 
-    @ViewBuilder private func columns(_ s: UsageStyleSet, now: Date, scoped: Bool) -> some View {
+    /// tall: ô dọc (vòng ở trên, chữ ở dưới, đủ chỗ cho chữ); false: ô ngang thấp hơn, dùng khi notch không đủ cao.
+    @ViewBuilder private func columns(_ s: UsageStyleSet, now: Date, scoped: Bool, tall: Bool) -> some View {
         HStack(alignment: .top, spacing: 0) {
-            claudeColumn(s, now: now, scoped: scoped).frame(maxWidth: .infinity, alignment: .topLeading)
+            claudeColumn(s, now: now, scoped: scoped, tall: tall).frame(maxWidth: .infinity, alignment: .topLeading)
             if showCodex {
                 Rectangle().fill(s.track.opacity(0.6)).frame(width: 1).padding(.horizontal, embedded ? 22 : 14)
-                codexColumn(s, now: now).frame(maxWidth: .infinity, alignment: .topLeading)
+                codexColumn(s, now: now, tall: tall).frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -367,7 +369,7 @@ struct ClaudeUsagePanel: View {
 
     // MARK: Cột
 
-    @ViewBuilder private func claudeColumn(_ s: UsageStyleSet, now: Date, scoped: Bool) -> some View {
+    @ViewBuilder private func claudeColumn(_ s: UsageStyleSet, now: Date, scoped: Bool, tall: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             header(s, brand: .claude, name: "Claude", badge: nil,
                    help: usage.account?.email ?? "") {
@@ -380,9 +382,9 @@ struct ClaudeUsagePanel: View {
             }
             switch tabBox.tab {
             case .quota:
-                HStack(spacing: 12) {
-                    ring(usage.fiveHour, label: L("5 giờ", "5 hours"), s, now: now)
-                    ring(usage.sevenDay, label: L("7 ngày", "7 days"), s, now: now)
+                HStack(spacing: 8) {
+                    ring(usage.fiveHour, label: L("5 giờ", "5 hours"), s, now: now, tall: tall)
+                    ring(usage.sevenDay, label: L("7 ngày", "7 days"), s, now: now, tall: tall)
                 }
                 if scoped, !usage.scoped.isEmpty {
                     VStack(spacing: 4) { ForEach(usage.scoped) { sc in scopedRow(sc, s) } }
@@ -397,7 +399,7 @@ struct ClaudeUsagePanel: View {
         }
     }
 
-    @ViewBuilder private func codexColumn(_ s: UsageStyleSet, now: Date) -> some View {
+    @ViewBuilder private func codexColumn(_ s: UsageStyleSet, now: Date, tall: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             header(s, brand: .codex, name: "Codex",
                    badge: codex.plan.map { $0.capitalized }, help: "") {
@@ -408,11 +410,11 @@ struct ClaudeUsagePanel: View {
             switch tabBox.tab {
             case .quota:
                 if codex.hasData {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 8) {
                         // Gói không có hạn mức 5 giờ (vd. Plus): vẫn giữ ô 5 giờ cho thẳng lưới với Claude.
-                        ring(codex.fiveHour, label: L("5 giờ", "5 hours"), s, now: now,
-                             empty: codex.fiveHour == nil ? L("gói này không có", "not on this plan") : nil)
-                        ring(codex.weekly, label: L("7 ngày", "7 days"), s, now: now)
+                        ring(codex.fiveHour, label: L("5 giờ", "5 hours"), s, now: now, tall: tall,
+                             empty: codex.fiveHour == nil ? L("không có", "none") : nil)
+                        ring(codex.weekly, label: L("7 ngày", "7 days"), s, now: now, tall: tall)
                     }
                 } else {
                     note(L("Chưa có số liệu. Gửi một tin nhắn trong Codex.", "No data yet. Send one message in Codex."), s)
@@ -449,35 +451,45 @@ struct ClaudeUsagePanel: View {
         .foregroundStyle(s.secondary)
     }
 
-    /// Ô hạn mức: vòng mảnh có % ở giữa, bên phải là tên và thời gian còn lại, cùng một cỡ chữ.
-    /// Vòng màu trung tính, chỉ chuyển vàng/đỏ khi đã dùng từ 70%.
-    private func ring(_ l: ClaudeUsage.Limit?, label: String, _ s: UsageStyleSet, now: Date,
+    /// Ô hạn mức: vòng có màu theo mức dùng (xanh, vàng, đỏ) với % ở giữa, tên và thời gian còn lại cùng một cỡ chữ.
+    /// tall: chữ nằm dưới vòng, canh giữa ô, đủ rộng để không bị cắt.
+    private func ring(_ l: ClaudeUsage.Limit?, label: String, _ s: UsageStyleSet, now: Date, tall: Bool,
                       empty: String? = nil) -> some View {
         let frac = l.map { ClaudeUsage.fraction($0, show: extras.usageShow) } ?? 0
-        let fill: Color = l.map { $0.usedPercent >= 70 ? ClaudeUsage.color($0) : s.text.opacity(0.85) } ?? .clear
+        let fill: Color = l.map { ClaudeUsage.color($0) } ?? .clear
         let pct: String = l == nil ? "--" : "\(Int((frac * 100).rounded()))%"
         let sub: String = l.map { Self.until($0.resetsAt, now: now) } ?? (empty ?? "--")
-        return HStack(spacing: 10) {
-            ZStack {
-                Circle().stroke(s.track.opacity(empty == nil ? 1 : 0.5), lineWidth: 2.5)
-                if l != nil {
-                    Circle().trim(from: 0, to: max(0.005, frac))
-                        .stroke(fill, style: StrokeStyle(lineWidth: 2.5, lineCap: Theme.isPixel ? .butt : .round))
-                        .rotationEffect(.degrees(-90))
-                }
-                Text(pct).font(.ui(11, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(l == nil ? s.secondary : s.text)
-                    .minimumScaleFactor(0.7).lineLimit(1).padding(.horizontal, 4)
+        let size: CGFloat = tall ? 46 : 36
+        let dial = ZStack {
+            Circle().stroke(empty == nil ? fill.opacity(0.18) : s.track.opacity(0.5), lineWidth: 3)
+            if l != nil {
+                Circle().trim(from: 0, to: max(0.005, frac))
+                    .stroke(fill, style: StrokeStyle(lineWidth: 3, lineCap: Theme.isPixel ? .butt : .round))
+                    .rotationEffect(.degrees(-90))
             }
-            .frame(width: 38, height: 38)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(label).font(.ui(11.5, weight: .medium)).foregroundStyle(l == nil ? s.secondary : s.text).lineLimit(1)
-                Text(sub).font(.ui(11).monospacedDigit()).foregroundStyle(s.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.8)
-            }
-            Spacer(minLength: 0)
+            Text(pct).font(.ui(tall ? 12 : 11, weight: .semibold).monospacedDigit())
+                .foregroundStyle(l == nil ? s.secondary : s.text)
+                .minimumScaleFactor(0.7).lineLimit(1).padding(.horizontal, 4)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(width: size, height: size)
+        let name = Text(label).font(.ui(11.5, weight: .medium)).foregroundStyle(l == nil ? s.secondary : s.text).lineLimit(1)
+        let detail = Text(tall ? sub : sub.replacingOccurrences(of: "còn ", with: "")).font(.ui(11).monospacedDigit()).foregroundStyle(s.secondary).lineLimit(1).minimumScaleFactor(0.75)
+        return Group {
+            if tall {
+                VStack(spacing: 6) {
+                    dial
+                    VStack(spacing: 1) { name; detail }
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                HStack(spacing: 8) {
+                    dial
+                    VStack(alignment: .leading, spacing: 2) { name; detail }
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
         .help(l.map { ClaudeUsage.resetText($0.resetsAt, now: now) } ?? "")
     }
 
@@ -487,7 +499,7 @@ struct ClaudeUsagePanel: View {
             Text(L("Tuần, riêng \(sc.name)", "Weekly, \(sc.name) only")).font(.ui(11)).foregroundStyle(s.secondary).lineLimit(1)
             Spacer(minLength: 6)
             Text("\(pct)%").font(.ui(11, weight: .medium).monospacedDigit())
-                .foregroundStyle(sc.limit.usedPercent >= 70 ? ClaudeUsage.color(sc.limit) : s.text)
+                .foregroundStyle(ClaudeUsage.color(sc.limit))
         }
     }
 
