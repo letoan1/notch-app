@@ -113,9 +113,24 @@ final class AITokenStats: ObservableObject {
         return s
     }
 
-    nonisolated private static func lines(_ url: URL, containing needle: String) -> [Substring] {
-        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), let text = String(data: data, encoding: .utf8) else { return [] }
-        return text.split(separator: "\n").filter { $0.contains(needle) }
+    /// Duyệt từng dòng ở mức byte (memchr / memmem), chỉ trả về dòng chứa một trong các chuỗi cần tìm.
+    /// Nhanh hơn nhiều so với đổi cả file thành String rồi split (file phiên có thể hàng trăm MB).
+    nonisolated private static func forEachLine(_ url: URL, containing needles: [String], _ body: (Data) -> Void) {
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), !data.isEmpty else { return }
+        let keys = needles.map { Array($0.utf8) }
+        data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+            guard let base = raw.baseAddress else { return }
+            let end = base + raw.count
+            var start = base
+            while start < end {
+                let nl = memchr(start, 0x0A, end - start).map { UnsafeRawPointer($0) } ?? end
+                let len = nl - start
+                if len > 0, keys.contains(where: { k in k.withUnsafeBytes { memmem(start, len, $0.baseAddress, k.count) != nil } }) {
+                    body(Data(bytes: start, count: len))
+                }
+                start = nl + 1
+            }
+        }
     }
 
     nonisolated private static let iso: ISO8601DateFormatter = {
@@ -123,9 +138,10 @@ final class AITokenStats: ObservableObject {
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return f
     }()
+    nonisolated private static let isoPlain = ISO8601DateFormatter()
     nonisolated private static func date(_ s: String?) -> Date? {
         guard let s else { return nil }
-        return iso.date(from: s) ?? ISO8601DateFormatter().date(from: s)
+        return iso.date(from: s) ?? isoPlain.date(from: s)
     }
 
     nonisolated private static func int(_ any: Any?) -> Int { (any as? NSNumber)?.intValue ?? 0 }
@@ -134,13 +150,13 @@ final class AITokenStats: ObservableObject {
         // message.id → (ngày, model, tokens): bản ghi sau cùng thắng.
         var byID: [String: (String, String, Tokens)] = [:]
         var anon = 0
-        for line in lines(url, containing: "\"usage\"") {
-            guard let obj = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+        forEachLine(url, containing: ["\"usage\""]) { line in
+            guard let obj = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
                   obj["type"] as? String == "assistant",
                   let msg = obj["message"] as? [String: Any], let u = msg["usage"] as? [String: Any],
-                  let at = date(obj["timestamp"] as? String) else { continue }
+                  let at = date(obj["timestamp"] as? String) else { return }
             let model = msg["model"] as? String ?? "?"
-            guard model != "<synthetic>" else { continue }
+            guard model != "<synthetic>" else { return }
             let t = Tokens(input: int(u["input_tokens"]), output: int(u["output_tokens"]),
                            cacheWrite: int(u["cache_creation_input_tokens"]), cacheRead: int(u["cache_read_input_tokens"]))
             let id = (msg["id"] as? String).map { $0 + ((obj["requestId"] as? String) ?? "") } ?? { anon += 1; return "anon\(anon)" }()
@@ -155,21 +171,19 @@ final class AITokenStats: ObservableObject {
         var out: Buckets = [:]
         var model = "gpt"
         var prev = Tokens()
-        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), let text = String(data: data, encoding: .utf8) else { return [:] }
-        for line in text.split(separator: "\n") {
-            let isCtx = line.contains("\"turn_context\""), isTok = line.contains("\"total_token_usage\"")
-            guard isCtx || isTok, let obj = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
-                  let payload = obj["payload"] as? [String: Any] else { continue }
-            if isCtx, obj["type"] as? String == "turn_context" { model = payload["model"] as? String ?? model; continue }
+        forEachLine(url, containing: ["\"turn_context\"", "\"total_token_usage\""]) { line in
+            guard let obj = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+                  let payload = obj["payload"] as? [String: Any] else { return }
+            if obj["type"] as? String == "turn_context" { model = payload["model"] as? String ?? model; return }
             guard let info = payload["info"] as? [String: Any], let u = info["total_token_usage"] as? [String: Any],
-                  let at = date(obj["timestamp"] as? String) else { continue }
+                  let at = date(obj["timestamp"] as? String) else { return }
             // input_tokens của OpenAI đã gồm phần cache.
             let cached = int(u["cached_input_tokens"])
             let now = Tokens(input: max(0, int(u["input_tokens"]) - cached), output: int(u["output_tokens"]), cacheWrite: 0, cacheRead: cached)
             let d = Tokens(input: max(0, now.input - prev.input), output: max(0, now.output - prev.output),
                            cacheWrite: 0, cacheRead: max(0, now.cacheRead - prev.cacheRead))
             prev = now
-            guard d.total > 0 else { continue }
+            guard d.total > 0 else { return }
             out[dayKey(at), default: [:]][model] = (out[dayKey(at)]?[model] ?? Tokens()) + d
         }
         return out
