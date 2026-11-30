@@ -663,8 +663,8 @@ private struct MusicPane: View {
                 }
             }
             SSection(L("Lời bài hát", "Lyrics"),
-                     note: L("Lời chỉ có với Spotify và Apple Music. Roost gửi tên bài, ca sĩ, album và độ dài bài tới lrclib.net để lấy lời, rồi lưu lại trên máy.",
-                             "Lyrics work with Spotify and Apple Music only. Roost sends the song title, artist, album and length to lrclib.net, then keeps a copy on this Mac.")) {
+                     note: L("Lời có với Spotify, Apple Music và YouTube Music. Roost gửi tên bài, ca sĩ, album và độ dài bài tới lrclib.net để lấy lời, rồi lưu lại trên máy.",
+                             "Lyrics work with Spotify, Apple Music and YouTube Music. Roost sends the song title, artist, album and length to lrclib.net, then keeps a copy on this Mac.")) {
                 SToggleRow(icon: "quote.bubble", title: L("Lời bài hát (LRCLIB)", "Lyrics (LRCLIB)"),
                            detail: L("Nút lời trong trình phát, lời chạy theo nhạc và chế độ toàn màn hình.", "A lyrics button in the player, synced lines and a full-screen view."),
                            divider: false, isOn: $lyrics.enabled)

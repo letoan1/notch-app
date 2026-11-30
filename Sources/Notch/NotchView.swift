@@ -512,7 +512,7 @@ struct ExpandedView: View {
                         }
                     }
                     .overlay(alignment: Theme.isCassette ? .bottomLeading : .topTrailing) {
-                        // Lời bài hát: chỉ với Spotify và Apple Music.
+                        // Lời bài hát: chỉ với Spotify, Apple Music và YouTube Music.
                         if !lyrics.showInNotch, LyricsStore.supports(lyrics.track) {
                             LyricsToggleButton().padding(Theme.isCassette ? 6 : 4)
                         }
@@ -701,7 +701,7 @@ struct PlayerView: View {
                 .onTapGesture { media.openPlayer() }
                 .help(L("Mở \(track.appName)", "Open \(track.appName)"))
                 .overlay(alignment: .bottomTrailing) {
-                    SourceBadge(bundleID: track.bundleID, open: media.openPlayer).offset(x: 7, y: 7)
+                    SourceBadges(media: media, bundleID: track.bundleID).offset(x: 7, y: 7)
                 }
 
             VStack(alignment: .leading, spacing: 10) {

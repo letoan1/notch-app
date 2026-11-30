@@ -143,11 +143,14 @@ final class LyricsStore: ObservableObject {
         SoundCenter.shared.setVocalCut(Float(1 - level), app: track?.bundleID)
     }
 
-    /// Chỉ Spotify và Apple Music: tên bài/ca sĩ chuẩn, khớp được với LRCLIB.
+    /// Spotify, Apple Music và YouTube Music: tên bài/ca sĩ chuẩn, khớp được với LRCLIB.
     nonisolated static let supportedApps: Set<String> = ["com.spotify.client", "com.apple.Music"]
+    nonisolated static func isMusicSource(_ track: Track) -> Bool {
+        supportedApps.contains(track.bundleID) || track.isYouTubeMusic
+    }
     nonisolated static func supports(_ track: Track?) -> Bool {
         guard let track, track.duration > 0 else { return false }
-        return supportedApps.contains(track.bundleID)
+        return isMusicSource(track)
     }
 
     func seek(to line: LyricLine) {
@@ -278,7 +281,33 @@ enum LyricsSource {
         var out = [(t.title, t.artist)]
         let title = stripFeat(t.title), artist = stripFeat(t.artist)
         if title != t.title || artist != t.artist { out.append((title, artist)) }
+        // YouTube Music: bài dạng video hay mang "(Official Video)", kênh tự tạo có đuôi " - Topic".
+        let cleanTitle = stripVideoTags(title), cleanArtist = stripTopic(artist)
+        if cleanTitle != title || cleanArtist != artist { out.append((cleanTitle, cleanArtist)) }
         return out
+    }
+
+    private static let videoWords: Set<String> = ["official", "video", "audio", "lyric", "lyrics", "visualizer",
+                                                  "mv", "m/v", "4k", "hd", "remaster", "remastered"]
+
+    private static func stripVideoTags(_ s: String) -> String {
+        var out = ""
+        var rest = Substring(s)
+        while let open = rest.firstIndex(where: { $0 == "(" || $0 == "[" }) {
+            let close: Character = rest[open] == "(" ? ")" : "]"
+            guard let end = rest[open...].firstIndex(of: close) else { break }
+            let inner = rest[rest.index(after: open)..<end].lowercased()
+            let words = Set(inner.split { !$0.isLetter && !$0.isNumber && $0 != "/" }.map(String.init))
+            out += rest[..<open]
+            if words.isDisjoint(with: videoWords) || words.contains("remix") { out += rest[open...end] }
+            rest = rest[rest.index(after: end)...]
+        }
+        out += rest
+        return out.split(separator: " ").joined(separator: " ")
+    }
+
+    private static func stripTopic(_ s: String) -> String {
+        s.hasSuffix(" - Topic") ? String(s.dropLast(8)) : s
     }
 
     private static func stripFeat(_ s: String) -> String {

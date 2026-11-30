@@ -93,6 +93,10 @@ typedef enum {
 extern void adapter_send(MRACommand command);
 extern void adapter_send_env();
 
+// Roost: lệnh tới một app cụ thể (bundle ID), không chỉ app đang phát.
+extern void adapter_send_app(MRACommand command, NSString *bundleID);
+extern void adapter_send_app_env();
+
 // Seeks the timeline of the nowplaying application to the given position.
 // The position must be given in microseconds.
 extern void adapter_seek(long position);

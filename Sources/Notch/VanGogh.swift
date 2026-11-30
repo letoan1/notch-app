@@ -375,7 +375,7 @@ struct VGPlayerView: View {
                 .onTapGesture { media.openPlayer() }
                 .help(L("Mở \(track.appName)", "Open \(track.appName)"))
                 .overlay(alignment: .bottomTrailing) {
-                    SourceBadge(bundleID: track.bundleID, size: 28, open: media.openPlayer).offset(x: 7, y: 7)
+                    SourceBadges(media: media, bundleID: track.bundleID, size: 28).offset(x: 7, y: 7)
                 }
 
             VStack(alignment: .leading, spacing: 6) {

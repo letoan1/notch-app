@@ -120,6 +120,7 @@ fail "Invalid function name: '$function_name'"
   unless $function_name eq "stream"
   || $function_name eq "get"
   || $function_name eq "send"
+  || $function_name eq "send_app"
   || $function_name eq "seek"
   || $function_name eq "shuffle"
   || $function_name eq "repeat"
@@ -189,6 +190,16 @@ if ($function_name eq "send") {
   my $id = shift @ARGV;
   fail "Missing ID for '$function_name' command" unless defined $id;
   set_env_param($symbol_name, 0, "command", "$id");
+  $symbol_name = env_func($symbol_name);
+}
+elsif ($function_name eq "send_app") {
+  # Roost: send_app <command> <bundle-id>
+  my $id = shift @ARGV;
+  my $bundle = shift @ARGV;
+  fail "Missing ID for '$function_name' command" unless defined $id;
+  fail "Missing bundle ID for '$function_name' command" unless defined $bundle;
+  set_env_param($symbol_name, 0, "command", "$id");
+  set_env_param($symbol_name, 1, "bundle", "$bundle");
   $symbol_name = env_func($symbol_name);
 }
 elsif ($function_name eq "stream") {

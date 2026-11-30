@@ -40,7 +40,7 @@
 
 | | | |
 |:---|:---|:---|
-| **🎧 Nhạc của mọi app**<br>Spotify, Apple Music, YouTube, Podcasts. Ảnh bìa, tua, sóng nhạc; lời bài hát với Spotify và Apple Music. | **🤖 Duyệt Claude Code ngay trên notch**<br>Cho phép, từ chối hay trả lời câu hỏi mà không phải quay lại terminal. Xem luôn mức dùng 5 giờ, 7 ngày. | **📥 Khay file kéo thả**<br>Cất tạm file, ảnh chụp màn hình tự vào khay, AirDrop bằng chuột phải. |
+| **🎧 Nhạc của mọi app**<br>Spotify, Apple Music, YouTube, Podcasts. Ảnh bìa, tua, sóng nhạc; lời bài hát với Spotify, Apple Music và YouTube Music. Nhiều app cùng phát thì chuyển qua lại ngay trên notch. | **🤖 Duyệt Claude Code ngay trên notch**<br>Cho phép, từ chối hay trả lời câu hỏi mà không phải quay lại terminal. Xem luôn mức dùng 5 giờ, 7 ngày. | **📥 Khay file kéo thả**<br>Cất tạm file, ảnh chụp màn hình tự vào khay, AirDrop bằng chuột phải. |
 | **📅 Lịch và cuộc họp**<br>Dải 7 ngày, một nút vào Meet, Zoom hay Teams. | **🔊 Âm thanh từng app**<br>Chọn loa, mic, chỉnh âm lượng tổng và riêng từng app đang phát. | **🪞 Gương camera**<br>Soi mặt trước khi họp, kèm đèn viền khi thiếu sáng. |
 | **🎨 Bốn giao diện có câu chuyện**<br>Mặc định, Pixel 8-bit, Cassette, Van Gogh. Mỗi tab hoạt động theo theme. | **🪶 Nhẹ tới mức quên là nó đang chạy**<br>0,01% CPU khi thu gọn, không vòng lặp nền. | **🔒 Không analytics, không theo dõi**<br>Quyền chỉ xin khi bạn dùng tới. Mac có tai thỏ hay không đều dùng được. |
 
@@ -109,7 +109,7 @@ Khi Claude Code xin chạy lệnh, sửa file hay hỏi một câu, notch tự m
 </table>
 
 - **Nhạc**: bài đang phát của Spotify, Apple Music, YouTube trên trình duyệt, Podcasts. Ảnh bìa, kéo tua, điều khiển, trộn bài và lặp lại khi app hỗ trợ; bấm ảnh bìa để mở app. Khi thu gọn, hai cánh notch hiện ảnh bìa và sóng nhạc, viền có quầng sáng theo màu ảnh bìa.
-- **Lời bài hát**: chạy theo nhạc với Spotify và Apple Music, lấy từ [LRCLIB](https://lrclib.net). Khi máy khoá, màn hình khoá có widget nhạc với ảnh bìa và nút điều khiển.
+- **Lời bài hát**: chạy theo nhạc với Spotify, Apple Music và YouTube Music (tab trình duyệt hoặc app YouTube Music), lấy từ [LRCLIB](https://lrclib.net). Khi máy khoá, màn hình khoá có widget nhạc với ảnh bìa và nút điều khiển.
 - **Lịch**: dải 7 ngày lấy hôm nay làm giữa, vuốt trackpad để đổi tuần, nút vào thẳng Google Meet, Zoom hay Teams.
 - **Nhiều màn hình**: notch hiện trên màn hình có tai thỏ, màn hình chính, màn hình có con trỏ hoặc tất cả. Màn hình rời có notch vẽ thêm hoặc kiểu viên nổi. Toàn màn hình thì notch thu về dạng tối giản.
 

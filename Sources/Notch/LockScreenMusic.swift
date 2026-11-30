@@ -99,8 +99,8 @@ final class LockScreenMusic: ObservableObject {
 
     private var shouldShow: Bool {
         guard locked, !asleep, style != .off, let media else { return false }
-        // Chỉ nhạc từ Spotify / Apple Music; YouTube, trình duyệt, video… không hiện trình phát màn hình khoá.
-        if let track = media.track, !LyricsStore.supportedApps.contains(track.bundleID) { return false }
+        // Chỉ nhạc từ Spotify / Apple Music / YouTube Music; YouTube, video… không hiện trình phát màn hình khoá.
+        if let track = media.track, !LyricsStore.isMusicSource(track) { return false }
         switch mode {
         case .off: return false
         case .always: return true
@@ -328,7 +328,7 @@ struct LockMusicPicker: View {
 // MARK: - Trình phát đầy đủ
 
 /// Bảng lớn giữa đồng hồ và ô mật khẩu: nền màu ảnh bìa chuyển động, ảnh bìa, điều khiển, lời chạy theo nhạc.
-/// Lời chỉ cho Spotify và Apple Music (cùng quy tắc với notch).
+/// Lời chỉ cho Spotify, Apple Music và YouTube Music (cùng quy tắc với notch).
 struct LockFullPlayerView: View {
     @ObservedObject var media: NowPlaying
     @ObservedObject var store = LyricsStore.shared

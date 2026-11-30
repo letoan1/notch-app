@@ -72,6 +72,40 @@ struct Track: Equatable {
     }
 }
 
+extension Track {
+    /// Trình duyệt (kể cả web app cài từ trình duyệt): nguồn phát qua Media Session của trang web.
+    static let browsers: Set<String> = [
+        "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.canary", "org.chromium.Chromium",
+        "com.apple.Safari", "com.apple.SafariTechnologyPreview", "company.thebrowser.Browser", "company.thebrowser.dia",
+        "com.microsoft.edgemac", "com.brave.Browser", "com.vivaldi.Vivaldi", "com.operasoftware.Opera",
+        "org.mozilla.firefox", "app.zen-browser.zen", "com.kagi.kagimacOS",
+    ]
+    /// App YouTube Music cho máy tính (th-ch/youtube-music, nay là Pear Desktop).
+    static let youTubeMusicApps: Set<String> = ["com.github.th-ch.youtube-music", "com.github.th-ch.pear-desktop"]
+
+    var isBrowser: Bool {
+        Self.browsers.contains(bundleID) || bundleID.hasPrefix("com.google.Chrome.app.")
+            || bundleID.hasPrefix("com.apple.Safari.WebApp") || bundleID.hasPrefix("com.microsoft.edgemac.app.")
+    }
+
+    /// YouTube Music: app riêng, web app tên "YouTube Music", hoặc tab trong trình duyệt. YouTube Music báo
+    /// album qua Media Session còn YouTube thường thì không, nên bài trong trình duyệt có album được tính là nhạc.
+    var isYouTubeMusic: Bool {
+        if Self.youTubeMusicApps.contains(bundleID) || appName.localizedCaseInsensitiveContains("YouTube Music") { return true }
+        return isBrowser && !album.isEmpty && !artist.isEmpty
+    }
+}
+
+/// Một nguồn đang phát (Spotify, tab YouTube trong trình duyệt…). Notch hiện một nguồn, các nguồn khác
+/// hiện thành icon nhỏ cạnh ảnh bìa để chuyển sang hoặc dừng ngay.
+struct MediaSource: Identifiable, Equatable {
+    var id: String { bundleID }
+    let bundleID: String
+    let appName: String
+    let title: String
+    let isPlaying: Bool
+}
+
 enum RepeatMode: Equatable { case off, all, one }
 
 /// Chế độ trộn / lặp của bài đang phát. nil = nguồn không cho điều khiển (trình duyệt, Podcasts…).
@@ -206,8 +240,12 @@ final class NowPlaying: ObservableObject {
     func start() {
         let center = DistributedNotificationCenter.default()
         for player in Player.allCases {
-            center.addObserver(forName: player.notificationName, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refresh() }
+            center.addObserver(forName: player.notificationName, object: nil, queue: .main) { [weak self] note in
+                let info = note.userInfo
+                MainActor.assumeIsolated {
+                    self?.receivePlayerNote(player, info)
+                    self?.refresh()
+                }
             }
         }
         if let adapter {
@@ -223,6 +261,11 @@ final class NowPlaying: ObservableObject {
                 adapter?.stop()
             }
         }
+        // App nào đang phát ra âm thanh (CoreAudio, theo sự kiện): biết nguồn nào còn phát.
+        audioSink = SoundCenter.shared.$apps.sink { [weak self] apps in
+            let active = Set(apps.filter(\.active).map(\.id))
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.audioChanged(active) } }
+        }
         updateTimer()
         // Có adapter: đợi dòng đầu tiên của nó (tới ngay) rồi mới tính chuyện AppleScript,
         // để lúc mở app không gửi Apple event (và không bật hộp thoại quyền) khi MediaRemote đã có bài.
@@ -230,6 +273,7 @@ final class NowPlaying: ObservableObject {
     }
 
     func playPause() {
+        if let pin = pinned { command(2, on: pin); return }
         // Đổi icon ngay, không đợi player trả lời.
         if var t = track {
             t.position = t.position(at: Date())
@@ -242,10 +286,12 @@ final class NowPlaying: ObservableObject {
     }
 
     func next() {
+        if let pin = pinned { command(4, on: pin); return }
         if usingAdapter { adapter?.next() } else { send("next track") }
     }
 
     func previous() {
+        if let pin = pinned { command(5, on: pin); return }
         if usingAdapter { adapter?.previous() } else { send("previous track") }
     }
 
@@ -258,6 +304,16 @@ final class NowPlaying: ObservableObject {
     /// Tua tới `seconds`.
     func seek(_ seconds: Double) {
         guard var t = track else { return }
+        if let pin = pinned {
+            // Nguồn phụ: chỉ Spotify / Music tua được (AppleScript); MediaRemote chỉ tua app đang phát.
+            guard let player = t.player, pin == player.bundleID else { return }
+            t.position = seconds
+            t.fetchedAt = Date()
+            known[pin] = t
+            show(t)
+            runner.async { r in _ = r.run("tell application \"\(player.rawValue)\" to set player position to \(String(format: "%.2f", seconds))") }
+            return
+        }
         pauseHold = nil  // tua lùi lúc đang dừng là cố ý
         t.position = seconds
         t.fetchedAt = Date()
@@ -468,7 +524,21 @@ final class NowPlaying: ObservableObject {
     /// Vị trí lúc vừa dừng. Spotify / MediaRemote hay báo vị trí dừng cũ hơn vài giây, làm thanh giật lùi.
     private var pauseHold: (title: String, position: Double, until: Date)?
 
+    /// Bài từ đường chính (MediaRemote, hoặc AppleScript khi không có MediaRemote).
     private func setTrack(_ next: Track?) {
+        primary = next
+        if let n = next { known[n.bundleID] = n }
+        // Nguồn đã chọn nay thành nguồn chính: thôi ghim, đi theo đường chính như thường.
+        if let pin = pinned, pin == next?.bundleID {
+            pinned = nil
+            artwork = primaryArtwork
+        }
+        if pinned == nil { show(next) }
+        rebuildSources()
+    }
+
+    /// Đưa bài lên notch (nguồn chính, hoặc nguồn người dùng đã chọn).
+    private func show(_ next: Track?) {
         var next = next
         let now = Date()
         if let cur = track, cur.isPlaying, let n = next, !n.isPlaying, n.title == cur.title {
@@ -494,28 +564,265 @@ final class NowPlaying: ObservableObject {
     }
 
     private func updateArtwork(for track: Track?) {
-        guard let track else { artworkKey = ""; artwork = nil; return }
+        guard let track else { artworkKey = ""; setPrimaryArtwork(nil); return }
         let key = "\(track.bundleID)|\(track.title)|\(track.album)"
         guard key != artworkKey, let player = track.player else { return }
         artworkKey = key
 
         switch player {
         case .spotify:
-            guard let url = URL(string: track.artworkURL) else { artwork = nil; return }
+            guard let url = URL(string: track.artworkURL) else { setPrimaryArtwork(nil); return }
             Task {
                 let data = try? await URLSession.shared.data(from: url).0
                 guard self.artworkKey == key else { return }
                 // Tải lỗi: bỏ ảnh bài trước, không hiện nhầm.
-                self.artwork = data.flatMap(NSImage.init(data:))
+                self.setPrimaryArtwork(data.flatMap(NSImage.init(data:)), for: track.bundleID)
             }
         case .music:
             runner.async { [weak self] r in
                 let data = r.run("tell application \"Music\" to get data of artwork 1 of current track")?.data
                 Task { @MainActor in
                     guard let self, self.artworkKey == key else { return }
-                    self.artwork = data.flatMap(NSImage.init(data:))
+                    self.setPrimaryArtwork(data.flatMap(NSImage.init(data:)), for: track.bundleID)
                 }
             }
+        }
+    }
+
+    // MARK: - Nhiều nguồn
+
+    /// Các nguồn đang phát (hoặc vừa dừng bằng Roost), nguồn chính đứng đầu.
+    @Published private(set) var sources: [MediaSource] = []
+    /// Nguồn người dùng chọn xem khác nguồn chính (luôn khác bundle của `primary`). nil = theo nguồn chính.
+    @Published private(set) var pinned: String?
+    private var primary: Track?
+    private var primaryArtwork: NSImage?
+    /// Bài gần nhất của từng app (MediaRemote chỉ báo app "đang phát", nên nhớ lại app trước đó).
+    private var known: [String: Track] = [:]
+    private var knownArtwork: [String: NSImage] = [:]
+    /// Nguồn vừa dừng bằng Roost: vẫn hiện trong danh sách để phát lại được (30 phút).
+    private var pausedHere: [String: Date] = [:]
+    /// App đang phát ra âm thanh. nil = chưa biết (macOS dưới 14.2 hoặc chưa có sự kiện nào).
+    private var audible: Set<String>?
+    private var audioSink: AnyCancellable?
+    /// Vừa bấm phát / dừng một nguồn phụ: CoreAudio có thể chưa kịp đổi, giữ trạng thái đã bấm 2 giây.
+    private var otherHold: (bundle: String, playing: Bool, until: Date)?
+    private var askedPlayers: Set<String> = []
+    private var unpinWork: DispatchWorkItem?
+
+    private func setPrimaryArtwork(_ image: NSImage?, for bundle: String? = nil) {
+        primaryArtwork = image
+        if let bundle { knownArtwork[bundle] = image }
+        if pinned == nil { artwork = image }
+    }
+
+    /// Chuyển notch sang nguồn khác. Chọn lại nguồn chính thì thôi ghim.
+    func select(_ bundle: String) {
+        guard bundle != track?.bundleID else { return }
+        if bundle == primary?.bundleID || known[bundle] == nil { unpin(); return }
+        pinned = bundle
+        showPinned()
+        if let player = Player.allCases.first(where: { $0.bundleID == bundle }) { fetchOther(player) }
+        rebuildSources()
+    }
+
+    /// Phát / dừng một nguồn mà không chuyển notch sang nó.
+    func togglePlayback(of bundle: String) {
+        if bundle == track?.bundleID { playPause(); return }
+        if bundle == primary?.bundleID {
+            if usingAdapter { adapter?.playPause() } else if let p = primary?.player {
+                runner.async { [weak self] r in
+                    _ = r.run("tell application \"\(p.rawValue)\" to playpause")
+                    Task { @MainActor in self?.refresh() }
+                }
+            }
+            return
+        }
+        command(2, on: bundle)
+    }
+
+    private func unpin() {
+        unpinWork?.cancel()
+        unpinWork = nil
+        guard pinned != nil else { return }
+        pinned = nil
+        show(primary)
+        artwork = primaryArtwork
+        refreshModes(force: true)
+        rebuildSources()
+    }
+
+    private func showPinned() {
+        guard let pin = pinned, let t = known[pin] else { return }
+        show(t)
+        if let image = knownArtwork[pin] {
+            artwork = image
+        } else {
+            artwork = nil
+            if t.player == .spotify, let url = URL(string: t.artworkURL) {
+                Task {
+                    let data = try? await URLSession.shared.data(from: url).0
+                    guard let image = data.flatMap(NSImage.init(data:)) else { return }
+                    self.knownArtwork[pin] = image
+                    if self.pinned == pin { self.artwork = image }
+                }
+            } else if t.player == .music {
+                runner.async { [weak self] r in
+                    let data = r.run("tell application \"Music\" to get data of artwork 1 of current track")?.data
+                    Task { @MainActor in
+                        guard let self, let image = data.flatMap(NSImage.init(data:)) else { return }
+                        self.knownArtwork[pin] = image
+                        if self.pinned == pin { self.artwork = image }
+                    }
+                }
+            }
+        }
+        refreshModes(force: true)
+    }
+
+    /// Lệnh MediaRemote (2 phát/dừng, 4 bài sau, 5 bài trước) cho một nguồn không phải app "đang phát".
+    /// Spotify / Music đi bằng AppleScript như trước; app khác (trình duyệt…) gửi thẳng tới app đó qua MediaRemote.
+    private func command(_ code: Int, on bundle: String) {
+        var code = code
+        if code == 2, var t = known[bundle] {
+            t.position = t.position(at: Date())
+            t.fetchedAt = Date()
+            t.isPlaying.toggle()
+            known[bundle] = t
+            otherHold = (bundle, t.isPlaying, Date().addingTimeInterval(2))
+            if t.isPlaying { pausedHere[bundle] = nil } else { pausedHere[bundle] = Date() }
+            if pinned == bundle { show(t) }
+            rebuildSources()
+            // Gửi hẳn phát (0) hoặc dừng (1) thay vì đảo, để trạng thái nhớ lệch cũng không bấm ngược.
+            code = t.isPlaying ? 0 : 1
+        }
+        if let player = Player.allCases.first(where: { $0.bundleID == bundle }) {
+            let verb = [0: "play", 1: "pause", 4: "next track", 5: "previous track"][code] ?? "playpause"
+            runner.async { [weak self] r in
+                _ = r.run("tell application \"\(player.rawValue)\" to \(verb)")
+                Task { @MainActor in self?.fetchOther(player) }
+            }
+        } else {
+            adapter?.send(code, to: bundle)
+        }
+    }
+
+    /// Đọc bài của Spotify / Music khi nó không phải nguồn chính.
+    private func fetchOther(_ player: Player) {
+        guard !NSRunningApplication.runningApplications(withBundleIdentifier: player.bundleID).isEmpty else { return }
+        runner.async { [weak self] r in
+            let t = r.fetch(player)
+            Task { @MainActor in
+                guard let self, var t, self.primary?.bundleID != player.bundleID else { return }
+                t.appName = self.appName(for: player.bundleID)
+                if let h = self.otherHold, h.bundle == player.bundleID, Date() < h.until { t.isPlaying = h.playing }
+                if self.known[player.bundleID]?.title != t.title { self.knownArtwork[player.bundleID] = nil }
+                self.known[player.bundleID] = t
+                if self.pinned == player.bundleID { self.showPinned() }
+                self.rebuildSources()
+            }
+        }
+    }
+
+    /// Spotify / Music tự báo bài và trạng thái trong distributed notification: đủ để biết chúng đang phát gì
+    /// khi notch đang hiện nguồn khác, không cần gửi Apple event.
+    private func receivePlayerNote(_ player: Player, _ info: [AnyHashable: Any]?) {
+        let bundle = player.bundleID
+        guard bundle != primary?.bundleID, let info else { return }
+        let state = info["Player State"] as? String ?? ""
+        guard let name = info["Name"] as? String, !name.isEmpty, state != "Stopped" else {
+            known[bundle] = nil
+            if pinned == bundle { unpin() } else { rebuildSources() }
+            return
+        }
+        let prev = known[bundle]
+        let same = prev?.title == name
+        let ms = (info["Duration"] as? NSNumber ?? info["Total Time"] as? NSNumber)?.doubleValue ?? 0
+        let t = Track(
+            bundleID: bundle,
+            appName: appName(for: bundle),
+            player: player,
+            title: name,
+            artist: info["Artist"] as? String ?? "",
+            album: info["Album"] as? String ?? "",
+            artworkURL: same ? prev?.artworkURL ?? "" : "",
+            duration: ms / 1000,
+            position: (info["Playback Position"] as? NSNumber)?.doubleValue ?? (same ? prev?.position(at: Date()) ?? 0 : 0),
+            isPlaying: state == "Playing",
+            fetchedAt: Date()
+        )
+        if !same { knownArtwork[bundle] = nil }
+        known[bundle] = t
+        if t.isPlaying { pausedHere[bundle] = nil }
+        if pinned == bundle {
+            showPinned()
+            // Notification không có ảnh bìa / vị trí (Music): đọc đủ bằng AppleScript.
+            if !same { fetchOther(player) }
+        }
+        rebuildSources()
+    }
+
+    private func audioChanged(_ active: Set<String>) {
+        guard #available(macOS 14.2, *) else { return }
+        audible = active
+        rebuildSources()
+    }
+
+    /// Dựng lại danh sách nguồn. Nguồn phụ còn phát = app đó đang phát ra âm thanh (CoreAudio).
+    private func rebuildSources() {
+        let now = Date()
+        let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        known = known.filter { running.contains($0.key) }
+        knownArtwork = knownArtwork.filter { known[$0.key] != nil }
+        pausedHere = pausedHere.filter { known[$0.key] != nil && now.timeIntervalSince($0.value) < 1800 }
+        if let h = otherHold, now >= h.until { otherHold = nil }
+
+        var list: [MediaSource] = []
+        for (bundle, var t) in known {
+            if bundle != primary?.bundleID {
+                if let h = otherHold, h.bundle == bundle {
+                    t.isPlaying = h.playing
+                } else if let audible {
+                    let playing = audible.contains(bundle)
+                    if playing != t.isPlaying {
+                        t.position = t.position(at: now)
+                        t.fetchedAt = now
+                        t.isPlaying = playing
+                        known[bundle] = t
+                        if pinned == bundle { show(t) }
+                    }
+                }
+                guard t.isPlaying || pausedHere[bundle] != nil || pinned == bundle else { continue }
+            }
+            list.append(MediaSource(bundleID: bundle, appName: t.appName, title: t.title, isPlaying: t.isPlaying))
+        }
+        list.sort { a, b in
+            let pa = a.bundleID == primary?.bundleID, pb = b.bundleID == primary?.bundleID
+            return pa != pb ? pa : a.appName < b.appName
+        }
+        if list != sources { sources = list }
+
+        // Spotify / Music đang phát mà chưa biết bài (đã phát từ trước khi mở Roost): hỏi một lần.
+        if let audible {
+            for player in Player.allCases where audible.contains(player.bundleID) && known[player.bundleID] == nil
+                && !askedPlayers.contains(player.bundleID) {
+                askedPlayers.insert(player.bundleID)
+                fetchOther(player)
+            }
+        }
+
+        // Nguồn đã chọn dừng hẳn trong khi nguồn chính vẫn phát: 20 giây sau tự về nguồn chính.
+        guard let pin = pinned else { unpinWork?.cancel(); unpinWork = nil; return }
+        if known[pin] == nil { unpin(); return }
+        if known[pin]?.isPlaying == false, primary?.isPlaying == true {
+            if unpinWork == nil {
+                let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.unpin() } }
+                unpinWork = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: work)
+            }
+        } else {
+            unpinWork?.cancel()
+            unpinWork = nil
         }
     }
 
@@ -532,7 +839,7 @@ final class NowPlaying: ObservableObject {
             // Không có gì trên MediaRemote: để AppleScript đọc lại (có thể vẫn còn Spotify tạm dừng).
             setTrack(nil)
             artworkKey = ""
-            artwork = nil
+            setPrimaryArtwork(nil)
             refresh()
             return
         }
@@ -555,7 +862,7 @@ final class NowPlaying: ObservableObject {
         )
         if snap.artworkChanged || !snap.hasArtwork {
             artworkKey = "mr"
-            artwork = snap.artwork.flatMap(NSImage.init(data:))
+            setPrimaryArtwork(snap.artwork.flatMap(NSImage.init(data:)), for: bundle)
         }
         latestAdapter = next
         applyAdapter()

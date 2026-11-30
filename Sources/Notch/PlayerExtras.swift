@@ -22,17 +22,20 @@ enum SourceAppIcon {
 struct SourceBadge: View {
     let bundleID: String
     var size: CGFloat = 26
+    /// Hiện cả khi tắt huy hiệu trong Cài đặt (icon chuyển nguồn).
+    var force = false
     let open: () -> Void
     private var enabled = AppStorage(wrappedValue: true, SourceAppIcon.key)
 
-    init(bundleID: String, size: CGFloat = 26, open: @escaping () -> Void) {
+    init(bundleID: String, size: CGFloat = 26, force: Bool = false, open: @escaping () -> Void) {
         self.bundleID = bundleID
         self.size = size
+        self.force = force
         self.open = open
     }
 
     var body: some View {
-        if enabled.wrappedValue, let icon = SourceAppIcon.icon(for: bundleID) {
+        if enabled.wrappedValue || force, let icon = SourceAppIcon.icon(for: bundleID) {
             badge(icon)
                 .contentShape(Rectangle())
                 .onTapGesture(perform: open)
@@ -70,6 +73,44 @@ struct SourceBadge: View {
                 .frame(width: size, height: size)
                 .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
         }
+    }
+}
+
+/// Huy hiệu app đang hiện, kèm icon nhỏ của các nguồn khác cũng đang phát (vd. YouTube trong trình duyệt
+/// khi notch đang hiện Spotify). Bấm icon nhỏ: notch chuyển sang nguồn đó. Chuột phải: phát / dừng ngay.
+struct SourceBadges: View {
+    @ObservedObject var media: NowPlaying
+    let bundleID: String
+    var size: CGFloat = 26
+
+    var body: some View {
+        let others = Array(media.sources.filter { $0.bundleID != bundleID }.prefix(3))
+        HStack(alignment: .bottom, spacing: Theme.isCassette ? 1 : 3) {
+            ForEach(others) { source in
+                SourceBadge(bundleID: source.bundleID, size: (size * 0.72).rounded(), force: true) {
+                    media.select(source.bundleID)
+                }
+                .opacity(source.isPlaying ? 1 : 0.5)
+                .overlay(alignment: .topTrailing) {
+                    if source.isPlaying, !Theme.isCassette {
+                        Circle().fill(media.accent).frame(width: 5, height: 5)
+                            .overlay(Circle().stroke(.black.opacity(0.6), lineWidth: 1))
+                            .offset(x: 1, y: -1)
+                    }
+                }
+                .help(L("\(source.appName): \(source.title). Bấm để hiện trên notch, chuột phải để phát hoặc dừng.",
+                        "\(source.appName): \(source.title). Click to show it here, right-click to play or pause."))
+                .contextMenu {
+                    Button(source.isPlaying ? L("Tạm dừng \(source.appName)", "Pause \(source.appName)")
+                                            : L("Phát \(source.appName)", "Play \(source.appName)")) {
+                        media.togglePlayback(of: source.bundleID)
+                    }
+                    Button(L("Hiện trên notch", "Show in the notch")) { media.select(source.bundleID) }
+                }
+            }
+            SourceBadge(bundleID: bundleID, size: size, open: media.openPlayer)
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: others.map(\.bundleID))
     }
 }
 

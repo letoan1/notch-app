@@ -77,7 +77,7 @@ struct CassettePlayerView: View {
             .frame(width: 316 * Self.scale, height: 150 * Self.scale)
             .overlay(alignment: .topTrailing) {
                 // Nhãn dán icon app đang phát, dán lệch ở góc băng.
-                if let track { SourceBadge(bundleID: track.bundleID, size: 26, open: media.openPlayer).offset(x: 6, y: -4) }
+                if let track { SourceBadges(media: media, bundleID: track.bundleID, size: 26).offset(x: 6, y: -4) }
             }
 
             VStack(spacing: 5) {

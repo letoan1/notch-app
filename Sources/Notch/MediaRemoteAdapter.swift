@@ -75,6 +75,8 @@ final class MediaRemoteAdapter: @unchecked Sendable {
     /// Bật / tắt trộn (6) và đổi kiểu lặp (7) theo thứ tự của chính app đang phát.
     func toggleShuffle() { run(["send", "6"]) }
     func toggleRepeat() { run(["send", "7"]) }
+    /// Lệnh MediaRemote tới một app cụ thể (kể cả khi nó không phải app "đang phát"): 0 phát, 1 dừng, 2 phát/dừng, 4 bài sau, 5 bài trước.
+    func send(_ command: Int, to bundleID: String) { run(["send_app", String(command), bundleID]) }
     /// 1 tắt, 2 trộn album, 3 trộn bài.
     func setShuffle(_ mode: Int) { run(["shuffle", String(mode)]) }
     /// 1 tắt, 2 lặp một bài, 3 lặp danh sách.
