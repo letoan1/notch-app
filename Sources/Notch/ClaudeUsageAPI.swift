@@ -326,9 +326,10 @@ struct ClaudeUsagePanel: View {
     @ObservedObject var codex = CodexUsage.shared
     @ObservedObject var stats = AITokenStats.shared
     @StateObject private var tabBox = TabBox()
+    /// true: nằm trong tab Mức dùng AI (rộng hết notch, không viền nổi); false: bảng nhỏ thả xuống từ chip.
+    var embedded = false
+    private var ringSize: CGFloat { embedded ? 52 : 42 }
 
-    private static let claudeTint = Color(red: 0.85, green: 0.47, blue: 0.34)
-    private static let codexTint = Color(red: 0.45, green: 0.62, blue: 1.0)
     private var showCodex: Bool { CodexUsage.installed }
 
     var body: some View {
@@ -343,11 +344,12 @@ struct ClaudeUsagePanel: View {
                 footer(s)
             }
         }
-        .padding(8)
-        .frame(width: showCodex ? 460 : 250)
-        .background(RoundedRectangle(cornerRadius: s.radius).fill(s.bg))
-        .overlay(RoundedRectangle(cornerRadius: s.radius).stroke(s.border, lineWidth: Theme.isPixel ? 2 : 1))
-        .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+        .padding(embedded ? EdgeInsets(top: 2, leading: 18, bottom: 8, trailing: 18) : EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+        .frame(width: embedded ? nil : (showCodex ? 460 : 250))
+        .frame(maxWidth: embedded ? .infinity : nil, maxHeight: embedded ? .infinity : nil, alignment: .top)
+        .background { if !embedded { RoundedRectangle(cornerRadius: s.radius).fill(s.bg) } }
+        .overlay { if !embedded { RoundedRectangle(cornerRadius: s.radius).stroke(s.border, lineWidth: Theme.isPixel ? 2 : 1) } }
+        .shadow(color: .black.opacity(embedded ? 0 : 0.35), radius: 10, y: 4)
         .onAppear { api.retain(); codex.retain(); if tabBox.tab != .quota { stats.refresh() } }
         .onDisappear { api.release(); codex.release() }
     }
@@ -367,7 +369,7 @@ struct ClaudeUsagePanel: View {
 
     @ViewBuilder private func claudeColumn(_ s: UsageStyleSet, now: Date, scoped: Bool) -> some View {
         VStack(spacing: 6) {
-            header(s, icon: "sparkle", tint: Self.claudeTint, name: "Claude", badge: nil,
+            header(s, brand: .claude, name: "Claude", badge: nil,
                    help: usage.account?.email ?? "") {
                 Button { tabBox.tab == .quota ? api.refreshNow() : stats.refresh() } label: {
                     ageCapsule(s, loading: tabBox.tab == .quota ? api.status == .loading : stats.loading,
@@ -397,7 +399,7 @@ struct ClaudeUsagePanel: View {
 
     @ViewBuilder private func codexColumn(_ s: UsageStyleSet, now: Date) -> some View {
         VStack(spacing: 6) {
-            header(s, icon: "chevron.left.forwardslash.chevron.right", tint: Self.codexTint, name: "Codex",
+            header(s, brand: .codex, name: "Codex",
                    badge: codex.plan.map { $0.uppercased() }, help: "") {
                 ageCapsule(s, loading: tabBox.tab != .quota && stats.loading,
                            at: tabBox.tab == .quota ? codex.updatedAt : stats.updatedAt, now: now)
@@ -424,10 +426,10 @@ struct ClaudeUsagePanel: View {
 
     // MARK: Phần nhỏ
 
-    private func header<Trailing: View>(_ s: UsageStyleSet, icon: String, tint: Color, name: String, badge: String?,
+    private func header<Trailing: View>(_ s: UsageStyleSet, brand: AIBrandIcon.Brand, name: String, badge: String?,
                                         help: String, @ViewBuilder trailing: () -> Trailing) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: icon).font(.system(size: 11, weight: .bold)).foregroundStyle(tint)
+            AIBrandIcon(brand: brand, size: 16)
             Text(name).font(.ui(13, weight: .bold)).foregroundStyle(s.text).help(help)
             if let badge, !badge.isEmpty {
                 Text(badge).font(.ui(9, weight: .bold)).foregroundStyle(s.secondary)
@@ -466,7 +468,7 @@ struct ClaudeUsagePanel: View {
                     .foregroundStyle(l == nil ? s.secondary : s.text)
                     .minimumScaleFactor(0.7).lineLimit(1).padding(.horizontal, 6)
             }
-            .frame(width: 42, height: 42)
+            .frame(width: ringSize, height: ringSize)
             HStack(spacing: 3) {
                 Image(systemName: "timer").font(.system(size: 9, weight: .semibold))
                 Text(l.map { Self.until($0.resetsAt, now: now) } ?? "--")
@@ -595,4 +597,41 @@ private final class TabBox: ObservableObject {
         didSet { UserDefaults.standard.set(tab.rawValue, forKey: "usage.panelTab") }
     }
     init() { tab = ClaudeUsagePanel.Tab(rawValue: UserDefaults.standard.string(forKey: "usage.panelTab") ?? "") ?? .quota }
+}
+
+/// Tab Mức dùng AI trên notch mở: bảng Claude | Codex rộng hết notch.
+struct AIUsageTab: View {
+    var body: some View { ClaudeUsagePanel(embedded: true) }
+}
+
+/// Icon thật của Claude / Codex, lấy từ app đã cài trên máy (không đóng gói logo vào Roost). Không có app thì dùng SF Symbol.
+struct AIBrandIcon: View {
+    enum Brand { case claude, codex }
+    let brand: Brand
+    var size: CGFloat = 16
+
+    @MainActor private static var cache: [Brand: NSImage?] = [:]
+
+    @MainActor static func image(_ brand: Brand) -> NSImage? {
+        if let hit = cache[brand] { return hit }
+        let ws = NSWorkspace.shared
+        let ids = brand == .claude ? ["com.anthropic.claudefordesktop"] : ["com.openai.codex"]
+        var paths: [String] = ids.compactMap { ws.urlForApplication(withBundleIdentifier: $0)?.path }
+        paths += brand == .claude ? ["/Applications/Claude.app"]
+            : ["/Applications/Codex.app", "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app"]
+        let found = paths.first { FileManager.default.fileExists(atPath: $0) }.map { ws.icon(forFile: $0) }
+        cache[brand] = found
+        return found
+    }
+
+    var body: some View {
+        if let img = Self.image(brand) {
+            Image(nsImage: img).resizable().interpolation(.high).frame(width: size, height: size)
+        } else {
+            Image(systemName: brand == .claude ? "sparkle" : "chevron.left.forwardslash.chevron.right")
+                .font(.system(size: size * 0.7, weight: .bold))
+                .foregroundStyle(brand == .claude ? Color(red: 0.85, green: 0.47, blue: 0.34) : Color(red: 0.45, green: 0.62, blue: 1.0))
+                .frame(width: size, height: size)
+        }
+    }
 }

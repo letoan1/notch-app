@@ -451,6 +451,7 @@ private struct AppearancePane: View {
         case .mirror: return $settings.showMirror
         case .sound: return $settings.showSound
         case .system: return $settings.showSystem
+        case .ai: return $settings.showAI
         }
     }
 }

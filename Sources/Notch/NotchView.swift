@@ -351,6 +351,7 @@ struct ExpandedView: View {
     var shown = State(initialValue: false)
     @ObservedObject var lyrics = LyricsStore.shared
     @ObservedObject var layoutStore = NotchLayoutStore.shared
+    @ObservedObject var usageAPI = ClaudeUsageAPI.shared
     // Hiệu ứng đổi tab chỉ 0,3 s mỗi lần bấm: giữ cả khi tiết kiệm pin.
     private var tabFX: Bool { (Theme.isPixel || Theme.isCassette || Theme.isVanGogh) && permissions.current == nil }
 
@@ -392,6 +393,13 @@ struct ExpandedView: View {
                     case .system:
                         TabPill(symbol: "cpu", label: nil, selected: model.tab == .system) {
                             model.tab = .system
+                            qr.panelOpen = false
+                            chirp.panelOpen = false
+                            rai.close()
+                        }
+                    case .ai:
+                        TabPill(symbol: "gauge.with.dots.needle.67percent", label: nil, selected: model.tab == .ai) {
+                            model.tab = .ai
                             qr.panelOpen = false
                             chirp.panelOpen = false
                             rai.close()
@@ -492,6 +500,8 @@ struct ExpandedView: View {
                 SoundPanel()
             } else if settings.showSystem && model.tab == .system {
                 SystemPanel()
+            } else if settings.showAI && model.tab == .ai {
+                AIUsageTab()
 
             } else if settings.showMirror && model.tab == .mirror {
                 if Theme.isCassette {
@@ -561,8 +571,19 @@ struct ExpandedView: View {
             .offset(y: shown.wrappedValue ? 0 : 10)
             .animation(.spring(response: 0.42, dampingFraction: 0.82).delay(0.11), value: shown.wrappedValue)
         }
-        // Bảng mức dùng Claude thả xuống từ chip trên hàng tab.
-        .overlay(alignment: .topTrailing) { ClaudeUsagePanelHost().padding(.top, notchHeight + 2).padding(.trailing, 14) }
+        // Chip mức dùng: mở tab Mức dùng AI; tab đó tắt thì vẫn thả bảng nhỏ xuống như cũ.
+        .overlay(alignment: .topTrailing) {
+            if !settings.showAI { ClaudeUsagePanelHost().padding(.top, notchHeight + 2).padding(.trailing, 14) }
+        }
+        .onChange(of: usageAPI.panelOpen) { _, open in
+            guard open, settings.showAI else { return }
+            model.tab = .ai
+            qr.panelOpen = false
+            chirp.panelOpen = false
+            live.panelOpen = false
+            rai.close()
+            usageAPI.panelOpen = false
+        }
         .onAppear { shown.wrappedValue = true }
         // Neo lên trên: tab nào thấp hơn thì hàng tab cũng không bị đẩy xuống.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
