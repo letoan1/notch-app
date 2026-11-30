@@ -398,12 +398,8 @@ struct ExpandedView: View {
                             rai.close()
                         }
                     case .ai:
-                        TabPill(symbol: "gauge.with.dots.needle.67percent", label: nil, selected: model.tab == .ai) {
-                            model.tab = .ai
-                            qr.panelOpen = false
-                            chirp.panelOpen = false
-                            rai.close()
-                        }
+                        // Không có nút riêng trên hàng tab: mở bằng chip mức dùng.
+                        EmptyView()
 
                     }
                 }

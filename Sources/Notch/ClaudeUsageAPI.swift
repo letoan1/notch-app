@@ -380,14 +380,12 @@ struct ClaudeUsagePanel: View {
             }
             switch tabBox.tab {
             case .quota:
-                VStack(spacing: 9) {
-                    limitRow(usage.fiveHour, label: L("5 giờ", "5 hours"), s, now: now)
-                    limitRow(usage.sevenDay, label: L("7 ngày", "7 days"), s, now: now)
-                    if scoped {
-                        ForEach(usage.scoped) { sc in
-                            limitRow(sc.limit, label: L("Tuần, \(sc.name)", "Week, \(sc.name)"), s, now: now)
-                        }
-                    }
+                HStack(spacing: 12) {
+                    ring(usage.fiveHour, label: L("5 giờ", "5 hours"), s, now: now)
+                    ring(usage.sevenDay, label: L("7 ngày", "7 days"), s, now: now)
+                }
+                if scoped, !usage.scoped.isEmpty {
+                    VStack(spacing: 4) { ForEach(usage.scoped) { sc in scopedRow(sc, s) } }
                 }
                 if scoped, api.status != .loading, let msg = api.statusText { note(msg, s) }
                 if scoped, !api.enabled {
@@ -410,15 +408,11 @@ struct ClaudeUsagePanel: View {
             switch tabBox.tab {
             case .quota:
                 if codex.hasData {
-                    VStack(spacing: 9) {
-                        // Gói không có hạn mức 5 giờ (vd. Plus): vẫn giữ hàng 5 giờ cho thẳng hàng với Claude.
-                        if let five = codex.fiveHour {
-                            limitRow(five, label: L("5 giờ", "5 hours"), s, now: now)
-                        } else {
-                            limitRow(nil, label: L("5 giờ", "5 hours"), s, now: now,
-                                     empty: L("gói này không có", "not on this plan"))
-                        }
-                        limitRow(codex.weekly, label: L("7 ngày", "7 days"), s, now: now)
+                    HStack(spacing: 12) {
+                        // Gói không có hạn mức 5 giờ (vd. Plus): vẫn giữ ô 5 giờ cho thẳng lưới với Claude.
+                        ring(codex.fiveHour, label: L("5 giờ", "5 hours"), s, now: now,
+                             empty: codex.fiveHour == nil ? L("gói này không có", "not on this plan") : nil)
+                        ring(codex.weekly, label: L("7 ngày", "7 days"), s, now: now)
                     }
                 } else {
                     note(L("Chưa có số liệu. Gửi một tin nhắn trong Codex.", "No data yet. Send one message in Codex."), s)
@@ -455,37 +449,46 @@ struct ClaudeUsagePanel: View {
         .foregroundStyle(s.secondary)
     }
 
-    /// Một hạn mức: dòng chữ (tên, thời gian tới lúc đặt lại, %) và thanh mảnh bên dưới.
-    /// Cùng một cỡ chữ cho mọi phần; màu chỉ hiện khi gần chạm hạn mức.
-    private func limitRow(_ l: ClaudeUsage.Limit?, label: String, _ s: UsageStyleSet, now: Date,
-                          empty: String? = nil) -> some View {
+    /// Ô hạn mức: vòng mảnh có % ở giữa, bên phải là tên và thời gian còn lại, cùng một cỡ chữ.
+    /// Vòng màu trung tính, chỉ chuyển vàng/đỏ khi đã dùng từ 70%.
+    private func ring(_ l: ClaudeUsage.Limit?, label: String, _ s: UsageStyleSet, now: Date,
+                      empty: String? = nil) -> some View {
         let frac = l.map { ClaudeUsage.fraction($0, show: extras.usageShow) } ?? 0
-        let fill: Color = l.map { $0.usedPercent >= 70 ? ClaudeUsage.color($0) : s.text.opacity(0.78) } ?? .clear
-        return VStack(spacing: 5) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(label).font(.ui(11.5, weight: .medium)).foregroundStyle(l == nil ? s.secondary : s.text)
-                    .lineLimit(1).layoutPriority(1)
-                if let l {
-                    Text(Self.until(l.resetsAt, now: now)).font(.ui(11).monospacedDigit())
-                        .foregroundStyle(s.secondary).lineLimit(1).minimumScaleFactor(0.85)
+        let fill: Color = l.map { $0.usedPercent >= 70 ? ClaudeUsage.color($0) : s.text.opacity(0.85) } ?? .clear
+        let pct: String = l == nil ? "--" : "\(Int((frac * 100).rounded()))%"
+        let sub: String = l.map { Self.until($0.resetsAt, now: now) } ?? (empty ?? "--")
+        return HStack(spacing: 10) {
+            ZStack {
+                Circle().stroke(s.track.opacity(empty == nil ? 1 : 0.5), lineWidth: 2.5)
+                if l != nil {
+                    Circle().trim(from: 0, to: max(0.005, frac))
+                        .stroke(fill, style: StrokeStyle(lineWidth: 2.5, lineCap: Theme.isPixel ? .butt : .round))
+                        .rotationEffect(.degrees(-90))
                 }
-                Spacer(minLength: 4)
-                Text(l.map { _ in "\(Int((frac * 100).rounded()))%" } ?? (empty ?? "--"))
-                    .font(.ui(11.5, weight: l == nil ? .regular : .semibold).monospacedDigit())
-                    .foregroundStyle(l == nil ? s.secondary : s.text).lineLimit(1).layoutPriority(1)
+                Text(pct).font(.ui(11, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(l == nil ? s.secondary : s.text)
+                    .minimumScaleFactor(0.7).lineLimit(1).padding(.horizontal, 4)
             }
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(empty == nil ? s.track : s.track.opacity(0.4))
-                    if l != nil {
-                        Capsule().fill(fill).frame(width: max(3, g.size.width * frac))
-                    }
-                }
+            .frame(width: 38, height: 38)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(label).font(.ui(11.5, weight: .medium)).foregroundStyle(l == nil ? s.secondary : s.text).lineLimit(1)
+                Text(sub).font(.ui(11).monospacedDigit()).foregroundStyle(s.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
             }
-            .frame(height: 3)
-            .clipShape(Capsule())
+            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .help(l.map { ClaudeUsage.resetText($0.resetsAt, now: now) } ?? "")
+    }
+
+    private func scopedRow(_ sc: ClaudeUsage.Scoped, _ s: UsageStyleSet) -> some View {
+        let pct = Int((ClaudeUsage.fraction(sc.limit, show: extras.usageShow) * 100).rounded())
+        return HStack(spacing: 6) {
+            Text(L("Tuần, riêng \(sc.name)", "Weekly, \(sc.name) only")).font(.ui(11)).foregroundStyle(s.secondary).lineLimit(1)
+            Spacer(minLength: 6)
+            Text("\(pct)%").font(.ui(11, weight: .medium).monospacedDigit())
+                .foregroundStyle(sc.limit.usedPercent >= 70 ? ClaudeUsage.color(sc.limit) : s.text)
+        }
     }
 
     private func note(_ text: String, _ s: UsageStyleSet) -> some View {
