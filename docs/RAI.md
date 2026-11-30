@@ -1,0 +1,20 @@
+# Rái làm trợ lý
+
+Rái (linh thú của Chirp) trả lời ngay trong notch: hỏi tự do, hoặc tóm tắt / dịch Anh Việt / viết lại đoạn văn đang chọn ở app khác.
+
+## Dùng
+
+- Chọn một đoạn văn ở app bất kỳ, bấm phím tắt (mặc định ⌃⌥R, đổi trong Cài đặt › Trợ lý Rái). Notch mở, ô hỏi có sẵn focus, đoạn chọn hiện thành một dòng phía trên.
+- Gõ câu hỏi rồi Enter, hoặc bấm Tóm tắt / Dịch Anh Việt / Viết lại. Không có đoạn chọn thì ba nút này làm việc trên chữ vừa gõ.
+- Trả lời xong: Chép, Thay đoạn chọn (dán đè lên đoạn đã chọn bằng ⌘V), Mới. Gõ tiếp để hỏi thêm trong cùng cuộc trò chuyện.
+- Esc, bấm phím tắt lần nữa, hoặc bấm sang app khác để đóng. Nút Rái trên thanh công cụ notch (Bố cục notch) mở lại cuộc trò chuyện đang có.
+
+## Cách chạy
+
+- `RaiAssistant` (Sources/Notch/RaiAssistant.swift): gọi `POST https://api.anthropic.com/v1/messages` có `stream: true`, đọc SSE bằng `URLSession.bytes`. Mô hình mặc định `claude-opus-5-5`, `effort: low` cho nhanh; chọn Sonnet 5.5 / Haiku 5.5 trong Cài đặt. Opus/Sonnet bật `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`).
+- API key người dùng nhập, lưu Keychain (`io.github.letoan1.roost.anthropic`), chỉ gửi tới api.anthropic.com. Cờ `rai.hasKey` trong UserDefaults để lúc khởi động không đọc Keychain.
+- Lịch sử hội thoại chỉ nối thêm: lượt của Claude được gửi lại nguyên các khối (cả `thinking` + chữ ký) để kiểm tra lịch sử của mô hình 5.5 không báo lỗi. Lượt lỗi / bị từ chối thì bỏ câu hỏi khỏi lịch sử.
+- Lấy đoạn chọn (`SelectionGrabber`): đọc `kAXSelectedTextAttribute` của phần tử đang focus; không được (trình duyệt, Electron) thì gửi ⌘C, đọc clipboard rồi trả clipboard cũ. Cả hai cần quyền Trợ năng; thiếu quyền thì vẫn gõ hỏi được.
+- Bàn phím: `NotchPanel` chỉ nhận key khi Rái mở (cùng cơ chế với ô "Khác…" của câu hỏi Claude), không tự giành lại key nếu người dùng bấm sang app khác; mất key thì Rái đóng.
+- CPU: không timer, không chạy nền. Khi Rái mở, notch giữ nguyên, bỏ cả poll chuột 30 Hz; mạng chỉ chạy lúc đang hỏi.
+- Phím tắt Carbon có `id` riêng (`HotKey(id: 2)`), handler kiểm tra id nên không đụng phím mở notch.

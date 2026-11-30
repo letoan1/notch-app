@@ -26,7 +26,7 @@ final class SettingsWindowController {
 
     /// id dạng chuỗi để thêm / bớt mục không làm lệch mục đã nhớ.
     enum PaneID: String, CaseIterable, Identifiable {
-        case general, appearance, music, sound, calendar, tray, portal, mirror, bank, chirp, claude, usage, alerts, awake, pet, face, about
+        case general, appearance, music, sound, calendar, tray, portal, mirror, bank, chirp, rai, claude, usage, alerts, awake, pet, face, about
         var id: String { rawValue }
 
         var title: String {
@@ -47,6 +47,7 @@ final class SettingsWindowController {
             case .face: return L("Khuôn mặt", "Face unlock")
             case .bank: return L("Ngân hàng", "Bank")
             case .chirp: return "Chirp"
+            case .rai: return L("Trợ lý Rái", "Rái assistant")
             case .about: return L("Giới thiệu", "About")
             }
         }
@@ -69,6 +70,7 @@ final class SettingsWindowController {
             case .face: return "faceid"
             case .bank: return "qrcode"
             case .chirp: return "bird.fill"
+            case .rai: return "text.bubble.fill"
             case .about: return "info"
             }
         }
@@ -91,6 +93,7 @@ final class SettingsWindowController {
             case .face: return Color(red: 0.14, green: 0.6, blue: 0.95)
             case .bank: return Color(red: 0.2, green: 0.7, blue: 0.45)
             case .chirp: return Color(red: 0.98, green: 0.55, blue: 0.2)
+            case .rai: return Color(red: 0.66, green: 0.46, blue: 0.31)
             case .about: return Color(red: 0.55, green: 0.57, blue: 0.62)
             }
         }
@@ -114,6 +117,7 @@ final class SettingsWindowController {
             case .face: FaceUnlockPane()
             case .bank: SPage { VietQRSettingsSection(); SePaySettingsSection() }
             case .chirp: ChirpPane()
+            case .rai: RaiPane()
             case .about: AboutPane()
             }
         }
@@ -121,7 +125,7 @@ final class SettingsWindowController {
         /// Các nhóm trên thanh bên (nhóm đầu không có tiêu đề).
         static var groups: [(String?, [PaneID])] {
             [(nil, [.general, .appearance]),
-             (L("Tính năng", "Features"), [.music, .sound, .calendar, .tray, .portal, .mirror, .bank, .chirp, .claude, .usage]),
+             (L("Tính năng", "Features"), [.music, .sound, .calendar, .tray, .portal, .mirror, .bank, .chirp, .rai, .claude, .usage]),
              (L("Trải nghiệm", "Experiences"), [.alerts, .awake, .pet, .face]),
              (L("Khác", "Other"), [.about])]
         }
