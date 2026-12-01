@@ -863,13 +863,23 @@ struct RaiPane: View {
                      note: L("Bấm phím tắt khi đang chọn một đoạn văn ở app bất kỳ: notch mở ra, Rái tóm tắt, dịch Anh Việt, viết lại hoặc trả lời câu hỏi về đoạn đó. Câu hỏi và đoạn chọn chỉ gửi tới api.anthropic.com bằng key của bạn (tính phí theo tài khoản API), Roost không lưu lại.",
                              "Press the shortcut with text selected in any app: the notch opens and Rái summarizes, translates between English and Vietnamese, rewrites, or answers questions about it. Your question and selection go only to api.anthropic.com with your key (billed to your API account); Roost keeps no copy.")) {
                 SRow("key", L("API key của Claude", "Claude API key"),
-                     detail: L("Dạng sk-ant-…, tạo ở platform.claude.com.", "Looks like sk-ant-…, created at platform.claude.com."), divider: false) {
-                    STextField("sk-ant-…", text: key.projectedValue, secure: true, width: 260)
-                        .onChange(of: key.wrappedValue) { _, v in
-                            guard loaded.wrappedValue else { return }
-                            rai.setKey(v)
-                            status.wrappedValue = nil
+                     detail: status.wrappedValue ?? (rai.hasKey ? L("Đã lưu key.", "Key saved.")
+                                                     : L("Dạng sk-ant-…, tạo ở platform.claude.com.", "Looks like sk-ant-…, created at platform.claude.com.")),
+                     divider: false) {
+                    HStack(spacing: 8) {
+                        STextField("sk-ant-…", text: key.projectedValue, secure: true, width: 220)
+                            .onChange(of: key.wrappedValue) { _, v in
+                                guard loaded.wrappedValue else { return }
+                                rai.setKey(v)
+                                status.wrappedValue = nil
+                            }
+                        Button(L("Kiểm tra", "Test")) {
+                            status.wrappedValue = L("Đang kiểm tra…", "Testing…")
+                            Task { status.wrappedValue = await rai.testKey() }
                         }
+                        .buttonStyle(SButtonStyle(.secondary))
+                        .disabled(!rai.hasKey)
+                    }
                 }
                 if rai.hasKey, !(settings.showPet && settings.petCharacter == .rai) {
                     SRow("pawprint", L("Cho Rái ngồi trên notch", "Put Rái on the notch"),
@@ -882,20 +892,17 @@ struct RaiPane: View {
                         .buttonStyle(SButtonStyle(.primary))
                     }
                 }
-                SRow("checkmark.seal", L("Kiểm tra", "Test"), detail: status.wrappedValue ?? (rai.hasKey ? L("Đã có key.", "Key saved.") : L("Chưa có key.", "No key yet."))) {
-                    Button(L("Kiểm tra key", "Test key")) {
-                        Task { status.wrappedValue = await rai.testKey() }
-                    }
-                    .buttonStyle(SButtonStyle(.primary))
-                    .disabled(!rai.hasKey)
-                }
+            }
+            SSection(L("Cách dùng", "How to use"),
+                     note: L("Cũng có nút Rái trên notch, bật ở Giao diện › Bố cục notch.",
+                             "There is also a Rái button on the notch, set in Appearance › Notch layout.")) {
                 SRow("cpu", L("Mô hình", "Model"),
-                     detail: L("Opus trả lời hay nhất; Haiku nhanh và rẻ nhất.", "Opus answers best; Haiku is the fastest and cheapest.")) {
+                     detail: L("Opus trả lời hay nhất; Haiku nhanh và rẻ nhất.", "Opus answers best; Haiku is the fastest and cheapest."),
+                     divider: false) {
                     SPicker($rai.model, Array(RaiModel.allCases), title: { $0.title })
                 }
                 SRow("keyboard", L("Phím tắt", "Shortcut"),
-                     detail: L("Mở Rái kèm đoạn văn đang chọn. Cũng có nút Rái trên notch (Bố cục notch).",
-                               "Opens Rái with the selected text. There is also a Rái button on the notch (Notch layout).")) {
+                     detail: L("Mở Rái kèm đoạn văn đang chọn.", "Opens Rái with the selected text.")) {
                     SPicker($rai.hotkey, Array(RaiHotkey.allCases), title: { $0.title })
                 }
                 SRow("character.book.closed", L("Tra nhanh", "Quick look up"),

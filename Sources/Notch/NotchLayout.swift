@@ -30,7 +30,7 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
         case .keepAwake: return "cup.and.saucer"
         case .usage: return "gauge.with.dots.needle.33percent"
         case .vietQR: return "qrcode"
-        case .chirp: return "bird"
+        case .chirp: return ChirpMark.symbol
         case .lyrics: return "quote.bubble"
         case .headphones: return "headphones"
         case .cleanKeyboard: return "keyboard"
@@ -225,6 +225,7 @@ struct NotchOrb: View {
     @ObservedObject var usage = ClaudeUsage.shared
     @ObservedObject var extras = ClaudeExtras.shared
     @ObservedObject var cleaner = KeyboardCleaner.shared
+    @ObservedObject var chirp = ChirpClient.shared
     private var hover = State(initialValue: false)
 
     init(action: NotchAction, tap: @escaping () -> Void) {
@@ -281,7 +282,7 @@ struct NotchOrb: View {
     }
 
     private func icon(_ p: HeaderPalette) -> some View {
-        ThemedIcon(symbol: action.symbol)
+        ThemedIcon(symbol: action.symbol, dot: action == .chirp ? chirp.dueDot : nil)
             .font(.system(size: 12.5, weight: .semibold))
             .foregroundStyle(p.text)
     }
@@ -293,6 +294,7 @@ struct HeaderToolbarButton: View {
     let model: NotchModel
     @ObservedObject var audio = BluetoothAudio.shared
     @ObservedObject var cleaner = KeyboardCleaner.shared
+    @ObservedObject var chirp = ChirpClient.shared
 
     private var symbol: String {
         switch action {
@@ -305,7 +307,7 @@ struct HeaderToolbarButton: View {
     var body: some View {
         Button { action.perform(model: model) } label: {
             HStack(spacing: 3) {
-                ThemedIcon(symbol: symbol)
+                ThemedIcon(symbol: symbol, dot: action == .chirp ? chirp.dueDot : nil)
                     .font(.ui(12, weight: .semibold))
                 if action == .headphones, let level = audio.level {
                     Text("\(level)%").font(.ui(11, weight: .semibold).monospacedDigit())
@@ -454,7 +456,7 @@ struct NotchLayoutEditor: View {
         Group {
             if labeled {
                 HStack(spacing: 6) {
-                    Image(systemName: action.symbol).font(.system(size: 11.5, weight: .medium))
+                    AppSymbol(name: action.symbol).font(.system(size: 11.5, weight: .medium))
                     Text(action.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
                 }
                 .padding(.horizontal, 12)
@@ -463,7 +465,7 @@ struct NotchLayoutEditor: View {
                 .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1)))
                 .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
             } else {
-                Image(systemName: action.symbol)
+                AppSymbol(name: action.symbol)
                     .font(.system(size: small ? 10.5 : 12.5, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: small ? 22 : 30, height: small ? 22 : 30)

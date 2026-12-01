@@ -266,8 +266,8 @@ struct ClaudeUsagePane: View {
                 }
             }
             SSection(L("Hiển thị", "Display"),
-                     note: L("Trên notch đang mở, mức dùng nằm ở ô trạng thái góc phải. Muốn thấy cả khi thu gọn: Giao diện › Hai bên notch › Mức dùng Claude.",
-                             "On the open notch, usage sits in the status pill at the top right. To see it on the closed notch: Appearance › Beside the closed notch › Claude usage."),
+                     note: L("Trên notch đang mở, mức dùng nằm ở ô trạng thái góc phải.",
+                             "On the open notch, usage sits in the status pill at the top right."),
                      reset: { extras.usageStyle = .ring; extras.usageShow = .used; extras.resetNotice = true }) {
                 SRow("circle.dashed", L("Kiểu", "Style"), divider: false) {
                     SSegmented($extras.usageStyle, Array(ClaudeExtras.UsageStyle.allCases), title: { $0.title }).frame(width: 160)
@@ -275,6 +275,7 @@ struct ClaudeUsagePane: View {
                 SRow("percent", L("Hiển thị phần", "Show")) {
                     SSegmented($extras.usageShow, Array(ClaudeExtras.UsageShow.allCases), title: { $0.title }).frame(width: 220)
                 }
+                SWingToggleRow(item: .claude, title: L("Mức dùng khi notch thu gọn", "Usage on the closed notch"))
                 SToggleRow(icon: "bell", title: L("Báo khi hạn mức được đặt lại", "Tell me when a limit resets"),
                            isOn: $extras.resetNotice)
             }
