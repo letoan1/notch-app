@@ -27,7 +27,7 @@ en = en.replace('<meta property="og:url" content="https://roost-flame.vercel.app
                 '<meta property="og:url" content="https://roost-flame.vercel.app/en/">', 1)
 # Chỗ đặc biệt: chuỗi ghép biến, ngày tháng và chữ không dấu (bộ lọc theo dấu bỏ sót).
 PRE = [('`còn ${left} giây`', '`${left}s left`'), ('T2 16 thg 11', 'Mon Nov 16'),
-       ("'Pin', 'Giờ'", "'Battery', 'Giờ'"), ('<span class="wait">khay</span>', '<span class="wait">files</span>')]
+       ("'Pin', 'Giờ'", "'Battery', 'Giờ'"), ("'Pin', '#ade052'", "'Battery', '#ade052'"), ('<span class="wait">khay</span>', '<span class="wait">files</span>')]
 # Chữ không dấu: thay SAU các cụm, không thì cắt ngang câu dài chứa nó (vd "Khay file kéo thả").
 POST = [('Xem demo →', 'See demo →'), ('Khay file', 'File tray'), ("'Tab Khay'", "'Tray tab'"),
         ("'Chung'", "'General'"), ('hop-…ng.pdf', 'contract.pdf'), ('ghi-…hu.txt', 'notes.txt')]

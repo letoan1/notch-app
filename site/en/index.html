@@ -115,6 +115,13 @@ h1 .line{display:block}
 .art{position:relative;width:104px;height:104px;border-radius:18px;flex:none;background:linear-gradient(135deg,#ffb347,#ff4f8b);box-shadow:0 8px 28px rgba(255,90,120,.45)}
 .src{position:absolute;right:-7px;bottom:-7px;width:22px;height:22px;border-radius:6px;background:#000;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.5)}
 .src i{display:none}
+/* SourceBadges: nguồn khác nằm bên trái icon nguồn chính, little things hơn (0,72), chấm màu khi đang phát */
+.osrc{position:absolute;right:18px;bottom:-7px;width:16px;height:16px;border-radius:5px;background:#000;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.5);transition:transform .15s}
+.osrc.dim{opacity:.5}
+.osrc .dot{position:absolute;right:-2px;top:-2px;width:5px;height:5px;border-radius:50%;background:#ff7a6b;border:1px solid rgba(0,0,0,.6)}
+.osrc.press{transform:scale(.85)}
+.yt{width:14px;height:10px;border-radius:3px;background:#ff0033;display:grid;place-items:center;font-size:6px;font-style:normal;color:#fff}
+.src .yt{width:16px;height:12px;font-size:7px}
 .src svg{width:16px;height:16px;fill:#1ed760}
 .player{position:relative}
 .lyr{position:absolute;top:4px;right:4px;width:24px;height:22px;border-radius:7px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:12px;color:rgba(255,255,255,.75)}
@@ -184,11 +191,47 @@ h1 .line{display:block}
 .mbtn{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:rgba(255,255,255,.9);background:rgba(255,255,255,.1);border-radius:999px;padding:6px 12px}
 .mbtn .i{font-size:13px}
 
+.sysv{flex-direction:column;margin:2px 24px 14px}
+.sysv .row{flex:1;display:flex;min-height:0}
+.sysv .hl{height:1px;background:rgba(255,255,255,.08);margin:0 10px}
+.sysv .vl{width:1px;background:rgba(255,255,255,.08);margin:10px 0}
+.st{flex:1;min-width:0;display:flex;align-items:center;gap:9px;padding:0 10px}
+.st .tr{position:relative;width:40px;height:40px;flex:none}
+.st .tr svg{position:absolute;inset:0}
+.st .tr .i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:10px}
+.st small{display:block;font-size:10.5px;font-weight:600;color:rgba(255,255,255,.5)}
+.st b{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.st b.tx{font-size:15px}
+.st b em{font-style:normal;font-size:10px;font-weight:600;color:rgba(255,255,255,.5);margin-left:2px}
+.st span{display:block;font-size:10px;color:rgba(255,255,255,.5);white-space:nowrap;font-variant-numeric:tabular-nums}
+.status{cursor:pointer;transition:opacity .15s,transform .15s}
+.status.press{opacity:.7;transform:scale(.96)}
+.aiv{flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:4px 22px 6px}
+.aiv .cols2{align-self:stretch;display:flex}
+.aiv .ac{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.aiv .dv{width:1px;background:rgba(255,255,255,.1);margin:0 22px}
+.aiv .ah{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
+.aiv .ah .lg{width:14px;height:14px;border-radius:4px;display:grid;place-items:center;font-size:10px;flex:none}
+.aiv .ah small{font-size:11px;font-weight:400;color:rgba(255,255,255,.5)}
+.aiv .ah .age{margin-left:auto;font-size:11px;font-weight:400;color:rgba(255,255,255,.5)}
+.aiv .rings{display:flex;gap:8px}
+.aiv .rg{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px}
+.aiv .dial{position:relative;width:46px;height:46px}
+.aiv .dial svg{position:absolute;inset:0}
+.aiv .dial b{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.aiv .rg span{font-size:11.5px;font-weight:500;line-height:1.25;text-align:center}
+.aiv .rg small{display:block;font-size:11px;font-weight:400;color:rgba(255,255,255,.5);font-variant-numeric:tabular-nums}
+.aiv .ft{display:flex;gap:18px}
+.aiv .ft span{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:500;color:rgba(255,255,255,.5)}
+.aiv .ft span:after{content:"";width:12px;height:1.5px;border-radius:1px}
+.aiv .ft span.on{color:#fff}.aiv .ft span.on:after{background:rgba(255,255,255,.7)}
 .pc{flex-direction:column;gap:6px;padding:4px 20px 12px}
 .pc-h{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;white-space:nowrap}
-.kind{width:18px;height:16px;border-radius:4px;background:var(--claude);display:grid;place-items:center;font-size:11px;color:#000}
+.kind{display:grid;place-items:center;font-size:13px;color:var(--claude)}
 .cd{display:inline-flex;align-items:center;gap:5px}
-.cd .i{font-size:13px;color:var(--claude)}
+.cd svg{width:11px;height:11px;flex:none}
+.cd.urgent .arc{stroke:#ff9f0a}
+.pc.done .det{display:none}
 .sum small{display:block;font:10.5px var(--sys);color:rgba(255,255,255,.55);margin-top:2px}
 .pc.done .cd{visibility:hidden}
 .pc.done .sum{opacity:.5}
@@ -334,7 +377,7 @@ a.codelink:hover{text-decoration:underline}
 
 /* Thẻ Claude cỡ lớn ở mục Claude Code: cùng bố cục với PermissionCard, phóng 1,3 lần cho dễ đọc */
 .bigcard{position:relative;width:100%;background:#000;border-radius:0 0 36px 36px;box-shadow:0 40px 80px -40px rgba(217,120,87,.55);overflow:hidden}
-.bigcard .inner{position:absolute;left:0;top:0;width:620px;transform-origin:top left}
+.bigcard .inner{position:absolute;left:0;top:0;width:620px;transform-origin:top left;color:#fff;font-family:var(--sys);line-height:1.2;text-align:left}
 .split>*{min-width:0}
 .bigcard .hdr{padding-top:0}
 
@@ -793,7 +836,11 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
 .tl-in span{color:#86efac;font-weight:600;font-size:11px;white-space:nowrap}
 
 
-.dn .rai{display:flex;gap:12px;padding:8px 18px 12px;font-family:var(--sys);text-align:left;color:#fff}
+.dn .rai{display:flex;gap:12px;padding:2px 16px 12px;height:100%;box-sizing:border-box;font-family:var(--sys);text-align:left;color:#fff}
+.dn .rai .ctx .x{margin-left:6px;color:rgba(255,255,255,.5);font-size:9px}
+.dn .rai .ctx span{color:rgba(255,255,255,.55)}
+.dn .rai .asked{display:block;font-size:10.5px;font-weight:600;color:rgba(255,255,255,.45);margin-bottom:4px}
+.dn .rai .chips .sp{flex:1}
 .dn .rai .ra{width:56px;flex:none;text-align:center;font-size:34px;line-height:1}
 .dn .rai .ra small{display:block;font-size:10px;font-weight:600;color:rgba(255,255,255,.45);margin-top:4px}
 .dn .rai .rm{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
@@ -805,6 +852,7 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
 .dn .rai .inp span{flex:1}.dn .rai .inp i{width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.35)}
 .dn .chips{display:flex;gap:5px;align-items:center}
 .dn .chips span{font-size:10.5px;font-weight:600;color:rgba(255,255,255,.9);background:rgba(255,255,255,.12);border-radius:99px;padding:4px 8px;transition:.2s}
+.dn .chips span:before{display:none}
 .dn .chips span.press{background:#fff;color:#000;transform:scale(.94)}
 .dn .chips em{margin-left:auto;font-style:normal;font-size:9.5px;color:rgba(255,255,255,.35)}
 .dn .flash{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 20px 14px;font-family:var(--sys);color:#fff}
@@ -815,7 +863,7 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
 .dstage.info .lockui .linfo{display:block;animation:fade .4s}
 .tl-big{box-shadow:0 40px 80px -40px rgba(37,99,235,.55)}
 .tl-big .inner{width:620px;transform-origin:top left}
-.tlp{display:flex;gap:12px;padding:6px 16px 12px;height:100%;box-sizing:border-box;font-family:var(--sys);color:#fff;text-align:left}
+.tlp{display:flex;gap:12px;padding:0 16px 12px;height:100%;box-sizing:border-box;font-family:var(--sys);color:#fff;text-align:left}
 .tlp-l{width:120px;flex:none;display:flex;flex-direction:column;gap:3px}
 .tlp-st{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:600;color:rgba(255,255,255,.55);margin-bottom:3px}
 .tlp-st i{width:6px;height:6px;border-radius:50%;background:#30d158}
@@ -914,6 +962,14 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
   <symbol id="i-paw" viewBox="0 0 24 24"><path d="M12 11c3 0 6 3.6 6 6.3 0 1.9-1.5 2.7-3 2.7-1.2 0-2-.6-3-.6s-1.8.6-3 .6c-1.5 0-3-.8-3-2.7C6 14.6 9 11 12 11zM5 7.5a2 2.5 0 1 1 0 5 2 2.5 0 0 1 0-5zm14 0a2 2.5 0 1 1 0 5 2 2.5 0 0 1 0-5zM9 3a2 2.5 0 1 1 0 5 2 2.5 0 0 1 0-5zm6 0a2 2.5 0 1 1 0 5 2 2.5 0 0 1 0-5z"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><path d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2zM5 9v10h14V9zm2 2h3v3H7z"/></symbol>
   <symbol id="i-spotify" viewBox="0 0 24 24"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><path d="M9 2h2v3h2V2h2v3h2a2 2 0 0 1 2 2v2h3v2h-3v2h3v2h-3v2a2 2 0 0 1-2 2h-2v3h-2v-3h-2v3H9v-3H7a2 2 0 0 1-2-2v-2H2v-2h3v-2H2V9h3V7a2 2 0 0 1 2-2h2zM9 9v6h6V9z"/></symbol>
+  <symbol id="i-mem" viewBox="0 0 24 24"><path d="M2 7h20v9h-2v3h-3v-3h-2v3h-2v-3h-2v3H9v-3H7v3H4v-3H2zm3 3v3h3v-3zm5.5 0v3h3v-3zM16 10v3h3v-3z"/></symbol>
+  <symbol id="i-disk" viewBox="0 0 24 24"><path d="M5.5 4h13l3.5 9v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-6zm1.4 2-2.3 6h14.8l-2.3-6zM17 15.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></symbol>
+  <symbol id="i-therm" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 1 3 3v8.5a5 5 0 1 1-6 0V5a3 3 0 0 1 3-3zm-1 7v5.6a3 3 0 1 0 2 0V9z"/></symbol>
+  <symbol id="i-updown" viewBox="0 0 24 24"><path d="M7 3l5 5-1.4 1.4L8 6.8V20H6V6.8L3.4 9.4 2 8zm10 18l-5-5 1.4-1.4 2.6 2.6V4h2v13.2l2.6-2.6L22 16z"/></symbol>
+  <symbol id="i-batt" viewBox="0 0 24 24"><path d="M3 7h16a1 1 0 0 1 1 1v2h2v4h-2v2a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zm1 2v6h10V9z"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M8.6 3.6a1.6 1.6 0 0 1 2.2.5l4 6.6-.4-2.6a1.6 1.6 0 0 1 3.1-.6l1.3 6c.6 2.8-.4 5.4-2.9 6.9-3 1.8-6.6 1-8.4-2L3.8 11a1.6 1.6 0 0 1 2.7-1.6l2.1 3.4.6-.4-3.5-5.8a1.6 1.6 0 0 1 2.7-1.6L12 11l.6-.4-4.5-7zM18.8 2.2l1.2-.9a6 6 0 0 1 2.3 4.2l-1.5.2a4.5 4.5 0 0 0-2-3.5zM1.6 17l1.5-.3a4.5 4.5 0 0 0 2.5 3.1l-.6 1.4A6 6 0 0 1 1.6 17z"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M16.5 6.5 8.4 14.6a1.6 1.6 0 0 0 2.3 2.3l8.5-8.5a3.4 3.4 0 0 0-4.8-4.8L5.7 12.3a5.2 5.2 0 0 0 7.4 7.4l7.2-7.2 1.4 1.4-7.2 7.2a7.2 7.2 0 0 1-10.2-10.2L13 2.2a5.4 5.4 0 0 1 7.6 7.6l-8.5 8.5a3.6 3.6 0 0 1-5.1-5.1L15 5.1z"/></symbol>
   <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M12 3a10 10 0 0 1 10 10c0 2.4-.9 4.7-2.3 6.4l-1.5-1.3A8 8 0 1 0 4 13c0 1.9.7 3.7 1.8 5.1l-1.5 1.3A10 10 0 0 1 12 3zm4.6 4.6 1.4 1.4-4.6 5A2 2 0 1 1 12 11z"/></symbol>
 </svg>
 
@@ -968,12 +1024,15 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
             <button class="tp" data-v="sound" title="Sound"><svg class="i"><use href="#i-speaker"/></svg></button>
             <button class="tp" data-v="tray" title="File tray"><svg class="i"><use href="#i-tray"/></svg><span class="badge">3</span></button>
             <button class="tp" data-v="mirror" title="Camera mirror"><svg class="i"><use href="#i-camera"/></svg></button>
+            <button class="tp" data-v="system" title="System"><svg class="i"><use href="#i-cpu"/></svg></button>
             <span class="queue"><svg class="i"><use href="#i-left"/></svg><b>1/2</b><svg class="i"><use href="#i-right"/></svg></span>
             <span class="sp"></span>
             <span class="status" title="Claude usage">
               <span class="seg"><svg class="ring" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="2"/><circle cx="6" cy="6" r="5" fill="none" stroke="#30d158" stroke-width="2" stroke-dasharray="25.4 31.4" transform="rotate(-90 6 6)"/></svg>5h<b style="color:#30d158">81%</b></span>
               <span class="seg"><svg class="ring" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="2"/><circle cx="6" cy="6" r="5" fill="none" stroke="#30d158" stroke-width="2" stroke-dasharray="18.8 31.4" transform="rotate(-90 6 6)"/></svg>7d<b style="color:#30d158">60%</b></span>
             </span>
+            <span class="gear" title="Ask Rái"><svg class="i"><use href="#i-bubble"/></svg></span>
+            <span class="gear" title="Keep awake"><svg class="i"><use href="#i-cup"/></svg></span>
             <span class="gear" title="Settings"><svg class="i"><use href="#i-gear"/></svg></span>
           </div>
           <div class="body">
@@ -1051,6 +1110,10 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
                 <span class="mbtn"><svg class="i"><use href="#i-bulb"/></svg>Edge light</span>
               </div>
             </div>
+            <!-- System: lưới 3×2 (SystemPanel), vòng vạch dựng bằng JS -->
+            <div class="v sysv" data-v="system" id="heroSys"></div>
+            <!-- AI usage (AIUsageTab): none nút trên hàng tab, mở bằng chip mức dùng -->
+            <div class="v aiv" data-v="ai" id="heroAI"></div>
             <!-- Thẻ xin quyền của Claude (thay nội dung tab khi có yêu cầu) -->
             <div class="v pc" data-v="claude" id="heroCard"></div>
           </div>
@@ -1064,6 +1127,8 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
     <button data-v="sound">Sound</button>
     <button data-v="tray">File tray</button>
     <button data-v="mirror">Camera mirror</button>
+    <button data-v="system">System</button>
+    <button data-v="ai">AI usage</button>
     <button data-v="claude">Claude asks permission</button>
   </div>
   <p class="hint">Hover over the notch, or pick a tab above. Layout and text follow the app’s Default theme.</p>
@@ -1080,6 +1145,7 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
         <p class="sec-lead">When Claude Code wants to run a command, edit a file or ask you something, the notch opens and shows a card. Approve it and get back to work.</p>
         <ul class="points" style="margin-top:28px">
           <li><b>Know who’s asking</b><span>Project, session, the app running Claude, and a countdown until Claude stops waiting.</span></li>
+          <li><b>Look before you approve</b><span>Details shows the whole command or the file diff, and lets you deny with a note for Claude. Risky commands get a red outline. Shortcuts ⌃⌥Y and ⌃⌥N.</span></li>
           <li><b>Many sessions, one queue</b><span>The tab row shows 1/2, 1/3; answering one card leaves the others alone.</span></li>
           <li><b>Allow as narrowly as possible</b><span>Always allow applies only the exact rule Claude suggests, says where it’s saved, and can be revoked in Settings.</span></li>
           <li><b>Works with Codex</b><span>When Codex CLI wants to run a command or edit a file, you get the same card. Just add the hook from Settings.</span></li>
@@ -1575,11 +1641,11 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
 <script>
 // Thẻ xin quyền: cùng cấu trúc với PermissionCard (giao diện Default).
 const CARD = `
-  <div class="pc-h"><span class="kind"><svg class="i"><use href="#i-term"/></svg></span>Claude wants to run a command<span class="chip">Bash</span><span class="cd"><svg class="i"><use href="#i-ring"/></svg><span>98s left</span></span></div>
+  <div class="pc-h"><span class="kind"><svg class="i"><use href="#i-term"/></svg></span>Claude wants to run a command<span class="chip">Bash</span><span class="cd"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="2"/><circle class="arc" cx="6" cy="6" r="5" fill="none" stroke="var(--claude)" stroke-width="2" stroke-linecap="round" stroke-dasharray="31.4 31.4" transform="rotate(-90 6 6)" style="transition:stroke-dasharray 1s linear"/></svg><span>98s left</span></span></div>
   <div class="origin"><span><svg class="i"><use href="#i-folder"/></svg><b>notch-app</b></span><span><svg class="i"><use href="#i-bubble"/></svg>Add a landing page</span><span><i class="vsc"></i>VS Code</span></div>
   <div class="sum">./build.sh install<small>Build, then install into Applications</small></div>
   <div class="scope"><svg class="i"><use href="#i-doc"/></svg>Always allow: <code>Bash(./build.sh:*)</code>, saved to notch-app’s .claude/settings.local.json</div>
-  <div class="acts"><button class="pb host"><svg class="i"><use href="#i-open"/></svg>Open VS Code</button><span class="sp"></span>
+  <div class="acts"><button class="pb host"><svg class="i"><use href="#i-open"/></svg>Open VS Code</button><button class="pb host det" title="See everything, or deny with a note for Claude">Details</button><span class="sp"></span>
     <button class="pb deny" data-r="deny">Deny</button><button class="pb" data-r="always">Always allow</button><button class="pb allow" data-r="allow">Allow</button>
     <span class="banner"></span></div>`;
 const STATES = {
@@ -1589,8 +1655,10 @@ const STATES = {
 };
 function mountCard(el, onDone){
   el.innerHTML = CARD;
-  const cdBox = el.querySelector('.cd'), cd = cdBox.querySelector('span'); let left = 98, t;
-  const tick = () => { cd.textContent = left > 0 ? `${left}s left` : 'time’s up'; cdBox.classList.toggle('urgent', left <= 15); };
+  const cdBox = el.querySelector('.cd'), cd = cdBox.querySelector('span'), arc = cdBox.querySelector('.arc'); let left = 98, t;
+  // Hook chờ 100 giây (mặc định trong PermissionCenter); cards mở khi còn 98.
+  const tick = () => { cd.textContent = left > 0 ? `${left}s left` : 'time’s up'; cdBox.classList.toggle('urgent', left <= 15);
+    arc.style.strokeDasharray = `${(left / 100 * 31.4).toFixed(2)} 31.4`; };
   const start = () => { clearInterval(t); left = 98; tick(); t = setInterval(() => { left = Math.max(0, left - 1); tick(); }, 1000); };
   el.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', e => {
     e.stopPropagation();
@@ -1604,12 +1672,39 @@ function mountCard(el, onDone){
   start();
 }
 
+// System tab (SystemPanel): vòng 30 vạch, phần đã dùng tô màu.
+function tickRing(f, color){
+  const lit = Math.round(Math.max(0, Math.min(1, f)) * 30); let d = '', e = '';
+  for (let i = 0; i < 30; i++){ const a = i / 30 * 2 * Math.PI - Math.PI / 2, c = Math.cos(a), s = Math.sin(a), r = 18.5;
+    const seg = `M${(20 + c * r * .74).toFixed(2)} ${(20 + s * r * .74).toFixed(2)}L${(20 + c * r).toFixed(2)} ${(20 + s * r).toFixed(2)}`;
+    if (i < lit) d += seg; else e += seg; }
+  return `<svg viewBox="0 0 40 40"><path d="${e}" stroke="rgba(255,255,255,.14)" stroke-width="2.2" stroke-linecap="round"/><path d="${d}" stroke="${color}" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+}
+const stat = (icon, title, color, f, value, unit, detail, tx) => `<div class="st"><span class="tr">${tickRing(f, color)}<svg class="i" style="color:${color}"><use href="#${icon}"/></svg></span>
+  <span><small>${title}</small><b${tx ? ' class="tx"' : ''}>${value}${unit ? `<em>${unit}</em>` : ''}</b><span>${detail}</span></span></div>`;
+document.getElementById('heroSys').innerHTML = `<div class="row">${stat('i-cpu', 'CPU', '#52d99e', .12, '12', '%', '8 cores')}<i class="vl"></i>${stat('i-mem', 'Memory', '#6ba6ff', .64, '64', '%', '10,2 / 16 GB')}<i class="vl"></i>${stat('i-batt', 'Battery', '#ade052', .81, '81', '%', '−6,2 W')}</div>
+  <i class="hl"></i><div class="row">${stat('i-updown', 'Network', '#52ccf2', .52, '1,2', 'MB/s', '↑ 84 KB/s')}<i class="vl"></i>${stat('i-disk', 'Disk', '#b399ff', .58, '58', '%', '210 GB free')}<i class="vl"></i>${stat('i-therm', 'Temperature', '#52d99e', .25, 'Normal', '', 'Full speed', true)}</div>`;
+
+// Tab AI usage (ClaudeUsagePanel embedded): cột Claude | Codex, vòng 5 hours / 7 days, ba tab chữ ở dưới.
+// Colour theo phần đã dùng: xanh, vàng từ 50%, đỏ từ 80%.
+const useColor = used => used >= 80 ? '#ff5445' : used >= 50 ? '#ffbd33' : '#5ccc8f';
+// pct = null: gói none hạn mức này (vòng xám, "--").
+function dial(pct, used){ const c = useColor(used), L = 2 * Math.PI * 21.5, none = pct == null;
+  return `<span class="dial"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="21.5" fill="none" stroke="${none ? 'rgba(255,255,255,.12)' : c}" stroke-opacity="${none ? 1 : .18}" stroke-width="3"/>${none ? '' : `<circle cx="23" cy="23" r="21.5" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(pct / 100 * L).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 23 23)"/>`}</svg><b${none ? ' style="color:rgba(255,255,255,.5)"' : ''}>${none ? '--' : pct + '%'}</b></span>`; }
+const ring = (pct, used, label, left) => `<div class="rg">${dial(pct, used)}<span${pct == null ? ' style="color:rgba(255,255,255,.5)"' : ''}>${label}<small>${left}</small></span></div>`;
+const aiCol = (logo, name, badge, age, rings) => `<div class="ac"><div class="ah">${logo}${name}${badge ? `<small>${badge}</small>` : ''}<span class="age">${age}</span></div><div class="rings">${rings}</div></div>`;
+const AI_HTML = `<div class="cols2">${aiCol(`<span class="lg" style="background:#d97757;color:#fff"><svg class="i"><use href="#i-claude"/></svg></span>`, 'Claude', '', '2 min',
+    ring(81, 19, '5 hours', '2h 14m left') + ring(60, 40, '7 days', '3d 6h left'))}<i class="dv"></i>${aiCol(`<span class="lg" style="background:#fff;color:#000;font-weight:800">◎</span>`, 'Codex', 'Plus', '18m',
+    ring(null, 0, '5 hours', 'none') + ring(38, 62, '7 days', '5d 2h left'))}</div>
+  <div class="ft"><span class="on">Quota</span><span>Tokens</span><span>Cost</span></div>`;
+document.getElementById('heroAI').innerHTML = AI_HTML;
+
 // Notch ở hero.
 const notch = document.getElementById('notch');
 const tabs = [...notch.querySelectorAll('.tp')];
 const views = [...notch.querySelectorAll('.v')];
 const ctl = [...document.querySelectorAll('#demoCtl button')];
-const ORDER = ['media','sound','tray','mirror','claude'];
+const ORDER = ['media','sound','tray','mirror','system','ai','claude'];
 let cur = 'media', cycle = null, pinned = false;
 function show(v){
   cur = v;
@@ -1627,6 +1722,7 @@ if (hoverable){ notch.addEventListener('mouseenter', open); notch.addEventListen
 notch.addEventListener('click', () => { if (!notch.classList.contains('open')) open(); });
 notch.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); notch.classList.contains('open') ? close() : open(); }});
 tabs.forEach(t => t.addEventListener('click', e => { e.stopPropagation(); pinned = true; clearInterval(cycle); cycle = null; show(t.dataset.v); }));
+notch.querySelector('.status').addEventListener('click', e => { if (!notch.classList.contains('open')) return; e.stopPropagation(); pinned = true; clearInterval(cycle); cycle = null; show(cur === 'ai' ? 'media' : 'ai'); });
 ctl.forEach(b => b.addEventListener('click', () => { pinned = true; clearInterval(cycle); cycle = null; show(b.dataset.v); notch.classList.add('open'); }));
 setTimeout(() => { open(); setTimeout(() => { if (!pinned && !notch.matches(':hover')) close(); }, 7000); }, 2900);
 
@@ -1703,12 +1799,14 @@ function fitDemo(){ const w = dstage.clientWidth; dwrap.style.setProperty('--ds'
 const TL_REPLIES = ['Busy, later please', 'In 5 minutes', 'Coming'];
 const TL_PEOPLE = `<svg viewBox="0 0 16 12" width="10" height="8" fill="currentColor"><circle cx="5" cy="3" r="2.6"/><circle cx="11.5" cy="3.4" r="2.2"/><path d="M0 11c0-3 2.2-4.6 5-4.6S10 8 10 11zM10.6 11c0-1.6-.5-2.9-1.4-3.8.7-.4 1.4-.6 2.3-.6 2.4 0 4.5 1.4 4.5 4.4z"/></svg>`;
 const tlMsg = (who, t, txt, me, lab) => `<div class="tlp-m${me ? ' me' : ''}"><div class="tlp-h${me ? ' me' : ''}">${who} <time>${t}</time>${lab ? ` <small>${lab}</small>` : ''}</div><div class="tlp-t">${txt}</div></div>`;
-const tlKnock = (who, t, txt, press) => `<div class="tlp-m"><div class="tlp-h"><span style="color:#ffd60a;font-size:10px">👋</span>${who} <time>${t}</time></div><div class="tlp-t">${txt}</div><div class="tlp-c">${TL_REPLIES.map((r, i) => `<span${press === i ? ' class="press"' : ''}>${r}</span>`).join('')}</div></div>`;
+const tlKnock = (who, t, txt, press) => `<div class="tlp-m"><div class="tlp-h">${ic('i-wave', 'color:#ffd60a;font-size:9px')}${who} <time>${t}</time></div><div class="tlp-t">${txt}</div><div class="tlp-c">${TL_REPLIES.map((r, i) => `<span${press === i ? ' class="press"' : ''}>${r}</span>`).join('')}</div></div>`;
 const tlFile = (who, t, name, lab, me) => `<div class="tlp-m${me ? ' me' : ''}"><div class="tlp-h${me ? ' me' : ''}">${who} <time>${t}</time></div><div class="tlp-f">${ic('i-doc')}${name} <small>${lab}</small></div></div>`;
 const tlPanel = msgs => `<div class="tlp"><div class="tlp-l"><div class="tlp-st"><i></i>antbuddy</div>
   <div class="tlp-p"><em>${TL_PEOPLE}</em>Whole team</div><div class="tlp-p"><em>L</em>Lan</div><div class="tlp-p on"><em>M</em>Minh</div></div>
-  <div class="tlp-r"><div class="tlp-msgs">${msgs}</div><div class="tlp-in"><span class="clip">${ic('i-doc')}</span><span class="ph">Message Minh…</span><span style="font-size:11px">👋</span><span class="send">↑</span></div></div></div>`;
-const tlNotch = msgs => document.querySelector('#notch .hdr').outerHTML + `<div class="body" style="height:222px">${tlPanel(msgs)}</div>`;
+  <div class="tlp-r"><div class="tlp-msgs">${msgs}</div><div class="tlp-in"><span class="clip">${ic('i-clip')}</span><span class="ph">Message Minh…</span>${ic('i-wave', 'font-size:11px;color:#ffd60a')}<span class="send">↑</span></div></div></div>`;
+// Hàng tab của notch đầu trang, tab Music đang chọn (không phụ thuộc tab hero đang hiện).
+const hdrHTML = (v = 'media') => { const h = document.querySelector('#notch .hdr').cloneNode(true); h.querySelectorAll('.tp').forEach(t => t.classList.toggle('on', t.dataset.v === v)); h.querySelector('.queue').remove(); return h.outerHTML; };
+const tlNotch = msgs => hdrHTML() + `<div class="body" style="height:222px">${tlPanel(msgs)}</div>`;
 const TL_BASE = tlMsg('Lan', '14:02', 'Demo at 3 this afternoon') + tlMsg('You', '14:03', 'OK, I’ll bring the slides', true, 'delivered to Lan');
 const TL_FULL = TL_BASE + tlFile('You', '14:05', 'slide-demo.pdf', 'delivered to Lan', true) + tlKnock('Minh', '14:06', 'Quick 5 minute meeting?');
 document.getElementById('tlInner').innerHTML = tlNotch(TL_FULL);
@@ -1716,19 +1814,25 @@ const tlWrap = document.getElementById('tlWrap'), tlInner = document.getElementB
 function fitTL(){ const k = tlWrap.clientWidth / 620; tlInner.style.transform = `scale(${k})`; tlWrap.style.height = (32 + 222 + 4) * k + 'px'; }
 addEventListener('resize', fitTL); fitTL();
 
-const RAI_P = (answer, press, isHint) => `<div class="rai"><div class="ra">🦦<small>Rái</small></div><div class="rm">
-  <div class="ctx"><b>Selected in Safari:</b> The notch is the cutout at the top of a MacBook screen that holds the camera and sensors…</div>
-  <div class="ans${isHint ? ' hint' : ''}">${answer}</div>
-  <div class="inp"><span>Ask Rái…</span><i></i></div>
-  <div class="chips"><span${press ? ' class="press"' : ''}>Summarize</span><span>Translate</span><span>Rewrite</span><em>Enter to ask, Esc to close</em></div></div></div>`;
+// RaiAssistantPanel: thay nội dung tab trong notch mở cao (32 + 222), hàng tab vẫn ở trên.
+// phase: 'idle' (gợi ý), 'stream' (đang trả lời), 'done' (chip Copy / Replace selection / New).
+const RAI_P = (phase, answer, press) => `<div class="rai"><div class="ra">🦦<small>Rái</small></div><div class="rm">
+  <div class="ctx">${ic('i-quote', 'font-size:9px;margin-right:4px')}<b>Selected in Safari:</b> <span>The notch is the cutout at the top of a MacBook screen that holds the camera and sensors…</span><i class="x">✕</i></div>
+  <div class="ans${phase === 'idle' ? ' hint' : ''}">${phase === 'idle' ? 'What should Rái do with this?' : `<small class="asked">Summarize</small>${answer}`}</div>
+  <div class="inp"><span>${phase === 'done' ? 'Follow up…' : 'Ask Rái…'}</span><i></i></div>
+  <div class="chips">${phase === 'done' ? '<span>Copy</span><span>Replace selection</span><i class="sp"></i><span>New</span>'
+    : `<span${press ? ' class="press"' : ''}>Summarize</span><span>Translate</span><span>Rewrite</span><em>Enter to ask, Esc to close</em>`}</div></div></div>`;
+const raiNotch = (phase, answer, press) => hdrHTML() + `<div class="body" style="height:222px">${RAI_P(phase, answer, press)}</div>`;
 const DEMOS = {
   rai: { t:'Rái, your notch assistant', c:'#a87550', i:'i-bubble', d:'Select text in any app and press ⌃⌥R. The notch opens with Rái: summarize, translate between English and Vietnamese, rewrite or ask anything, with the answer streaming into the notch. Uses your own Claude API key, kept in the Keychain.',
     run: async ok => { cap('Select text in any app, then press ⌃⌥R'); await sleep(1000); if (!ok()) return;
-      setBig(RAI_P('What should Rái do with this?', false, true), 560, 186); await sleep(1600); if (!ok()) return;
-      setBig(RAI_P('', true), 560, 186); cap('Click Summarize'); await sleep(500);
-      const a = dcontent.querySelector('.ans'), words = 'The notch is the cutout at the top of a MacBook screen where the camera sits. Roost turns the space around it into a home for music, calendar and alerts.'.split(' ');
+      setBig(raiNotch('idle'), 620, 254); await sleep(1600); if (!ok()) return;
+      setBig(raiNotch('idle', '', true), 620, 254); cap('Click Summarize'); await sleep(400); if (!ok()) return;
+      setBig(raiNotch('stream', '<span class="t"></span>'), 620, 254);
+      const a = dcontent.querySelector('.ans .t'), text = 'The notch is the cutout at the top of a MacBook screen where the camera sits. Roost turns the space around it into a home for music, calendar and alerts.', words = text.split(' ');
       for (let k = 1; k <= words.length; k++) { if (!ok()) return; a.textContent = words.slice(0, k).join(' '); await sleep(70); }
-      cap('The answer streams into the notch'); await sleep(2600); } },
+      if (!ok()) return; setBig(raiNotch('done', text), 620, 254);
+      cap('Done: copy, replace the selection, or follow up'); await sleep(2800); } },
   portal: { t:'Portal: iPhone to Mac', c:'#0ea5e9', i:'i-laptop', d:'On your iPhone, flick a photo, file, link or clipboard toward the edge. Your Mac receives it over the local network (TLS, no server in between) and a paper plane flies out and lands in the notch tray.',
     run: async ok => { setRow([96, `<span style="font-size:14px">✈︎</span><span style="color:rgba(255,255,255,.85)">iPhone</span>`, `<span style="color:rgba(255,255,255,.8)">IMG_2041.HEIC</span>`]); cap('Your iPhone just flicked a photo over'); await sleep(2200); if (!ok()) return;
       setRow(P.shot()); cap('It lands in the tray and is saved to Downloads'); await sleep(2400); } },
@@ -1739,10 +1843,18 @@ const DEMOS = {
     run: async ok => { cap('roost push "Deploy staging" --progress 40 --id deploy'); setBig(ALERT(ic('i-term'), '#0a84ff', 'Deploy staging', '40%', 'Step 2/5: building the image'), 420, 94); await sleep(1600); if (!ok()) return;
       setBig(ALERT(ic('i-term'), '#0a84ff', 'Deploy staging', '80%', 'Step 4/5: running tests'), 420, 94); await sleep(1600); if (!ok()) return;
       setBig(ALERT(ic('i-check'), '#30d158', 'Deploy done', '100%', 'Click to open staging.'), 420, 94); cap('roost push "Deploy done" --progress 100 --id deploy'); await sleep(2400); } },
-  sources: { t:'Several players at once', c:'#ff375f', i:'i-music', d:'Spotify and YouTube in the browser both open: the notch remembers each app’s track. The other source sits next to the artwork; click to switch to it or pause it.',
-    run: async ok => { const yt = `<i style="width:16px;height:12px;border-radius:3px;background:#ff0033;display:grid;place-items:center;font-size:7px;font-style:normal;color:#fff">▶</i>`;
-      setRow([64, `<span class="w-art"></span>${yt}`, `<span class="spec"><i></i><i></i><i></i><i></i></span>`]); cap('Spotify is playing, YouTube sits next to the artwork'); await sleep(2400); if (!ok()) return;
-      setRow([64, `<i style="width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#ff4d4d,#7c3aed)"></i>${ic('i-spotify', 'font-size:12px;color:#1ed760')}`, `<span class="spec"><i></i><i></i><i></i><i></i></span>`]); cap('Click the icon: switch to YouTube'); await sleep(2400); } },
+  sources: { t:'Several players at once', c:'#ff375f', i:'i-music', d:'Spotify and YouTube in a browser at the same time: the notch remembers each app’s track. The other source’s icon sits next to the artwork: click to switch, right-click to pause it (a browser gets muted or unmuted).',
+    run: async ok => {
+      const yt = '<b class="yt">▶</b>', sp = `<svg style="width:12px;height:12px;fill:#1ed760"><use href="#i-spotify"/></svg>`;
+      const media = document.querySelector('#notch .v[data-v=media]').innerHTML;
+      // Notch mở, tab Music: icon nguồn khác nằm cạnh icon nguồn chính ở góc ảnh bìa.
+      const view = (html, other, dim) => setBig(hdrHTML() + `<div class="body"><div class="v on" style="position:absolute;inset:0">${html.replace('<span class="src">', `<span class="osrc${dim ? ' dim' : ''}">${other}${dim ? '' : '<i class="dot"></i>'}</span><span class="src">`)}</div></div>`, 620, 186);
+      const ytView = media.replace(/(<span class="src">)<svg>.*?<\/svg>/, '$1' + yt).replace('That Afternoon', 'Rainy Hanoi lofi').replace(/Saigon Lofi/, 'YouTube in Safari')
+        .replace('class="art"', 'class="art" style="background:linear-gradient(135deg,#ff4d4d,#7c3aed);box-shadow:0 8px 28px rgba(160,70,220,.45)"');
+      view(media, yt); cap('Spotify is playing, and YouTube in Safari has sound too'); await sleep(2400); if (!ok()) return;
+      dcontent.querySelector('.osrc').classList.add('press'); cap('Click the YouTube icon next to the artwork'); await sleep(350); if (!ok()) return;
+      view(ytView, sp); cap('The notch switches to YouTube, Spotify keeps playing in the corner'); await sleep(2600); if (!ok()) return;
+      view(ytView, sp, true); cap('Right-click the icon to pause the other source (a browser gets muted)'); await sleep(2600); } },
   input: { t:'Input source V/E', c:'#7c5cff', i:'i-keyboard', d:'Switch the macOS Vietnamese input source (Telex, VNI or another) and the notch briefly shows V or E so you know what you’re typing.',
     run: async ok => { setRow([76, `<b style="font-size:13px;color:${GREEN}">V</b>`, `<span style="font-size:11px;color:rgba(255,255,255,.8)">Tiếng Việt</span>`]); cap('Switched to Vietnamese'); await sleep(1800); if (!ok()) return;
       setRow(P.music()); await sleep(700); if (!ok()) return;
@@ -1756,7 +1868,7 @@ const DEMOS = {
 
   teamlink: { t:'TeamLink', c:'#2563eb', i:'i-bubble', d:'A teammate in another city knocks: a yellow card drops down, click it and TeamLink opens right in the notch. Reply with one click or send a file, all end-to-end encrypted from Mac to Mac.',
     run: async ok => { await sleep(500); if (!ok()) return;
-      setBig(ALERT('👋', '#ffd60a', 'Minh is knocking', '', 'Quick 5 minute meeting?', true), 420, 94); cap('Minh knocks from Hanoi'); await sleep(2600); if (!ok()) return;
+      setBig(ALERT(ic('i-wave'), '#ffd60a', 'Minh is knocking', '', 'Quick 5 minute meeting?', true), 420, 94); cap('Minh knocks from Hanoi'); await sleep(2600); if (!ok()) return;
       setBig(tlNotch(TL_BASE + tlKnock('Minh', '14:06', 'Quick 5 minute meeting?')), 620, 254); cap('Click the card: TeamLink opens right on the notch'); await sleep(2200); if (!ok()) return;
       dcontent.querySelector('.tlp-msgs').innerHTML = TL_BASE + tlKnock('Minh', '14:06', 'Quick 5 minute meeting?', 1); cap('Reply with one click'); await sleep(700); if (!ok()) return;
       dcontent.querySelector('.tlp-msgs').innerHTML = tlMsg('Lan', '14:02', 'Demo at 3 this afternoon') + tlKnock('Minh', '14:06', 'Quick 5 minute meeting?') + tlMsg('You', '14:06', 'In 5 minutes', true, 'delivered to Minh'); cap('It lands on Minh’s notch, end-to-end encrypted'); await sleep(2200); if (!ok()) return;
@@ -1767,7 +1879,7 @@ const DEMOS = {
       await sleep(700); for (const v of [70, 75, 81]) { if (!ok()) return; setRow(P.hud('i-sun', v)); cap('Display brightness'); await sleep(450); }
       await sleep(700); if (!ok()) return; setRow(P.hud('i-mute', 0, true)); cap('Mute'); await sleep(1500); } },
   lyrics: { t:'Lyrics', c:'#ff375f', i:'i-quote', d:'Lyrics synced to the music, from LRCLIB, for Spotify and Apple Music only. The arrow button opens full-screen lyrics.',
-    run: async ok => { setBig(document.querySelector('#notch .hdr').outerHTML + `<div class="body"><div class="v on" style="position:absolute;inset:0">
+    run: async ok => { setBig(hdrHTML() + `<div class="body"><div class="v on" style="position:absolute;inset:0">
       <div class="lyrics" style="width:350px;flex:none"><div class="lhead"><span class="la"></span><span><b>That Afternoon</b><small>Saigon Lofi</small></span><span class="sp"></span><span class="lb">${ic('i-expand')}</span><span class="lb" style="background:#fff;color:#000;border-radius:50%;width:24px;height:24px">${ic('i-quote')}</span></div>
       <div class="llines"><div class="track2">${LYR.map(l => `<div>${l}</div>`).join('')}</div></div></div>
       <div class="sep"></div>${document.querySelector('#notch .v[data-v=media] .cal').outerHTML}</div></div>`, 620, 186);
@@ -1821,7 +1933,7 @@ const DEMOS = {
   caps: { t:'Caps Lock indicator', c:'#7c5cff', i:'i-caps', d:'Turn Caps Lock on or off and the notch shows ON or OFF.',
     run: async ok => { setRow(P.caps(true)); cap('Caps Lock on'); await sleep(1800); if (!ok()) return; setRow(P.music()); await sleep(800); if (!ok()) return; setRow(P.caps(false)); cap('Caps Lock off'); await sleep(1800); } },
   sound: { t:'Per-app sound', c:'#48484e', i:'i-speaker', d:'Sound tab: pick speakers and mic, master volume, mic, and a slider for each playing app. At exactly 100%, Roost doesn’t touch that app’s audio.',
-    run: async ok => { const hdr = document.querySelector('#notch .hdr').outerHTML;
+    run: async ok => { const hdr = hdrHTML();
       setBig(hdr + `<div class="body"><div class="v sound on" style="position:absolute;inset:0">${document.querySelector('#notch .v[data-v=sound]').innerHTML}</div></div>`, 620, 186);
       dcontent.querySelectorAll('.tp').forEach(t => t.classList.toggle('on', t.dataset.v === 'sound')); cap('Drag each slider to set that app on its own');
       const bars = [...dcontent.querySelectorAll('.vbar b')], labs = [...dcontent.querySelectorAll('.col small')];
@@ -1833,10 +1945,14 @@ const DEMOS = {
   claudewait: { t:'Claude is waiting for you', c:'#d97757', i:'i-claude', d:'Claude Code finishes and waits for your input (the hook’s Notification event): the notch shows the project name for a few seconds, with a sound if you turn it on. When Claude asks for permission, you get the approval card instead.',
     run: async ok => { cap('Claude is working'); await sleep(900); if (!ok()) return;
       dterm.innerHTML = TERM_WAIT; setRow(P.claude(false, 'notch-app')); cap('Done, Claude is waiting for you'); await sleep(3600); } },
-  usage: { t:'Claude usage', c:'#16a34a', i:'i-gauge', d:'5-hour and 7-day limits sit on the tab row when the notch is open; the notch tells you when a limit resets. Turn it on in Settings.',
+  usage: { t:'Claude and Codex usage', c:'#16a34a', i:'i-gauge', d:'5-hour and 7-day limits sit on the tab row when the notch is open. Click them for the AI usage tab: Claude and Codex side by side, with tokens and estimated cost. The notch tells you when a limit resets. You turn it on in Settings.',
     run: async ok => { setRow(P.claude(true, '5 hours')); cap('The 5-hour limit just reset'); await sleep(2600); if (!ok()) return;
-      setBig(document.querySelector('#notch .hdr').outerHTML + `<div class="body"><div class="v on" style="position:absolute;inset:0">${document.querySelector('#notch .v[data-v=media]').innerHTML}</div></div>`, 620, 186);
-      dcontent.querySelectorAll('.tp').forEach(t => t.classList.toggle('on', t.dataset.v === 'media')); cap('Open notch: the usage pill at the right of the tab row'); await sleep(3200); } },
+      const hdr = hdrHTML();
+      setBig(hdr + `<div class="body"><div class="v on" style="position:absolute;inset:0">${document.querySelector('#notch .v[data-v=media]').innerHTML}</div></div>`, 620, 186);
+      dcontent.querySelectorAll('.tp').forEach(t => t.classList.toggle('on', t.dataset.v === 'media')); cap('Open the notch: the usage chip sits at the right of the tab row'); await sleep(2400); if (!ok()) return;
+      dcontent.querySelector('.status').classList.add('press'); await sleep(350); if (!ok()) return;
+      setBig(hdr + `<div class="body"><div class="v aiv on" style="position:absolute;inset:0">${AI_HTML}</div></div>`, 620, 186);
+      dcontent.querySelectorAll('.tp').forEach(t => t.classList.remove('on')); cap('Click the chip: the AI usage tab, Claude and Codex side by side'); await sleep(3600); } },
   faceunlock: { t:'Face unlock', c:'#ec4899', i:'i-face', d:'Experimental. When your Mac is locked or just woke up, Roost scans your face with the camera, asks for a blink to be sure you’re real, then types your saved login password (encrypted, unlocked only after Touch ID). It’s a convenience, not a security layer: a MacBook camera only sees a flat 2D image.',
     run: async ok => {
       const pw = document.querySelector('.lockuser .pw'), W = 42;
@@ -1858,7 +1974,7 @@ const DEMOS = {
       setRow(P.music()); await sleep(700); if (!ok()) return;
       setBig(ALERT(ic('i-wifi'), '#30d158', 'Back online', '', 'Using Wi-Fi.'), 420, 94); cap('Back online'); await sleep(2400); } },
   layout: { t:'Notch layout', c:'#64748b', i:'i-gear', d:'Settings › Themes › Notch layout: up to 3 round buttons on each side of the notch and a few buttons on the tab row.',
-    run: async ok => { setBig(document.querySelector('#notch .hdr').outerHTML + `<div class="body"><div class="v on" style="position:absolute;inset:0">${document.querySelector('#notch .v[data-v=media]').innerHTML}</div></div>`, 620, 186);
+    run: async ok => { setBig(hdrHTML() + `<div class="body"><div class="v on" style="position:absolute;inset:0">${document.querySelector('#notch .v[data-v=media]').innerHTML}</div></div>`, 620, 186);
       dcontent.querySelectorAll('.tp').forEach(t => t.classList.toggle('on', t.dataset.v === 'media')); cap('Open notch: round buttons on both sides'); dwrap.style.setProperty('--ds', Math.min(dstage.clientWidth / 860, (dstage.clientWidth - 16) / 716));
       await sleep(450); if (!ok()) return; dwrap.classList.add('orbs-on'); await sleep(3200); } }
 };
