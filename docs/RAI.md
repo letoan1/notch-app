@@ -28,6 +28,14 @@ Rái nhớ những điều bạn dặn để dùng lại sau, kể cả khi đã
 - Gửi kèm: khối `<memory>` trong system prompt của lượt đầu mỗi cuộc trò chuyện (kèm ngày hôm nay). Dưới 25 ghi chú và 3.000 ký tự thì gửi hết; nhiều hơn thì chỉ gửi tối đa 15 ghi chú có từ trùng với câu hỏi (bỏ dấu, bỏ từ quá phổ biến), ưu tiên trùng nhiều rồi mới hơn. Kỹ năng và trò chuyện trong nhà Rái cũng dùng trí nhớ này.
 - Lưu ở `~/Library/Application Support/Roost/rai-memory.json`, tối đa 300 ghi chú, mỗi ghi chú 400 ký tự, trùng (sau khi bỏ dấu) thì không lưu lại. Xem, thêm, xoá từng cái hoặc xoá hết ở Cài đặt.
 
+## Rái chủ động nhắc
+
+`RaiNudges` (Cài đặt › Trợ lý Rái › Rái chủ động nhắc, ba công tắc, mặc định bật). Không có timer chạy đều: chạy theo mở khoá (`com.apple.screenIsUnlocked`), thức máy, mở app, lịch đổi, Claude Code xin quyền, mức dùng cập nhật, cộng một mốc hẹn một lần trước cuộc họp kế tiếp.
+
+- **Tóm tắt đầu ngày** (cần API key, Haiku): lần mở máy / mở khoá đầu tiên trong ngày từ 5 tới 12 giờ, 4 giây sau khi mở. Gửi lịch hôm nay và các ghi chú trí nhớ liên quan; không có sự kiện lẫn ghi chú thì không gọi. Thẻ hiện câu đầu; bấm vào mở Rái với bản đầy đủ đặt sẵn thành một lượt hỏi đáp (`RaiAssistant.seed`) để hỏi tiếp. Mỗi ngày một lần (`rai.nudge.briefDay`, đánh dấu trước khi gọi nên lỗi mạng thì bỏ qua hôm đó). Không đè khi đang mở Rái.
+- **Sắp họp mà Claude Code còn chờ**: 5 phút trước sự kiện có giờ hôm nay, nếu còn yêu cầu xin quyền / câu hỏi đang chờ thì hiện thẻ ưu tiên 2 (hiện cả khi toàn màn hình), bấm mở notch. Yêu cầu tới trong 5 phút đó cũng kích hoạt. Mỗi cuộc họp một lần.
+- **Mức dùng sắp chạm trần**: giới hạn 5 giờ từ 85% (tuần từ 90%), dưới 100%, còn hơn 15 phút mới đặt lại: báo một lần mỗi kỳ đặt lại (`rai.nudge.usageSeen`).
+
 ## Tra nhanh
 
 - Chọn một từ, cụm từ hay thuật ngữ rồi bấm phím tắt tra nhanh (mặc định ⌃⌥D, đổi trong Cài đặt › Trợ lý Rái). Notch không mở: một thẻ thả xuống dưới notch, hiện "Rái đang tra…" rồi nghĩa ngắn (tối đa khoảng 40 chữ), tự tắt sau 10 giây, rê chuột lên thì giữ.

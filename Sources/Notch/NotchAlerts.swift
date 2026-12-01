@@ -66,7 +66,7 @@ struct NotchAlert: Equatable, Identifiable {
         case battery(Double)
         case symbol(String)
     }
-    enum Action: Equatable { case none, batterySettings, networkSettings, extendAwake, unlockKeyboard, grantPermission, automationSettings, open(URL), claudeSession(String), openRai, openTeam, teamMessage(String?), reveal(URL), raiLookupMore, raiSettings, openRaiHome }
+    enum Action: Equatable { case none, batterySettings, networkSettings, extendAwake, unlockKeyboard, grantPermission, automationSettings, open(URL), claudeSession(String), openRai, openTeam, teamMessage(String?), reveal(URL), raiLookupMore, raiSettings, openRaiHome, openNotch }
 
     /// Cập nhật thẻ đang hiện (cùng `key`) thì giữ id cũ để SwiftUI chỉ đổi nội dung, không thả lại.
     var id = UUID()
@@ -109,6 +109,8 @@ final class AlertCenter {
 
     /// Đặt thẻ lên các notch (nil = gỡ). Trả false nếu chưa hiện được (notch đang mở).
     var apply: ((NotchAlert?) -> Bool)?
+    /// NotchController gắn vào: mở notch (thẻ Claude Code đang chờ hiện trong đó).
+    var openNotch: (() -> Void)?
     private(set) var current: NotchAlert?
     private var queue: [NotchAlert] = []
     private var timer: Timer?
@@ -181,6 +183,8 @@ final class AlertCenter {
             RaiLookup.shared.more()
         case .raiSettings:
             SettingsWindowController.shared.show(pane: "rai")
+        case .openNotch:
+            openNotch?()
         }
         hovering = false
         finish()

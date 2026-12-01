@@ -307,6 +307,14 @@ final class NotchController {
         // Claude: phiên chờ bạn / hạn mức đặt lại → thông báo nhanh; nhạc trên màn hình khoá.
         permissions.onNotice = { [weak self] notice in self?.showPeek(.claude(notice)) }
         ClaudeUsage.shared.onReset = { [weak self] w in self?.showPeek(.claude(.reset(w))) }
+        // Rái chủ động nhắc (tóm tắt đầu ngày, sắp họp mà Claude Code còn chờ, mức dùng sắp chạm trần).
+        AlertCenter.shared.openNotch = { [weak self] in
+            guard let self, !self.model.expanded else { return }
+            self.activateSlotUnderMouse()
+            self.pinned = true
+            self.setExpanded(true)
+        }
+        RaiNudges.shared.start(calendar: calendar, permissions: permissions)
         LockScreenMusic.shared.start(media: media, calendar: calendar)
         SoundCenter.shared.start()
         startSystemAlerts()

@@ -339,6 +339,20 @@ final class RaiAssistant: ObservableObject {
         submit(label: label, prompt: prompt)
     }
 
+    /// Đặt sẵn một lượt đã trả lời (tóm tắt đầu ngày): mở Rái là thấy, hỏi tiếp vẫn có ngữ cảnh.
+    func seed(label: String, prompt: String, answer text: String) {
+        // Đang hỏi dở thì không đè cuộc trò chuyện của người dùng.
+        guard !busy, !panelOpen else { return }
+        resetConversation()
+        dropContext()
+        system = Self.systemPrompt() + "\n\n" + RaiMemory.shared.instructions(for: prompt)
+        messages = [["role": "user", "content": prompt], ["role": "assistant", "content": text]]
+        asked = label
+        raw = text
+        answer = text
+        phase = .done
+    }
+
     /// "nhớ: …" / "quên: …": làm ngay trên máy, không gọi API, không vào lịch sử trò chuyện.
     private func runMemory(_ cmd: RaiMemory.Command, label: String) {
         if phase == .done, !asked.isEmpty { earlier.append(RaiTurn(asked: asked, answer: answer)) }
@@ -904,6 +918,7 @@ struct RaiPane: View {
             }
             RaiSkillsSection()
             RaiMemorySection()
+            RaiNudgesSection()
         }
         .onAppear {
             // Đọc Keychain khi mở trang này, không lúc khởi động.
