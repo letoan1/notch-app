@@ -267,7 +267,7 @@ Roost không có analytics hay theo dõi. App chỉ kết nối Internet khi b�
 - **Lời bài hát**: tải từ `lrclib.net` khi bạn mở lời, lưu đệm trên máy.
 - **Mức dùng Claude** (tự bật): gọi `api.anthropic.com` bằng access token Claude Code của bạn. Roost không đụng refresh token, không ghi vào Keychain, không lưu hay in token.
 - **Rái**: gửi câu hỏi và đoạn bạn chọn tới `api.anthropic.com` bằng API key của bạn (key trong Keychain).
-- **TeamLink** (tự bật): tin và file đã mã hoá đầu cuối tới server relay bạn chọn; server không đọc được nội dung.
+- **TeamLink** (tự bật): tin và file được mã hoá đầu cuối qua relay bạn chọn. Lịch sử trên Mac cũng được mã hoá. Khi bật chia sẻ lịch sử, Mac admin có thể gửi một phần tin chữ trong **Cả team** cho thành viên mới lúc duyệt.
 - **Chirp** (tự kết nối), **SePay** (tự bật), **cập nhật** từ GitHub mỗi ngày, **model Karaoke** từ huggingface.co khi bạn bấm tải.
 
 Portal nhận file từ iPhone qua mạng nội bộ, không qua server nào.

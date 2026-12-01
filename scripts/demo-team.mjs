@@ -94,7 +94,7 @@ const bodyAAD = (id, from) => Buffer.from(["roost-body-v1", cfg.team, id, from].
 function envelope(body, recipients) {
   const id = crypto.randomBytes(6).toString("hex");
   const msgKey = crypto.randomBytes(32);
-  const box = b64(seal(msgKey, Buffer.from(JSON.stringify(typeof body === "string" ? { text: body } : body)), bodyAAD(id, device)));
+  const box = b64(seal(msgKey, Buffer.from(JSON.stringify(body)), bodyAAD(id, device)));
   const keys = Object.fromEntries(recipients.map((r) => [r.device, b64(seal(wrapKey(r.agree, id, device, r.device), msgKey))]));
   const e = { id, from: device, ts: Date.now(), box, keys };
   return { ...e, sig: sign(envelopeText(cfg.team, e)) };
@@ -169,13 +169,13 @@ function run({ hello = {}, onWelcome, approve = false } = {}) {
         const k = line.match(/^\/knock\s+([0-9a-f]{16})\s*(.*)$/);
         if (k) {
           const to = members.filter((x) => x.device === k[1]);
-          if (to.length) send({ type: "msg", env: envelope({ text: k[2] || "Rảnh không?", knock: true }, to) });
+          if (to.length) send({ type: "msg", env: envelope({ text: k[2] || "Rảnh không?", knock: true, direct: true }, to) });
           continue;
         }
         const m = line.match(/^@([0-9a-f]{16})\s+(.+)$/);
         const recipients = members.filter((x) => x.device !== device && (!m || x.device === m[1]));
         if (!recipients.length) { console.log("không có người nhận"); continue; }
-        send({ type: "msg", env: envelope(m ? m[2] : line, recipients) });
+        send({ type: "msg", env: envelope({ text: m ? m[2] : line, direct: Boolean(m) }, recipients) });
       }
     });
   }
@@ -194,7 +194,7 @@ function sendFile(send, file) {
     const res = await fetch(`${httpBase()}/blob/${cfg.team}/${t.blob}?t=${t.token}`, { method: "PUT", body: sealed });
     if (res.status !== 201) return console.log("tải lên lỗi", res.status);
     const to = members.filter((m) => m.device !== device);
-    send({ type: "msg", env: envelope({ file: { name: path.basename(file), size: data.length, blob: t.blob, key: b64(key) } }, to) });
+    send({ type: "msg", env: envelope({ file: { name: path.basename(file), size: data.length, blob: t.blob, key: b64(key) }, direct: false }, to) });
   };
   send({ type: "upload.request", size: sealed.length });
 }
@@ -251,7 +251,7 @@ switch (cmd) {
     run({ onWelcome: (send) => setTimeout(() => {
       const recipients = members.filter((m) => m.device !== device && (!to || m.device === to));
       if (!recipients.length) { console.log("không có người nhận"); process.exit(0); }
-      send({ type: "msg", env: envelope(text, recipients) });
+      send({ type: "msg", env: envelope({ text, direct: Boolean(to) }, recipients) });
     }, 300) });
     break;
   }

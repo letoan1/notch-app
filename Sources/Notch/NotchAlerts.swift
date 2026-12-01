@@ -66,7 +66,7 @@ struct NotchAlert: Equatable, Identifiable {
         case battery(Double)
         case symbol(String)
     }
-    enum Action: Equatable { case none, batterySettings, networkSettings, extendAwake, unlockKeyboard, grantPermission, automationSettings, open(URL), claudeSession(String), openRai, teamMessage(String), reveal(URL) }
+    enum Action: Equatable { case none, batterySettings, networkSettings, extendAwake, unlockKeyboard, grantPermission, automationSettings, open(URL), claudeSession(String), openRai, openTeam, teamMessage(String?), reveal(URL) }
 
     /// Cập nhật thẻ đang hiện (cùng `key`) thì giữ id cũ để SwiftUI chỉ đổi nội dung, không thả lại.
     var id = UUID()
@@ -168,8 +168,10 @@ final class AlertCenter {
             PermissionCenter.active?.openStalled(session)
         case .openRai:
             RaiAssistant.shared.showInNotch?()
-        case .teamMessage:
+        case .openTeam:
             TeamLink.shared.showInNotch?()
+        case let .teamMessage(peer):
+            TeamLink.shared.openConversation(peer)
         case let .reveal(url):
             NSWorkspace.shared.activateFileViewerSelecting([url])
         }

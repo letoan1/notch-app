@@ -12,10 +12,12 @@ struct TeamPeer: Identifiable, Equatable {
     var id: String { device }
 }
 
-struct TeamMessage: Identifiable, Equatable {
+struct TeamMessage: Identifiable, Equatable, Codable {
     let id: String
     let from: String
     let fromName: String
+    /// Máy bên kia trong cuộc trò chuyện riêng. nil = cả team.
+    let peer: String?
     var text: String
     let date: Date
     /// Mình gửi: danh sách máy đã nhận (nil = đang gửi).
@@ -24,12 +26,15 @@ struct TeamMessage: Identifiable, Equatable {
     var queued: [String] = []
     var mine: Bool
     var knock = false
+    /// Chỉ tin được xác nhận là gửi cả team mới được chia sẻ lại.
+    var shareable = false
+    var sharedByAdmin = false
     /// Tin file: tên file, và chỗ đã lưu (nhận) hoặc trạng thái tải.
     var fileName: String?
     var fileURL: URL?
     var fileState: FileState?
 
-    enum FileState: Equatable { case uploading, sent, downloading, saved, failed(String) }
+    enum FileState: Equatable, Codable { case uploading, sent, downloading, saved, failed(String) }
 }
 
 @MainActor
@@ -54,6 +59,10 @@ final class TeamLink: ObservableObject {
     @Published var displayName: String = UserDefaults.standard.string(forKey: "team.name") ?? (Host.current().localizedName ?? "Mac") {
         didSet { UserDefaults.standard.set(displayName, forKey: "team.name") }
     }
+    @Published var shareHistoryWithNewMembers = UserDefaults.standard.bool(forKey: "team.shareHistory") {
+        didSet { UserDefaults.standard.set(shareHistoryWithNewMembers, forKey: "team.shareHistory") }
+    }
+    @Published private(set) var historyError: String?
     /// Mã máy admin (người tạo team), ghim từ lúc tạo hoặc từ mã mời. Mọi bản ghi thành viên phải do máy này ký.
     @Published private(set) var root: String = UserDefaults.standard.string(forKey: "team.root") ?? "" {
         didSet { UserDefaults.standard.set(root, forKey: "team.root") }
@@ -63,15 +72,20 @@ final class TeamLink: ObservableObject {
     @Published private(set) var members: [TeamMember] = []
     /// Máy khác đang online (không gồm máy này).
     @Published private(set) var peers: [TeamPeer] = []
-    @Published private(set) var messages: [TeamMessage] = []
+    @Published private var messages: [TeamMessage] = []
     /// Admin: yêu cầu vào team đang chờ duyệt.
     @Published private(set) var joinRequests: [TeamJoinRequest] = []
     /// Admin: mã mời vừa tạo (chỉ hiện một lần).
     @Published private(set) var lastInvite: String?
     @Published private(set) var panelOpen = false
-    @Published var input = ""
+    @Published private var drafts: [String?: String] = [:]
     /// nil = cả team.
     @Published var target: String?
+    var input: String {
+        get { drafts[target] ?? "" }
+        set { drafts[target] = newValue.isEmpty ? nil : newValue }
+    }
+    var visibleMessages: [TeamMessage] { messages.filter { $0.peer == target } }
     @Published private(set) var focusToken = 0
     /// Hộp chọn file đang mở: notch mất bàn phím cũng không đóng màn TeamLink.
     private(set) var pickingFile = false
@@ -87,6 +101,9 @@ final class TeamLink: ObservableObject {
     var dismissInNotch: (() -> Void)?
 
     private var identity: TeamIdentity?
+    private var history: TeamHistory?
+    private var pendingHistoryShares: [String: Int64] = [:]
+    private var historyBatches: [String: String] = [:]
     private var socket: URLSessionWebSocketTask?
     private var session: URLSession?
     private var generation = 0
@@ -173,10 +190,11 @@ final class TeamLink: ObservableObject {
 
     private func resetTeam() {
         disconnect()
+        history = nil; historyError = nil; pendingHistoryShares = [:]; shareHistoryWithNewMembers = false
         teamID = ""; root = ""
         joining = false; inviteSecret = nil; pendingCreate = false; pendingInvite = nil
         revoked = [:]; UserDefaults.standard.removeObject(forKey: "team.revoked")
-        members = []; messages = []; joinRequests = []; lastInvite = nil; target = nil
+        members = []; messages = []; drafts = [:]; joinRequests = []; lastInvite = nil; target = nil
         state = .off
     }
 
@@ -206,6 +224,7 @@ final class TeamLink: ObservableObject {
         guard enabled, socket == nil else { return }
         guard hasTeam, let url = endpoint else { state = .offline(L("Chưa có team", "No team yet")); return }
         _ = loadIdentity()
+        loadHistory()
         generation += 1
         let gen = generation
         state = .connecting
@@ -260,6 +279,7 @@ final class TeamLink: ObservableObject {
             pendingCreate = false
             joining = false
             inviteSecret = nil
+            loadHistory()
             state = .online
             retryDelay = 2
             schedulePing()
@@ -274,38 +294,68 @@ final class TeamLink: ObservableObject {
                 .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
             joinRequests.removeAll { r in members.contains { $0.device == r.device } }
             refreshPeers()
+            saveHistory()
+            shareApprovedHistory()
         case "presence":
             online = Set(obj["online"] as? [String] ?? [])
             refreshPeers()
         case "msg":
             guard let env = obj["env"] as? [String: Any], let id = env["id"] as? String else { return }
-            // Báo server đã nhận (xoá khỏi hàng đợi offline), kể cả tin không mở được, để khỏi nhận lại mãi.
-            send(["type": "ack", "id": id])
-            guard !messages.contains(where: { $0.id == id }), let from = env["from"] as? String,
+            // Nếu chưa ghi được tin, giữ lượt giao offline để thử lại khi kết nối sau.
+            var acknowledge = true
+            defer { if acknowledge { send(["type": "ack", "id": id]) } }
+            if messages.contains(where: { $0.id == id }) {
+                if historyError != nil { saveHistory() }
+                acknowledge = historyError == nil
+                return
+            }
+            guard let from = env["from"] as? String,
                   let sender = members.first(where: { $0.device == from }),
                   let plain = try? TeamCrypto.open(env, team: teamID, me: me, sender: sender),
                   let body = try? JSONSerialization.jsonObject(with: plain) as? [String: Any] else { return }
+            if body["history"] != nil {
+                if from == root, (env["keys"] as? [String: String])?.count == 1 {
+                    receiveHistory(plain)
+                    acknowledge = historyError == nil
+                }
+                return
+            }
             let ts = (env["ts"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) } ?? Date()
+            let knock = body["knock"] as? Bool == true
+            // Tin cũ không có cờ direct. Với team hai máy, chỉ gõ cửa xác định được là tin riêng.
+            let direct = body["direct"] as? Bool ?? (knock || members.count > 2)
+            let peer = direct && (env["keys"] as? [String: String])?.count == 1 ? from : nil
             if let file = body["file"] as? [String: Any] {
-                receiveFile(file, id: id, sender: sender, date: ts)
+                receiveFile(file, id: id, sender: sender, peer: peer, date: ts)
+                acknowledge = historyError == nil
                 return
             }
             guard let text = body["text"] as? String else { return }
             let clean = String(text.prefix(Self.maxText))
             guard !clean.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-            let knock = body["knock"] as? Bool == true
-            append(TeamMessage(id: id, from: from, fromName: sender.name, text: clean, date: ts, delivered: nil, mine: false, knock: knock))
+            append(TeamMessage(id: id, from: from, fromName: sender.name, peer: peer, text: clean, date: ts,
+                               mine: false, knock: knock, shareable: body["direct"] as? Bool == false && !knock))
+            acknowledge = historyError == nil
             if knock {
                 postAlert(key: "knock:" + from, title: L("\(sender.name) gõ cửa", "\(sender.name) is knocking"),
-                          text: clean.replacingOccurrences(of: "\n", with: " "), duration: 20, urgent: true)
+                          text: clean.replacingOccurrences(of: "\n", with: " "), duration: 20, action: .teamMessage(peer), urgent: true)
             } else {
                 // Một thẻ cho mỗi người gửi: tin mới thay tin cũ (vào lại sau khi offline lâu không bị cả trăm thẻ).
-                postAlert(key: "msg:" + from, title: sender.name, text: clean.replacingOccurrences(of: "\n", with: " "), duration: 8)
+                postAlert(key: "msg:" + from, title: sender.name, text: clean.replacingOccurrences(of: "\n", with: " "),
+                          duration: 8, action: .teamMessage(peer))
             }
         case "sent":
-            guard let id = obj["id"] as? String, let i = messages.firstIndex(where: { $0.id == id }) else { return }
-            messages[i].delivered = obj["delivered"] as? [String] ?? []
-            messages[i].queued = obj["queued"] as? [String] ?? []
+            guard let id = obj["id"] as? String else { return }
+            let delivered = obj["delivered"] as? [String] ?? []
+            let queued = obj["queued"] as? [String] ?? []
+            if let peer = historyBatches.removeValue(forKey: id) {
+                if delivered.contains(peer) || queued.contains(peer) { cancelHistoryShare(to: peer) }
+                return
+            }
+            guard let i = messages.firstIndex(where: { $0.id == id }) else { return }
+            messages[i].delivered = delivered
+            messages[i].queued = queued
+            saveHistory()
         case "join.request":
             guard isAdmin, let d = obj["device"] as? String, let n = obj["name"] as? String,
                   let s = obj["sign"] as? String, let a = obj["agree"] as? String,
@@ -335,6 +385,8 @@ final class TeamLink: ObservableObject {
             revoked[d] = max(revoked[d] ?? 0, ts)
             UserDefaults.standard.set(revoked, forKey: "team.revoked")
             members.removeAll { $0.device == d }
+            pendingHistoryShares.removeValue(forKey: d)
+            saveHistory()
             refreshPeers()
             if d == me.device {
                 refused = true
@@ -425,6 +477,7 @@ final class TeamLink: ObservableObject {
 
     private func disconnect() {
         generation += 1
+        historyBatches = [:]
         retry?.cancel(); retry = nil
         ping?.cancel(); ping = nil
         socket?.cancel(with: .goingAway, reason: nil)
@@ -473,14 +526,21 @@ final class TeamLink: ObservableObject {
     }
 
     func approve(_ req: TeamJoinRequest) {
-        guard isAdmin, let me = identity else { return }
+        guard isAdmin, state == .online, let me = identity else { return }
         let rec = TeamCrypto.memberRecord(team: teamID, device: req.device, name: req.name, sign: req.sign, agree: req.agree, admin: me)
+        if shareHistoryWithNewMembers {
+            pendingHistoryShares[req.device] = pendingHistoryShares[req.device] ?? rec.ts
+            saveHistory()
+        } else {
+            cancelHistoryShare(to: req.device)
+        }
         send(["type": "member.add", "member": Self.dict(rec)])
         AlertCenter.shared.dismiss(key: "team:join:" + req.device)
     }
 
     func deny(_ req: TeamJoinRequest) {
         guard isAdmin else { return }
+        cancelHistoryShare(to: req.device)
         send(["type": "join.deny", "device": req.device])
         joinRequests.removeAll { $0.device == req.device }
         AlertCenter.shared.dismiss(key: "team:join:" + req.device)
@@ -495,8 +555,10 @@ final class TeamLink: ObservableObject {
 
     // MARK: Tin nhắn
 
-    private var recipients: [TeamMember] {
-        if let t = target { return members.filter { $0.device == t } }
+    private var recipients: [TeamMember] { recipients(for: target) }
+
+    private func recipients(for peer: String?) -> [TeamMember] {
+        if let peer { return members.filter { $0.device == peer } }
         return members.filter { $0.device != device }
     }
 
@@ -508,7 +570,9 @@ final class TeamLink: ObservableObject {
     func sendInput() {
         guard canSend else { return }
         let text = String(input.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxText))
-        if post(["text": text], to: recipients, message: { TeamMessage(id: $0, from: self.device, fromName: self.cleanName, text: text, date: Date(), mine: true) }) {
+        if post(["text": text], to: recipients, message: {
+            TeamMessage(id: $0, from: self.device, fromName: self.cleanName, peer: self.target, text: text, date: Date(), mine: true)
+        }) {
             input = ""
         }
     }
@@ -520,16 +584,20 @@ final class TeamLink: ObservableObject {
         guard canKnock else { return }
         let t = input.trimmingCharacters(in: .whitespacesAndNewlines)
         let text = String((t.isEmpty ? L("Rảnh không?", "Got a minute?") : t).prefix(Self.maxText))
-        if post(["text": text, "knock": true], to: recipients, message: { TeamMessage(id: $0, from: self.device, fromName: self.cleanName, text: text, date: Date(), mine: true, knock: true) }) {
+        if post(["text": text, "knock": true], to: recipients, message: {
+            TeamMessage(id: $0, from: self.device, fromName: self.cleanName, peer: self.target, text: text, date: Date(), mine: true, knock: true)
+        }) {
             input = ""
         }
     }
 
     /// Trả lời nhanh cho người vừa gõ cửa.
     func quickReply(_ text: String, to device: String) {
-        let to = members.filter { $0.device == device }
+        let to = recipients(for: device)
         guard state == .online, !to.isEmpty else { return }
-        _ = post(["text": text], to: to, message: { TeamMessage(id: $0, from: self.device, fromName: self.cleanName, text: text, date: Date(), mine: true) })
+        post(["text": text], to: to, message: {
+            TeamMessage(id: $0, from: self.device, fromName: self.cleanName, peer: device, text: text, date: Date(), mine: true)
+        })
     }
 
     @discardableResult
@@ -537,10 +605,14 @@ final class TeamLink: ObservableObject {
         // Mất kết nối giữa chừng (ví dụ lúc đang tải file lên): báo lỗi thay vì hiện như đã gửi.
         guard let me = identity, !to.isEmpty, to.count <= Self.maxRecipients, state == .online, socket != nil else { return false }
         let id = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12))
-        guard let plain = try? JSONSerialization.data(withJSONObject: body),
+        var row = message(id)
+        row.shareable = row.peer == nil && row.fileName == nil && !row.knock
+        var payload = body
+        payload["direct"] = row.peer != nil
+        guard let plain = try? JSONSerialization.data(withJSONObject: payload),
               let env = try? TeamCrypto.seal(plain, team: teamID, id: id, me: me, to: to) else { return false }
         send(["type": "msg", "env": env])
-        append(message(id))
+        append(row)
         return true
     }
 
@@ -557,10 +629,11 @@ final class TeamLink: ObservableObject {
 
     func chooseFile() {
         guard canSendFile else { return }
+        let peer = target
         let panel = NSOpenPanel()
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        panel.message = target.map { L("Gửi file cho \(name(of: $0))", "Send a file to \(name(of: $0))") } ?? L("Gửi file cho cả team", "Send a file to the team")
+        panel.message = peer.map { L("Gửi file cho \(name(of: $0))", "Send a file to \(name(of: $0))") } ?? L("Gửi file cho cả team", "Send a file to the team")
         // Thu notch trước: cửa sổ notch mở phủ lên hộp chọn file. Hộp không chặn (begin) để thẻ khác
         // (Claude Code hỏi quyền…) vẫn bấm được trong lúc chọn.
         pickingFile = true
@@ -572,18 +645,19 @@ final class TeamLink: ObservableObject {
                 self.pickingFile = false
                 self.showInNotch?()
                 guard response == .OK, let url = panel.url else { return }
-                self.sendFile(url)
+                self.sendFile(url, peer: peer)
             }
         }
     }
 
     /// Mã hoá file bằng khoá riêng, tải bản mã lên server, rồi gửi khoá file trong tin đã mã hoá.
-    func sendFile(_ url: URL) {
-        let to = recipients
+    private func sendFile(_ url: URL, peer: String?) {
+        let to = recipients(for: peer)
+        guard state == .online, !to.isEmpty, to.count <= Self.maxRecipients else { return }
         let name = String(url.lastPathComponent.prefix(200))
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         let localID = "f" + UUID().uuidString.prefix(8)
-        var row = TeamMessage(id: localID, from: device, fromName: cleanName, text: "", date: Date(), mine: true)
+        var row = TeamMessage(id: localID, from: device, fromName: cleanName, peer: peer, text: "", date: Date(), mine: true)
         row.fileName = name
         guard size > 0, size <= Self.maxFile else {
             row.fileState = .failed(L("File phải nhỏ hơn 90 MB", "Files must be under 90 MB"))
@@ -612,11 +686,12 @@ final class TeamLink: ObservableObject {
             let rawKey = key.withUnsafeBytes { Data($0) }.base64EncodedString()
             let body: [String: Any] = ["file": ["name": name, "size": size, "blob": ticket.blob, "key": rawKey]]
             if self.post(body, to: to, message: { id in
-                var m = TeamMessage(id: id, from: self.device, fromName: self.cleanName, text: "", date: Date(), mine: true)
+                var m = TeamMessage(id: id, from: self.device, fromName: self.cleanName, peer: peer, text: "", date: Date(), mine: true)
                 m.fileName = name; m.fileState = .sent
                 return m
             }) {
                 self.messages.removeAll { $0.id == localID }
+                self.saveHistory()
             } else {
                 fail(L("Không gửi được", "Couldn't send"))
             }
@@ -637,14 +712,14 @@ final class TeamLink: ObservableObject {
     }
 
     /// Tin file đến: tải bản mã, giải mã, lưu vào thư mục của Portal (mặc định Downloads).
-    private func receiveFile(_ f: [String: Any], id: String, sender: TeamMember, date: Date) {
+    private func receiveFile(_ f: [String: Any], id: String, sender: TeamMember, peer: String?, date: Date) {
         guard let rawName = f["name"] as? String, let blob = f["blob"] as? String,
               blob.range(of: "^[0-9a-f]{32}$", options: .regularExpression) != nil,
               let keyData = (f["key"] as? String).flatMap({ Data(base64Encoded: $0) }), keyData.count == 32 else { return }
         // Chỉ lấy tên, bỏ đường dẫn và ký tự lạ.
         let name = String(rawName.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
             .trimmingCharacters(in: CharacterSet(charactersIn: ". ")).prefix(200))
-        var row = TeamMessage(id: id, from: sender.device, fromName: sender.name, text: "", date: date, mine: false)
+        var row = TeamMessage(id: id, from: sender.device, fromName: sender.name, peer: peer, text: "", date: date, mine: false)
         row.fileName = name.isEmpty ? "file" : name
         row.fileState = .downloading
         append(row)
@@ -666,13 +741,14 @@ final class TeamLink: ObservableObject {
             self.updateFile(id) { $0.fileState = .saved; $0.fileURL = dest }
             // Thẻ chỉ hiện file trong Finder, không tự mở.
             self.postAlert(key: "file:" + sender.device, title: L("\(sender.name) gửi file", "\(sender.name) sent a file"),
-                           text: dest.lastPathComponent, duration: 10, reveal: dest)
+                           text: dest.lastPathComponent, duration: 10, action: .reveal(dest))
         }
     }
 
     private func updateFile(_ id: String, _ change: (inout TeamMessage) -> Void) {
         guard let i = messages.firstIndex(where: { $0.id == id }) else { return }
         change(&messages[i])
+        saveHistory()
     }
 
     /// Tin dài: nhờ Rái tóm tắt (gửi nội dung đã giải mã tới api.anthropic.com bằng key của người dùng, chỉ khi bấm).
@@ -687,19 +763,113 @@ final class TeamLink: ObservableObject {
     }
 
     private func append(_ m: TeamMessage) {
-        messages.append(m)
-        if messages.count > 50 { messages.removeFirst(messages.count - 50) }
+        mergeHistory([m])
+        saveHistory()
     }
 
-    private func postAlert(key: String, title: String, text: String, duration: TimeInterval, urgent: Bool = false, reveal: URL? = nil) {
-        if panelOpen && !parked && reveal == nil { return }
+    // MARK: Lịch sử chat
+
+    private func loadHistory() {
+        guard history == nil, !joining, !pendingCreate, let endpoint, let me = identity else { return }
+        let store = TeamHistory(endpoint: endpoint, root: root, identity: me)
+        do {
+            let snapshot = try store.load()
+            history = store
+            historyError = nil
+            if members.isEmpty {
+                members = TeamCrypto.verifiedMembers(snapshot.members, team: teamID, root: root, revoked: revoked)
+            }
+            pendingHistoryShares.merge(snapshot.pendingShares) { current, _ in current }
+            let archived = snapshot.messages.map { message in
+                var row = message
+                if row.mine && row.delivered == nil { row.delivered = [] }
+                if row.fileState == .uploading || row.fileState == .downloading {
+                    row.fileState = .failed(L("Truyền file bị gián đoạn", "File transfer was interrupted"))
+                }
+                return row
+            }
+            mergeHistory(archived)
+        } catch {
+            historyError = L("Không mở được lịch sử chat trên máy này.", "Couldn't open chat history on this Mac.")
+        }
+    }
+
+    private func saveHistory() {
+        guard let history else { return }
+        do {
+            try history.save(.init(messages: messages, members: members, pendingShares: pendingHistoryShares))
+            if historyError != nil { historyError = nil }
+        } catch {
+            historyError = L("Không lưu được lịch sử chat trên máy này.", "Couldn't save chat history on this Mac.")
+        }
+    }
+
+    private func mergeHistory(_ rows: [TeamMessage]) {
+        var ids = Set(messages.map(\.id))
+        let fresh = rows.filter { ids.insert($0.id).inserted }
+        guard !fresh.isEmpty else { return }
+        let sorted = (messages + fresh).sorted {
+            $0.date == $1.date ? $0.id < $1.id : $0.date < $1.date
+        }
+        messages = Array(sorted.suffix(TeamHistory.localLimit))
+    }
+
+    private func shareApprovedHistory() {
+        guard isAdmin, state == .online, let me = identity, socket != nil else { return }
+        for member in members {
+            guard let approvedAt = pendingHistoryShares[member.device], member.ts >= approvedAt,
+                  !historyBatches.values.contains(member.device) else { continue }
+            let cutoff = Date(timeIntervalSince1970: Double(approvedAt) / 1000)
+            guard let payload = TeamHistory.sharePayload(from: messages, before: cutoff) else {
+                cancelHistoryShare(to: member.device)
+                continue
+            }
+            let id = UUID().uuidString.replacingOccurrences(of: "-", with: "")
+            guard let env = try? TeamCrypto.seal(payload, team: teamID, id: id, me: me, to: [member]) else { continue }
+            historyBatches[id] = member.device
+            send(["type": "msg", "env": env])
+        }
+    }
+
+    private func cancelHistoryShare(to peer: String) {
+        if pendingHistoryShares.removeValue(forKey: peer) != nil { saveHistory() }
+    }
+
+    private func receiveHistory(_ payload: Data) {
+        guard payload.count <= TeamHistory.shareBytes,
+              let share = try? JSONDecoder().decode(TeamHistory.Share.self, from: payload),
+              share.history.count <= TeamHistory.shareLimit else { return }
+        let rows = share.history.compactMap { item -> TeamMessage? in
+            guard item.id.range(of: "^[A-Za-z0-9_-]{1,64}$", options: .regularExpression) != nil,
+                  item.from.range(of: "^[0-9a-f]{16}$", options: .regularExpression) != nil,
+                  !item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return TeamMessage(id: item.id, from: item.from, fromName: String(item.name.prefix(40)), peer: nil,
+                               text: String(item.text.prefix(Self.maxText)), date: item.date, delivered: [],
+                               mine: item.from == device, sharedByAdmin: true)
+        }
+        mergeHistory(rows)
+        saveHistory()
+    }
+
+    private func postAlert(key: String, title: String, text: String, duration: TimeInterval, action: NotchAlert.Action = .openTeam, urgent: Bool = false) {
+        if panelOpen && !parked && (action == .openTeam || action == .teamMessage(target)) { return }
+        let symbol = switch action {
+        case .reveal: "doc.fill"
+        default: urgent ? "hand.wave.fill" : "person.2.fill"
+        }
         AlertCenter.shared.post(NotchAlert(
             kind: .team, title: title, highlight: nil, subtitle: text,
-            icon: .symbol(reveal != nil ? "doc.fill" : urgent ? "hand.wave.fill" : "person.2.fill"), tone: urgent ? .yellow : .blue,
-            priority: urgent ? 2 : 1, duration: duration, action: reveal.map { .reveal($0) } ?? .teamMessage(key), pushID: key))
+            icon: .symbol(symbol), tone: urgent ? .yellow : .blue,
+            priority: urgent ? 2 : 1, duration: duration, action: action, pushID: key))
     }
 
     // MARK: Mở / đóng
+
+    func openConversation(_ peer: String?) {
+        if let peer, !members.contains(where: { $0.device == peer }) { return }
+        target = peer
+        showInNotch?()
+    }
 
     func toggle() {
         if panelOpen { close() } else { show() }

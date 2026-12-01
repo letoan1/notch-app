@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Màn TeamLink trong notch: ai đang online bên trái, tin nhắn + ô gửi bên phải.
+/// Màn TeamLink trong notch: cuộc trò chuyện bên trái, tin nhắn + ô gửi bên phải.
 struct TeamPanel: View {
     @ObservedObject var team = TeamLink.shared
     private var focused = FocusState<Bool>()
@@ -24,7 +24,8 @@ struct TeamPanel: View {
     // MARK: Cột trái
 
     private var peerColumn: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        let online = Set(team.peers.map(\.device))
+        return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 5) {
                 Circle().fill(statusColor).frame(width: 6, height: 6)
                 Text(statusText).font(.ui(10, weight: .semibold)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
@@ -33,7 +34,9 @@ struct TeamPanel: View {
             peerRow(nil, L("Cả team", "Whole team"), symbol: "person.2.fill")
             ScrollView {
                 VStack(alignment: .leading, spacing: 3) {
-                    ForEach(team.peers) { p in peerRow(p.device, p.name, symbol: nil) }
+                    ForEach(team.members.filter { $0.device != team.device }) { member in
+                        peerRow(member.device, member.name, symbol: nil, online: online.contains(member.device))
+                    }
                 }
             }
             if team.state == .online && team.peers.isEmpty {
@@ -43,7 +46,7 @@ struct TeamPanel: View {
         }
     }
 
-    private func peerRow(_ device: String?, _ name: String, symbol: String?) -> some View {
+    private func peerRow(_ device: String?, _ name: String, symbol: String?, online: Bool = true) -> some View {
         let selected = team.target == device
         return Button { team.target = device; focusSoon() } label: {
             HStack(spacing: 6) {
@@ -67,6 +70,7 @@ struct TeamPanel: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .opacity(online || selected ? 1 : 0.6)
     }
 
     private var statusColor: Color {
@@ -91,25 +95,28 @@ struct TeamPanel: View {
     // MARK: Cột phải
 
     private var main: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        let messages = team.visibleMessages
+        let latestKnock = messages.last(where: { $0.knock && !$0.mine })?.id
+        return VStack(alignment: .leading, spacing: 7) {
             if let req = team.joinRequests.first { joinBanner(req) }
             if team.state == .waiting {
                 Text(L("Đã gửi yêu cầu vào team. Đọc vân tay này cho admin để đối chiếu: \(team.fingerprint)",
                        "Request sent. Read this fingerprint to the admin so they can check it: \(team.fingerprint)"))
                     .font(.ui(11.5)).foregroundStyle(.white.opacity(0.7))
                     .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity, alignment: .topLeading)
-            } else if team.messages.isEmpty {
-                Text(L("Gõ một dòng để gửi lên notch của đồng đội. Chọn tên bên trái để gửi riêng.",
-                       "Type a line to send it to your teammates' notches. Pick a name on the left to send privately."))
+            } else if messages.isEmpty {
+                Text(team.target == nil ? L("Chưa có tin nhắn chung.", "No team messages yet.")
+                                        : L("Chưa có tin nhắn riêng.", "No private messages yet."))
                     .font(.ui(11.5)).foregroundStyle(.white.opacity(0.6))
                     .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity, alignment: .topLeading)
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(team.messages) { messageRow($0) }
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        ForEach(messages) { messageRow($0, isLatestKnock: $0.id == latestKnock) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .id(team.target)
                 .defaultScrollAnchor(.bottom)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
@@ -144,14 +151,19 @@ struct TeamPanel: View {
         .buttonStyle(.plain)
     }
 
-    private func messageRow(_ m: TeamMessage) -> some View {
+    private func messageRow(_ m: TeamMessage, isLatestKnock: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 5) {
                 if m.knock { Image(systemName: "hand.wave.fill").font(.system(size: 9)).foregroundStyle(AlertCard.color(.yellow)) }
                 Text(m.mine ? L("Bạn", "You") : m.fromName).font(.ui(10, weight: .semibold))
                     .foregroundStyle(.white.opacity(m.mine ? 0.4 : 0.6))
                 Text(m.date, style: .time).font(.ui(9.5)).foregroundStyle(.white.opacity(0.3))
-                if m.mine && m.fileState == nil { deliveryLabel(m) }
+                if m.sharedByAdmin {
+                    Text(L("Do admin chia sẻ", "Shared by admin"))
+                        .font(.ui(9.5)).foregroundStyle(.white.opacity(0.35))
+                } else if m.mine && m.fileState == nil {
+                    deliveryLabel(m)
+                }
             }
             if let name = m.fileName {
                 fileRow(m, name: name)
@@ -159,7 +171,7 @@ struct TeamPanel: View {
                 Text(m.text).font(.ui(12)).foregroundStyle(.white.opacity(m.mine ? 0.7 : 0.92))
                     .textSelection(.enabled)
             }
-            if !m.mine && m.knock && m.id == lastKnockID {
+            if isLatestKnock {
                 HStack(spacing: 5) {
                     ForEach(TeamLink.quickReplies, id: \.self) { r in
                         smallChip(r, symbol: nil) { team.quickReply(r, to: m.from) }
@@ -172,9 +184,6 @@ struct TeamPanel: View {
             }
         }
     }
-
-    /// Lời gõ cửa mới nhất của người khác: chỉ dòng này có nút trả lời nhanh.
-    private var lastKnockID: String? { team.messages.last(where: { $0.knock && !$0.mine })?.id }
 
     private func fileRow(_ m: TeamMessage, name: String) -> some View {
         HStack(spacing: 6) {

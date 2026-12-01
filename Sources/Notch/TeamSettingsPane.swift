@@ -27,10 +27,15 @@ struct TeamSettingsPane: View {
                 }
                 if team.hasTeam {
                     SToggleRow(icon: "power", title: L("Bật TeamLink", "Turn on TeamLink"), isOn: $team.enabled)
-                    SRow("antenna.radiowaves.left.and.right", L("Trạng thái", "Status"), detail: statusText, divider: false) {
+                    SRow("antenna.radiowaves.left.and.right", L("Trạng thái", "Status"), detail: statusText, divider: team.historyError != nil) {
                         Button(L("Kết nối lại", "Reconnect")) { team.sync() }
                             .buttonStyle(SButtonStyle(.secondary))
                             .disabled(!team.enabled)
+                    }
+                    if let error = team.historyError {
+                        SRow("exclamationmark.triangle", L("Lịch sử chat", "Chat history"), detail: error, divider: false) {
+                            EmptyView()
+                        }
                     }
                 }
             }
@@ -88,9 +93,7 @@ struct TeamSettingsPane: View {
             SSection(L("Mời thành viên", "Invite"),
                      note: L("Bạn có thể gửi cùng một mã cho nhiều người. Duyệt từng yêu cầu trên notch sau khi đối chiếu vân tay của máy.",
                              "You can share one code with several people. Check each Mac’s fingerprint before approving its request on the notch.")) {
-                SRow("ticket", L("Mã mời", "Invite code"),
-                     detail: L("Hết hạn sau 24 giờ.", "Expires after 24 hours."),
-                     divider: !team.joinRequests.isEmpty) {
+                SRow("ticket", L("Mã mời", "Invite code"), detail: L("Hết hạn sau 24 giờ.", "Expires after 24 hours.")) {
                     HStack(spacing: 6) {
                         if let inv = team.lastInvite {
                             Text(inv).font(.system(size: 10, design: .monospaced)).lineLimit(1).truncationMode(.middle)
@@ -109,6 +112,13 @@ struct TeamSettingsPane: View {
                         .buttonStyle(SButtonStyle(.primary))
                         .disabled(team.state != .online)
                     }
+                }
+                SRow("clock.arrow.circlepath", L("Chia sẻ lịch sử với người mới", "Share history with new members"),
+                     detail: L("Khi duyệt, gửi tối đa 100 tin chữ gần đây trong Cả team từ máy này.",
+                               "On approval, share up to 100 recent team messages from this Mac."),
+                     divider: !team.joinRequests.isEmpty) {
+                    Toggle("", isOn: $team.shareHistoryWithNewMembers)
+                        .toggleStyle(.switch).controlSize(.small).tint(SUI.accent)
                 }
                 ForEach(team.joinRequests) { req in
                     SRow("person.badge.plus", req.name,

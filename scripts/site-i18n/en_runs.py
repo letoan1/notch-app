@@ -686,7 +686,7 @@ EN = [
     "When you use that feature",
     "That feature is unavailable",
     "TeamLink keys",
-    "This Mac’s signing and encryption keys stay in the Keychain and never leave it. Messages live in memory only; received files go to Downloads with the quarantine flag.",
+    "This Mac’s signing and encryption keys stay in the Keychain and never leave it. Chat history is encrypted on your Mac. Received files go to Downloads with the quarantine flag.",
     "knock, message and send files to your teammates’ notches anywhere, end-to-end encrypted, on a server you set up on Cloudflare.",
     "select text and press ⌃⌥R to summarize, translate or rewrite it right in the notch.",
     "send photos, files and links from your iPhone to your Mac over the local network.",

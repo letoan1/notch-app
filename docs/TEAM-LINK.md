@@ -11,6 +11,8 @@ Plan và lý do thiết kế: `plans/team-link.md`.
 - **Vào team:** dán mã vào Cài đặt › TeamLink › Vào team bằng mã mời. Notch hiện vân tay của máy; đọc cho admin.
 - **Duyệt:** admin thấy thẻ "X muốn vào team" kèm vân tay, đối chiếu rồi bấm Duyệt (trên notch hoặc trong Cài đặt).
 - **Gửi:** mở màn TeamLink (nút TeamLink trong Bố cục notch, hoặc bấm vào thẻ tin). Chọn "Cả team" hoặc một người, gõ rồi Enter. Nút kẹp giấy gửi file (tối đa 90 MB). Chọn một người thì có nút gõ cửa: thẻ vàng nổi hơn, ở 20 giây, người nhận có nút trả lời nhanh.
+- **Lịch sử trên Mac:** Roost lưu mã hoá 500 dòng gần nhất của các cuộc trò chuyện trên máy, từ khi dùng bản hỗ trợ lịch sử. Mở lại Roost vẫn xem được lịch sử, kể cả khi mất mạng.
+- **Lịch sử cho người mới:** admin có thể bật **Chia sẻ lịch sử với người mới** trong Cài đặt › TeamLink. Khi admin duyệt, Roost gửi tối đa 100 tin chữ gần đây trong **Cả team** mà Mac admin có, trong giới hạn một gói mã hoá. Tin riêng, file và lời gõ cửa không đi cùng. Cả máy admin lẫn máy mới cần bản Roost hỗ trợ lịch sử.
 - **Tin dài** (trên 600 ký tự) có nút "Rái tóm tắt": gửi nội dung đã giải mã tới api.anthropic.com bằng key Rái của bạn, chỉ khi bấm.
 - **File nhận** lưu vào thư mục của Portal (mặc định Downloads), có cờ quarantine như file tải từ trình duyệt (mở file chạy được thì macOS hỏi trước). Thẻ bấm vào chỉ hiện file trong Finder, không tự mở.
 - **Thẻ tin** gom theo người gửi: tin mới của cùng một người thay thẻ cũ, nên vào lại sau thời gian offline không bị hàng loạt thẻ.
@@ -60,7 +62,9 @@ Bọc khoá: HKDF-SHA256(X25519(của mình, của người kia)), salt = id, in
 | `removed` | S→C | bản gỡ có chữ ký admin |
 | `upload.request` → `upload.ticket` | C↔S | xin vé tải file (`size`, `rid`): `blob`, `token` (một lần, 10 phút), trả lại `rid`; vượt hạn mức thì `error` `quota_team` / `quota_server` kèm `rid` |
 
-Nội dung tin sau khi giải mã: `{"text": "…"}`, gõ cửa thêm `"knock": true`, file là `{"file": {"name", "size", "blob", "key"}}`.
+Nội dung tin sau khi giải mã: `{"text": "…"}`, gõ cửa thêm `"knock": true`, file là `{"file": {"name", "size", "blob", "key"}}`. Trường `"direct"` là `true` cho tin riêng và `false` cho cả team, kể cả khi team chỉ có hai máy. Với tin cũ thiếu trường này, app nhận diện lời gõ cửa và suy ra tin riêng nếu phong bì có một người nhận trong team từ ba máy.
+
+Lịch sử chia sẻ là gói `msg` có nội dung mã hoá `{"history": […]}` với các bản sao tin chữ do admin xác nhận. Chỉ máy vừa được admin duyệt có khoá mở gói. App chỉ nhập các bản sao đã xác thực từ máy admin, bỏ tin trùng và ghi nguồn chia sẻ trong khung chat.
 
 File: `PUT https://<server>/blob/<team>/<blob>?t=<token>` (body là bản mã), `GET https://<server>/blob/<team>/<blob>`.
 
