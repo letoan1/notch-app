@@ -767,6 +767,96 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
   .bento{grid-template-columns:repeat(2,1fr)}
 }
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+
+/* TeamLink */
+.newpill{display:inline-flex;align-items:center;gap:8px;margin:0 auto 18px;padding:6px 14px 6px 6px;border-radius:99px;background:#fff;border:1px solid var(--line);font-size:14px;color:var(--ink2);box-shadow:0 6px 18px -12px rgba(0,0,0,.35);transition:transform .2s}
+.newpill:hover{transform:translateY(-1px);color:var(--ink)}
+.newpill b{background:#2563eb;color:#fff;font-size:12px;padding:3px 9px;border-radius:99px;letter-spacing:.02em}
+.hero .newpill{display:flex;width:max-content;max-width:100%}
+.tl-stage{display:grid;gap:12px;justify-items:center}
+.tl-knock .ai{background:rgba(255,214,10,.18);color:#ffd60a}
+.tl-replies{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:-4px}
+.tl-replies span{background:#111;color:#fff;font:600 12.5px var(--sys);padding:7px 12px;border-radius:99px;box-shadow:0 8px 18px -12px rgba(0,0,0,.6)}
+.tl-panel{width:100%;max-width:520px;background:#000;color:#fff;border-radius:0 0 30px 30px;padding:20px 22px 18px;display:grid;grid-template-columns:120px 1fr;gap:16px;font-family:var(--sys);box-shadow:0 40px 80px -40px rgba(37,99,235,.55)}
+.tl-col{display:grid;gap:6px;align-content:start;font-size:12.5px}
+.tl-st{display:flex;align-items:center;gap:6px;color:rgba(255,255,255,.55);font-weight:600;font-size:11.5px;margin-bottom:4px}
+.tl-st i{width:7px;height:7px;border-radius:50%;background:#30d158}
+.tl-peer{display:flex;align-items:center;gap:7px;padding:4px 6px;border-radius:8px;color:rgba(255,255,255,.72)}
+.tl-peer em{font-style:normal;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:10px;font-weight:700}
+.tl-peer.on{background:rgba(255,255,255,.1);color:#fff;font-weight:600}.tl-peer.on em{background:#fff;color:#000}
+.tl-msgs{display:grid;gap:9px;align-content:start;font-size:13.5px;min-width:0}
+.tl-m small{display:block;font-size:11px;color:rgba(255,255,255,.4);margin-bottom:1px}
+.tl-m.me{color:rgba(255,255,255,.72)}
+.tl-file{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.tl-file svg{width:13px;height:13px}
+.tl-in{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:4px;background:rgba(255,255,255,.1);border-radius:10px;padding:8px 10px;color:rgba(255,255,255,.45);font-size:12.5px}
+.tl-in span{color:#86efac;font-weight:600;font-size:11px;white-space:nowrap}
+
+
+.dn .rai{display:flex;gap:12px;padding:8px 18px 12px;font-family:var(--sys);text-align:left;color:#fff}
+.dn .rai .ra{width:56px;flex:none;text-align:center;font-size:34px;line-height:1}
+.dn .rai .ra small{display:block;font-size:10px;font-weight:600;color:rgba(255,255,255,.45);margin-top:4px}
+.dn .rai .rm{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+.dn .rai .ctx{align-self:flex-start;max-width:100%;font-size:10px;color:rgba(255,255,255,.8);background:rgba(255,255,255,.07);border-radius:99px;padding:4px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dn .rai .ctx b{font-weight:600}
+.dn .rai .ans{flex:1;font-size:12px;line-height:1.45;color:rgba(255,255,255,.92);min-height:64px}
+.dn .rai .ans.hint{color:rgba(255,255,255,.55)}
+.dn .rai .inp{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.1);border-radius:9px;padding:5px 5px 5px 10px;font-size:12px;color:rgba(255,255,255,.35)}
+.dn .rai .inp span{flex:1}.dn .rai .inp i{width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.35)}
+.dn .chips{display:flex;gap:5px;align-items:center}
+.dn .chips span{font-size:10.5px;font-weight:600;color:rgba(255,255,255,.9);background:rgba(255,255,255,.12);border-radius:99px;padding:4px 8px;transition:.2s}
+.dn .chips span.press{background:#fff;color:#000;transform:scale(.94)}
+.dn .chips em{margin-left:auto;font-style:normal;font-size:9.5px;color:rgba(255,255,255,.35)}
+.dn .flash{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 20px 14px;font-family:var(--sys);color:#fff}
+.dn .flash b{font-size:20px}.dn .flash small{font-size:11px;color:rgba(255,255,255,.55)}
+.dn .flash .mean{font-size:13px;color:#ffd60a;min-height:18px}
+.dn .flash .btns{display:flex;gap:6px;margin-top:4px}.dn .flash .btns span{font-size:10.5px;font-weight:600;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.12)}
+.lockui .linfo{font-size:13px;font-weight:600;color:rgba(255,255,255,.85);margin:-10px 0 16px;display:none;text-shadow:0 1px 6px rgba(0,0,0,.25)}
+.dstage.info .lockui .linfo{display:block;animation:fade .4s}
+.tl-big{box-shadow:0 40px 80px -40px rgba(37,99,235,.55)}
+.tl-big .inner{width:620px;transform-origin:top left}
+.tlp{display:flex;gap:12px;padding:6px 16px 12px;height:100%;box-sizing:border-box;font-family:var(--sys);color:#fff;text-align:left}
+.tlp-l{width:120px;flex:none;display:flex;flex-direction:column;gap:3px}
+.tlp-st{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:600;color:rgba(255,255,255,.55);margin-bottom:3px}
+.tlp-st i{width:6px;height:6px;border-radius:50%;background:#30d158}
+.tlp-p{display:flex;align-items:center;gap:6px;padding:3px 5px;border-radius:7px;font-size:11px;color:rgba(255,255,255,.7)}
+.tlp-p em{font-style:normal;width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:9px;font-weight:700;color:rgba(255,255,255,.85)}
+.tlp-p em .i{font-size:8px}
+.tlp-p.on{background:rgba(255,255,255,.1);color:rgba(255,255,255,.95);font-weight:600}.tlp-p.on em{background:rgba(255,255,255,.9);color:#000}
+.tlp-r{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+.tlp-msgs{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:6px}
+.tlp-m{animation:fade .3s}
+.tlp-h{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:600;color:rgba(255,255,255,.6)}
+.tlp-h.me{color:rgba(255,255,255,.4)}
+.tlp-h time,.tlp-h small{font-weight:400;font-size:9.5px;color:rgba(255,255,255,.3)}
+.tlp-t{font-size:12px;color:rgba(255,255,255,.92);margin-top:1px}
+.tlp-m.me .tlp-t{color:rgba(255,255,255,.7)}
+.tlp-f{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:rgba(255,255,255,.9);margin-top:1px}
+.tlp-f .i{font-size:11px;color:rgba(255,255,255,.7)}
+.tlp-f small{font-size:9.5px;font-weight:400;color:rgba(255,255,255,.35)}
+.tlp-c{display:flex;gap:5px;margin-top:4px}
+.tlp-c span{font-size:10px;font-weight:600;color:rgba(255,255,255,.9);background:rgba(255,255,255,.12);border-radius:99px;padding:3px 8px;transition:background .2s,transform .2s}
+.tlp-c span.press{background:#fff;color:#000;transform:scale(.94)}
+.tlp-in{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.1);border-radius:9px;padding:4px 4px 4px 10px;font-size:12px;color:rgba(255,255,255,.35)}
+.tlp-in .ph{flex:1}
+.tlp-in .clip{font-size:11px;color:rgba(255,255,255,.75)}
+.tlp-in .send{width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.35);display:grid;place-items:center;color:#000;font-size:10px;font-weight:800}
+.tl-more{display:inline-block;margin-top:24px;font-weight:600;color:#2563eb}
+.tl-setup{margin-top:48px;background:#141416;color:#fff;border-radius:22px;padding:4px 22px}
+.tl-setup summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;padding:18px 0;font-weight:700;font-size:18px}
+.tl-setup summary::-webkit-details-marker{display:none}
+.tl-setup summary:after{content:"+";margin-left:auto;font-weight:400;font-size:22px;color:rgba(255,255,255,.5)}
+.tl-setup summary:after{transition:transform .2s}.tl-setup[open] summary:after{transform:rotate(45deg)}
+.tl-setup summary small{font-weight:500;font-size:13px;color:rgba(255,255,255,.55)}
+.tl-steps{counter-reset:s;list-style:none;display:grid;gap:20px;padding:4px 0 18px}
+.tl-steps li{counter-increment:s;position:relative;padding-left:40px}
+.tl-steps li:before{content:counter(s);position:absolute;left:0;top:-1px;width:26px;height:26px;border-radius:50%;background:#2563eb;display:grid;place-items:center;font-size:13px;font-weight:700}
+.tl-steps b{display:block;font-size:15px}
+.tl-steps p{font-size:13.5px;color:rgba(255,255,255,.65);margin-top:6px}
+.tl-steps .cmd{margin-top:8px}
+.tl-gh{display:inline-block;margin:0 0 20px 40px;font-size:13px;color:rgba(255,255,255,.6);text-decoration:underline}
+#teamlink .split>*{min-width:0}.tl-stage{width:100%;min-width:0}.tl-panel,.tl-knock{box-sizing:border-box;max-width:100%}
+@media (max-width:520px){.tl-in{flex-wrap:wrap}.tl-in span{white-space:normal}.tl-panel{grid-template-columns:1fr}.tl-col{grid-auto-flow:column;justify-content:start;overflow:hidden}.tl-st{display:none}}
 </style>
 </head>
 <body>
@@ -840,7 +930,7 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
       <li><a href="#faq">Hỏi đáp</a></li>
     </ul>
     <a class="lang" href="en/" hreflang="en" lang="en">EN</a>
-    <a class="btn btn-dark btn-sm dl" href="https://github.com/letoan1/notch-app/releases/latest/download/Roost-1.2.0.dmg">
+    <a class="btn btn-dark btn-sm dl" href="https://github.com/letoan1/notch-app/releases/latest/download/Roost-1.3.0.dmg">
       <svg class="apple" viewBox="0 0 384 512"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
       Tải về
     </a>
@@ -849,6 +939,7 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
 
 <div class="intro" id="intro" aria-hidden="true"><div class="iris"><div class="iris-in"><img src="assets/icon.png" alt=""><span>Roost</span></div></div><img class="flyicon" src="assets/icon.png" alt=""><span class="skip">Bấm để bỏ qua</span></div>
 <header class="hero wrap pre" id="hero">
+  <a class="newpill" href="#teamlink"><b>Mới</b>TeamLink: gõ cửa notch của đồng đội →</a>
   <h1><span class="line fall" data-split>Notch nhỏ.</span><span class="line"><span class="fall" data-split>Việc gì cũng có</span> <span class="nw"><b class="cyc"><span class="wait">nhạc</span><span class="wait">lịch</span><span class="wait">khay</span><span class="wait">Claude</span><span class="wait">chỗ.</span></b></span></span></h1>
   <div class="lead lead-row">
     <span class="li" style="--i:0"><span class="chipn"><span class="w-art"></span><span class="spec"><i></i><i></i><i></i><i></i></span></span>Bài đang nghe</span>
@@ -858,7 +949,7 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
   </div>
   <p class="lead lead-sub">Roost đặt tất cả ở mép trên màn hình. Rê chuột lên là thấy.</p>
   <div class="cta">
-    <a class="btn btn-dark dl" href="https://github.com/letoan1/notch-app/releases/latest/download/Roost-1.2.0.dmg">
+    <a class="btn btn-dark dl" href="https://github.com/letoan1/notch-app/releases/latest/download/Roost-1.3.0.dmg">
       <svg class="apple" viewBox="0 0 384 512"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
       Tải cho Mac
     </a>
@@ -1103,6 +1194,41 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
   </div>
 </section>
 
+<section id="teamlink">
+  <div class="wrap">
+    <div class="split">
+      <div class="reveal">
+        <span class="hand violet">TeamLink, mới trong 1.3</span>
+        <h2>Gõ cửa <span class="mark" style="--mc:#93c5fd">notch</span><br>của đồng đội.</h2>
+        <p class="sec-lead">Nhắn một dòng, gửi một file hay gõ cửa người ngồi ở thành phố khác. Tin hiện ngay trên notch của họ, mã hoá đầu cuối từ Mac này sang Mac kia.</p>
+        <ul class="points" style="margin-top:28px">
+          <li><b>Gõ cửa, không làm phiền</b><span>Thẻ vàng nổi lên vài giây. Người nhận bấm Đang bận, 5 phút nữa hay Tới liền, không phải mở app nào.</span></li>
+          <li><b>File tới thẳng Downloads</b><span>File dưới 90 MB được mã hoá trước khi rời máy và tự giải mã ở máy nhận.</span></li>
+          <li><b>Offline cũng không lỡ</b><span>Máy đang tắt thì server giữ tin 7 ngày, mở máy là nhận đủ.</span></li>
+          <li><b>Server của bạn, khoá của bạn</b><span>Tự dựng relay trên Cloudflare trong vài phút. Server chỉ chuyển gói, không đọc được tin hay file.</span></li>
+          <li><b>Vào team bằng mã mời</b><span>Mã dùng một lần. Admin đối chiếu vân tay của máy rồi mới duyệt.</span></li>
+        </ul>
+        <a class="tl-more" href="#tl-setup" onclick="document.getElementById('tl-setup').open=true">Dựng server trong 5 phút ↓</a>
+      </div>
+      <div class="reveal">
+        <div class="bigcard tl-big" id="tlWrap"><div class="inner" id="tlInner"></div></div>
+        <p class="hint" style="text-align:center"><button class="dlink" data-demo="teamlink">Xem demo gõ cửa →</button></p>
+      </div>
+    </div>
+    <details class="tl-setup reveal" id="tl-setup">
+      <summary><span>Dựng server TeamLink trong 5 phút</span><small>Cloudflare, gói miễn phí đủ cho team nhỏ</small></summary>
+      <ol class="tl-steps">
+        <li><b>Tải mã nguồn và đăng nhập Cloudflare</b><div class="cmd"><code>git clone https://github.com/letoan1/notch-app &amp;&amp; cd notch-app/server/team-link &amp;&amp; npm install &amp;&amp; npx wrangler login</code><button class="copy" type="button" data-copy="git clone https://github.com/letoan1/notch-app &amp;&amp; cd notch-app/server/team-link &amp;&amp; npm install &amp;&amp; npx wrangler login">Chép</button></div></li>
+        <li><b>Bật R2 trong dashboard Cloudflare</b><p>Vào R2 Object Storage, chọn gói miễn phí (10 GB). Cloudflare có thể hỏi phương thức thanh toán, chỉ tính tiền khi vượt hạn mức.</p></li>
+        <li><b>Tạo chỗ chứa file, tự xoá sau 7 ngày</b><div class="cmd"><code>npx wrangler r2 bucket create roost-team-link-blobs</code><button class="copy" type="button" data-copy="npx wrangler r2 bucket create roost-team-link-blobs">Chép</button></div><div class="cmd"><code>npx wrangler r2 bucket lifecycle add roost-team-link-blobs expire-7d --expire-days 7</code><button class="copy" type="button" data-copy="npx wrangler r2 bucket lifecycle add roost-team-link-blobs expire-7d --expire-days 7">Chép</button></div></li>
+        <li><b>Deploy</b><div class="cmd"><code>npm test &amp;&amp; npx wrangler deploy</code><button class="copy" type="button" data-copy="npm test &amp;&amp; npx wrangler deploy">Chép</button></div><p>Lệnh in ra địa chỉ dạng https://roost-team-link.&lt;tên&gt;.workers.dev. Lần đầu wrangler hỏi tên subdomain, bạn chỉ gõ phần tên.</p></li>
+        <li><b>Tạo team trong Roost</b><p>Cài đặt › TeamLink › Tạo team mới, điền server wss://roost-team-link.&lt;tên&gt;.workers.dev, bấm Tạo rồi Tạo mã mời gửi đồng đội.</p></li>
+      </ol>
+      <a class="tl-gh" href="https://github.com/letoan1/notch-app/blob/main/docs/TEAM-LINK.md">Giao thức và mô hình bảo mật chi tiết</a>
+    </details>
+  </div>
+</section>
+
 <section id="more">
   <div class="wrap">
     <div class="center reveal">
@@ -1162,7 +1288,7 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
         <button class="dlink" data-demo="claudewait">Xem demo →</button></div>
       <div class="bx w reveal">
         <div class="bt"><span class="ico" style="--c:#16a34a"><svg class="i"><use href="#i-gauge"/></svg></span>
-          <h3>Mức dùng Claude</h3><p>Hạn mức 5 giờ và 7 ngày ngay trên hàng tab; hạn mức đặt lại thì notch báo. Bạn tự bật, chỉ gọi api.anthropic.com.</p>
+          <h3>Mức dùng Claude và Codex</h3><p>Hạn mức 5 giờ và 7 ngày của Claude và Codex trong một tab, kèm token và chi phí ước tính đọc từ file phiên trên máy. Bạn tự bật, chỉ gọi api.anthropic.com.</p>
           <button class="dlink" data-demo="usage">Xem demo →</button></div>
         <div class="vis"><div class="big-pill"><span><svg width="18" height="18" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="2"/><circle cx="6" cy="6" r="5" fill="none" stroke="#30d158" stroke-width="2" stroke-dasharray="25.4 31.4" transform="rotate(-90 6 6)"/></svg>5h <b>81%</b></span><span><svg width="18" height="18" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="2"/><circle cx="6" cy="6" r="5" fill="none" stroke="#30d158" stroke-width="2" stroke-dasharray="18.8 31.4" transform="rotate(-90 6 6)"/></svg>7d <b>60%</b></span></div></div>
       </div>
@@ -1183,6 +1309,30 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
       <div class="bx reveal"><span class="ico" style="--c:#64748b"><svg class="i"><use href="#i-gear"/></svg></span>
         <h3>Bố cục notch</h3><p>Khi notch mở, hai bên có thể thêm tối đa 3 nút tròn mỗi bên: tai nghe, lau phím, giữ máy thức…</p>
         <button class="dlink" data-demo="layout">Xem demo →</button></div>
+      <div class="bx reveal"><span class="ico" style="--c:#a87550"><svg class="i"><use href="#i-bubble"/></svg></span>
+        <h3>Rái, trợ lý trên notch</h3><p>Chọn một đoạn ở app bất kỳ rồi bấm ⌃⌥R: Rái tóm tắt, dịch Anh Việt, viết lại hoặc trả lời ngay trong notch. Dùng API key Claude của bạn.</p>
+        <button class="dlink" data-demo="rai">Xem demo →</button></div>
+      <div class="bx reveal"><span class="ico" style="--c:#0ea5e9"><svg class="i"><use href="#i-laptop"/></svg></span>
+        <h3>Portal: iPhone gửi sang Mac</h3><p>Hất ảnh, file, link hay clipboard từ iPhone, một máy bay giấy bay ra rồi đáp vào khay. Đi thẳng qua mạng nội bộ, không qua server nào.</p>
+        <button class="dlink" data-demo="portal">Xem demo →</button></div>
+      <div class="bx reveal"><span class="ico" style="--c:#f97316"><svg class="i"><use href="#i-spark"/></svg></span>
+        <h3>Live Activity cho Mac</h3><p>Build CI, đơn giao hàng hay lệnh chạy lâu nằm trên cánh notch và tự cập nhật tới khi xong, bằng lệnh roost live.</p>
+        <button class="dlink" data-demo="live">Xem demo →</button></div>
+      <div class="bx reveal"><span class="ico" style="--c:#111114"><svg class="i"><use href="#i-term"/></svg></span>
+        <h3>Thông báo từ script</h3><p>Gọi roost push từ terminal, cron hay n8n là notch thả xuống một thẻ, có thanh tiến độ nếu cần.</p>
+        <button class="dlink" data-demo="push">Xem demo →</button></div>
+      <div class="bx reveal"><span class="ico" style="--c:#ff375f"><svg class="i"><use href="#i-music"/></svg></span>
+        <h3>Nhiều nguồn phát cùng lúc</h3><p>Spotify và YouTube cùng mở thì icon nguồn kia nằm cạnh ảnh bìa, bấm để chuyển hoặc dừng.</p>
+        <button class="dlink" data-demo="sources">Xem demo →</button></div>
+      <div class="bx reveal"><span class="ico" style="--c:#7c5cff"><svg class="i"><use href="#i-keyboard"/></svg></span>
+        <h3>Báo bộ gõ V/E</h3><p>Đổi bộ gõ tiếng Việt của macOS, notch hiện V hoặc E trong chốc lát.</p>
+        <button class="dlink" data-demo="input">Xem demo →</button></div>
+      <div class="bx reveal"><span class="ico" style="--c:#14b8a6"><svg class="i"><use href="#i-cal"/></svg></span>
+        <h3>Dòng thông tin trên màn hình khoá</h3><p>Dưới đồng hồ khi máy khoá: âm lịch, cuộc họp sắp tới, pin hay một câu bạn tự viết.</p>
+        <button class="dlink" data-demo="lockinfo">Xem demo →</button></div>
+      <div class="bx reveal"><span class="ico" style="--c:#f59e0b"><svg class="i"><use href="#i-bulb"/></svg></span>
+        <h3>Ôn từ vựng với Chirp</h3><p>Kết nối Chirp, thẻ từ đến hạn hiện trên cánh notch và ôn ngay trong notch.</p>
+        <button class="dlink" data-demo="chirp">Xem demo →</button></div>
     </div>
   </div>
 </section>
@@ -1196,7 +1346,7 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
       <div class="doc"><b>Kế hoạch tuần</b>Demo sprint lúc 17:00<br>Gửi bản thiết kế notch<i style="width:86%"></i><i style="width:64%"></i><i style="width:72%"></i></div></div>
     <div class="win" style="left:52%;top:31%;width:41%;height:50%"><div class="bar"><i></i><i></i><i></i><span>Terminal</span></div>
       <div class="doc" id="dterm" style="background:#1e1e22;height:100%;color:#c7c7cc;font:11px/1.7 ui-monospace,Menlo,monospace"></div></div>
-    <div class="lockui"><div class="lockbg"></div><div class="date">Thứ Hai, 16 tháng 11</div><div class="clock">9:41</div>
+    <div class="lockui"><div class="lockbg"></div><div class="date">Thứ Hai, 16 tháng 11</div><div class="clock">9:41</div><div class="linfo">Mùng 2 tháng 10 âm lịch, họp lúc 10:00, pin 82%</div>
       <div class="lmusic"><div class="la"><span class="src"><svg><use href="#i-spotify"/></svg></span></div><div class="lm-t"><b class="lm-title">Chiều hôm ấy</b><span class="lm-artist">Lofi Sài Gòn</span>
         <div class="lm-prog"><span class="lp"><i></i></span><span class="lm-time">1:24</span></div>
         <div class="lc"><svg class="i m"><use href="#i-shuffle"/></svg><svg class="i"><use href="#i-back"/></svg><svg class="i p"><use href="#i-pause"/></svg><svg class="i"><use href="#i-fwd"/></svg><svg class="i m"><use href="#i-repeat"/></svg></div></div></div>
@@ -1296,10 +1446,10 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
 
     <div class="tc reveal">
       <h3 class="tc-h">Roost ra Internet ở đâu</h3>
-      <p class="tc-sub">Chỉ sáu nơi, và chỉ khi bạn dùng tính năng tương ứng.</p>
+      <p class="tc-sub">Chỉ những nơi dưới đây, và chỉ khi bạn dùng tính năng tương ứng.</p>
       <div class="tc-scroll"><table class="tc-t">
         <thead><tr><th>Địa chỉ</th><th>Khi nào</th><th>Gửi đi những gì</th></tr></thead>
-        <tbody><tr><td><b>lrclib.net</b></td><td>Khi bạn mở lời bài hát (Spotify, Apple Music)</td><td>Tên bài, ca sĩ, album, độ dài bài. Lời trả về được lưu đệm trên máy.</td></tr><tr><td><b>api.anthropic.com</b></td><td>Chỉ khi bạn tự bật "Mức dùng Claude"</td><td>Token đăng nhập Claude Code của bạn, để hỏi hạn mức 5 giờ và 7 ngày. Token chỉ dùng trong bộ nhớ, không lưu, không ghi log, không đụng refresh token.</td></tr><tr><td><b>github.com</b></td><td>Mỗi ngày một lần (tắt được trong Cài đặt › Giới thiệu)</td><td>Chỉ tải danh sách bản mới. Bản cập nhật phải khớp chữ ký riêng của Roost, sai chữ ký thì không cài.</td></tr><tr><td><b>huggingface.co</b></td><td>Chỉ khi bạn bấm Tải model ở Karaoke</td><td>Tải một lần model tách giọng (33 MB) và kiểm tra mã SHA-256. Không gửi gì về bài hát hay về bạn; model chạy ngay trên máy.</td></tr><tr><td><b>my.sepay.vn</b></td><td>Chỉ khi bạn bật SePay ở tab Ngân hàng, lúc đang hiện mã QR</td><td>Token SePay của bạn, để đọc giao dịch gần đây (10 giây một lần, tối đa 10 phút) và khớp mã RST… trong QR. Không lưu giao dịch xuống đĩa.</td></tr><tr><td><b>Máy chủ ảnh của Spotify</b></td><td>Khi Spotify đang phát</td><td>Tải ảnh bìa từ đường dẫn chính Spotify đưa ra.</td></tr></tbody>
+        <tbody><tr><td><b>lrclib.net</b></td><td>Khi bạn mở lời bài hát (Spotify, Apple Music)</td><td>Tên bài, ca sĩ, album, độ dài bài. Lời trả về được lưu đệm trên máy.</td></tr><tr><td><b>api.anthropic.com</b></td><td>Chỉ khi bạn tự bật "Mức dùng Claude"</td><td>Token đăng nhập Claude Code của bạn, để hỏi hạn mức 5 giờ và 7 ngày. Token chỉ dùng trong bộ nhớ, không lưu, không ghi log, không đụng refresh token.</td></tr><tr><td><b>github.com</b></td><td>Mỗi ngày một lần (tắt được trong Cài đặt › Giới thiệu)</td><td>Chỉ tải danh sách bản mới. Bản cập nhật phải khớp chữ ký riêng của Roost, sai chữ ký thì không cài.</td></tr><tr><td><b>huggingface.co</b></td><td>Chỉ khi bạn bấm Tải model ở Karaoke</td><td>Tải một lần model tách giọng (33 MB) và kiểm tra mã SHA-256. Không gửi gì về bài hát hay về bạn; model chạy ngay trên máy.</td></tr><tr><td><b>my.sepay.vn</b></td><td>Chỉ khi bạn bật SePay ở tab Ngân hàng, lúc đang hiện mã QR</td><td>Token SePay của bạn, để đọc giao dịch gần đây (10 giây một lần, tối đa 10 phút) và khớp mã RST… trong QR. Không lưu giao dịch xuống đĩa.</td></tr><tr><td><b>api.anthropic.com</b></td><td>Khi bạn hỏi Rái</td><td>Câu hỏi và đoạn văn bạn chọn, gửi bằng API key Claude của bạn (key nằm trong Keychain). Roost không lưu lại.</td></tr><tr><td><b>Server TeamLink bạn chọn</b></td><td>Chỉ khi bạn bật TeamLink</td><td>Tin và file đã mã hoá đầu cuối, khoá công khai và tên hiển thị của máy. Server chỉ chuyển gói, không đọc được nội dung.</td></tr><tr><td><b>chirp-two-bay.vercel.app</b></td><td>Chỉ khi bạn kết nối Chirp</td><td>Token Chirp của bạn, để lấy thẻ ôn từ và gửi kết quả ôn (30 phút một lần).</td></tr><tr><td><b>Máy chủ ảnh của Spotify</b></td><td>Khi Spotify đang phát</td><td>Tải ảnh bìa từ đường dẫn chính Spotify đưa ra.</td></tr></tbody>
       </table></div>
     </div>
 
@@ -1308,13 +1458,13 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
       <p class="tc-sub">Chỉ hỏi khi bạn mở đúng tính năng cần nó. Không cấp thì phần còn lại vẫn chạy. Roost không xin quyền ghi màn hình.</p>
       <div class="tc-scroll"><table class="tc-t">
         <thead><tr><th>Quyền</th><th>Dùng để</th><th>Khi nào hỏi</th><th>Không cấp thì</th></tr></thead>
-        <tbody><tr><td><b>Lịch</b></td><td>Hiện sự kiện, nút vào họp</td><td>Ở màn chào, hoặc khi bạn mở lịch</td><td>Không có lịch</td></tr><tr><td><b>Điều khiển Spotify, Music</b></td><td>Đọc bài đang phát, phát/dừng, chuyển bài</td><td>Lần đầu Roost cần điều khiển app đó</td><td>Không điều khiển được app đó từ notch</td></tr><tr><td><b>Ghi âm thanh hệ thống</b></td><td>Sóng nhạc chạy theo nhạc thật, âm lượng riêng từng app, tắt giọng ca sĩ khi hát karaoke. Không ghi file, không lưu</td><td>Khi đang phát nhạc</td><td>Không có sóng nhạc thật và âm lượng từng app</td></tr><tr><td><b>Camera</b></td><td>Gương soi trước khi họp; mở khoá bằng khuôn mặt nếu bạn bật</td><td>Khi bạn mở tab Gương</td><td>Không có gương</td></tr><tr><td><b>Trợ năng</b></td><td>Thay HUD âm lượng và độ sáng, khoá bàn phím khi lau, gõ mật khẩu khi mở khoá bằng khuôn mặt</td><td>Khi bạn bật một trong các tính năng đó</td><td>Dùng HUD của macOS</td></tr><tr><td><b>Keychain (mục của Claude Code)</b></td><td>Đọc token cho "Mức dùng Claude"</td><td>Khi bạn bật mức dùng</td><td>Không có mức dùng</td></tr></tbody>
+        <tbody><tr><td><b>Lịch</b></td><td>Hiện sự kiện, nút vào họp</td><td>Ở màn chào, hoặc khi bạn mở lịch</td><td>Không có lịch</td></tr><tr><td><b>Điều khiển Spotify, Music</b></td><td>Đọc bài đang phát, phát/dừng, chuyển bài</td><td>Lần đầu Roost cần điều khiển app đó</td><td>Không điều khiển được app đó từ notch</td></tr><tr><td><b>Ghi âm thanh hệ thống</b></td><td>Sóng nhạc chạy theo nhạc thật, âm lượng riêng từng app, tắt giọng ca sĩ khi hát karaoke. Không ghi file, không lưu</td><td>Khi đang phát nhạc</td><td>Không có sóng nhạc thật và âm lượng từng app</td></tr><tr><td><b>Camera</b></td><td>Gương soi trước khi họp; mở khoá bằng khuôn mặt nếu bạn bật</td><td>Khi bạn mở tab Gương</td><td>Không có gương</td></tr><tr><td><b>Trợ năng</b></td><td>Thay HUD âm lượng và độ sáng, khoá bàn phím khi lau, gõ mật khẩu khi mở khoá bằng khuôn mặt</td><td>Khi bạn bật một trong các tính năng đó</td><td>Dùng HUD của macOS</td></tr><tr><td><b>Keychain (mục của Claude Code)</b></td><td>Đọc token cho "Mức dùng Claude"</td><td>Khi bạn bật mức dùng</td><td>Không có mức dùng</td></tr><tr><td><b>Mạng cục bộ</b></td><td>Portal: nhận file từ iPhone qua Wi-Fi</td><td>Khi bạn bật Portal</td><td>Không dùng được Portal</td></tr><tr><td><b>Keychain (mục của Roost)</b></td><td>API key của Rái, khoá TeamLink, token Chirp và SePay</td><td>Khi bạn dùng tính năng đó</td><td>Không dùng được tính năng đó</td></tr></tbody>
       </table></div>
     </div>
 
     <div class="tc reveal">
       <h3 class="tc-h">Dữ liệu nằm ở đâu</h3>
-      <div class="tc-cards"><div class="tc-card"><div class="ic">🎵</div><h4>Lời bài hát</h4><p><code>~/Library/Application Support/Roost/lyrics</code>, tên file là mã băm.</p></div><div class="tc-card"><div class="ic">📸</div><h4>Ảnh bạn chụp</h4><p><code>~/Pictures/Roost</code>, chỉ khi bạn bấm nút chụp. Ảnh chụp màn hình vào clipboard được lưu vào khay trong <code>Application Support/Roost/Screenshots</code>.</p></div><div class="tc-card"><div class="ic">🙂</div><h4>Khuôn mặt và mật khẩu đăng nhập</h4><p>Chỉ khi bạn bật mở khoá bằng khuôn mặt. Mã hoá AES-GCM, khoá nằm trong Keychain và chỉ mở sau Touch ID hoặc mật khẩu máy, chỉ trên máy này.</p></div><div class="tc-card"><div class="ic">🔌</div><h4>Yêu cầu từ Claude Code</h4><p>Đi qua socket cục bộ <code>~/Library/Application Support/Roost/claude.sock</code>, không rời máy.</p></div></div>
+      <div class="tc-cards"><div class="tc-card"><div class="ic">🎵</div><h4>Lời bài hát</h4><p><code>~/Library/Application Support/Roost/lyrics</code>, tên file là mã băm.</p></div><div class="tc-card"><div class="ic">📸</div><h4>Ảnh bạn chụp</h4><p><code>~/Pictures/Roost</code>, chỉ khi bạn bấm nút chụp. Ảnh chụp màn hình vào clipboard được lưu vào khay trong <code>Application Support/Roost/Screenshots</code>.</p></div><div class="tc-card"><div class="ic">🙂</div><h4>Khuôn mặt và mật khẩu đăng nhập</h4><p>Chỉ khi bạn bật mở khoá bằng khuôn mặt. Mã hoá AES-GCM, khoá nằm trong Keychain và chỉ mở sau Touch ID hoặc mật khẩu máy, chỉ trên máy này.</p></div><div class="tc-card"><div class="ic">🔌</div><h4>Yêu cầu từ Claude Code</h4><p>Đi qua socket cục bộ <code>~/Library/Application Support/Roost/claude.sock</code>, không rời máy.</p></div><div class="tc-card"><div class="ic">🔐</div><h4>Khoá TeamLink</h4><p>Khoá ký và khoá mã hoá của máy nằm trong Keychain, không rời máy. Tin chỉ giữ trong bộ nhớ, file nhận lưu vào Downloads và có cờ quarantine.</p></div></div>
     </div>
 
   </div>
@@ -1330,11 +1480,15 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
         <div class="inst-l">Cài bằng Homebrew</div>
         <div class="cmd"><code>brew install --cask letoan1/tap/roost</code><button class="copy" type="button" data-copy="brew install --cask letoan1/tap/roost">Chép</button></div>
         <p>Mở được ngay, không phải vào Privacy &amp; Security lần đầu.</p>
-        <div class="alt">Hoặc <a class="dl" href="https://github.com/letoan1/notch-app/releases/latest/download/Roost-1.2.0.dmg">tải file .dmg</a> và <a href="https://github.com/letoan1/notch-app/blob/main/docs/INSTALL.md">xem cách mở lần đầu</a></div>
+        <div class="alt">Hoặc <a class="dl" href="https://github.com/letoan1/notch-app/releases/latest/download/Roost-1.3.0.dmg">tải file .dmg</a> và <a href="https://github.com/letoan1/notch-app/blob/main/docs/INSTALL.md">xem cách mở lần đầu</a></div>
       </div>
     </div>
     <ol class="log reveal">
-      <li class="cur"><details open><summary><span class="ver">1.2.0</span><span class="tag">Mới nhất</span><span class="when">17/11/2026</span></summary><div class="bd">
+      <li class="cur"><details open><summary><span class="ver">1.3.0</span><span class="tag">Mới nhất</span><span class="when">01/12/2026</span></summary><div class="bd">
+        <h4>Thêm</h4><ul><li><b>TeamLink</b>: gõ cửa, nhắn tin và gửi file lên notch của đồng đội ở bất cứ đâu, mã hoá đầu cuối, tự dựng server trên Cloudflare.</li><li><b>Rái</b>: chọn một đoạn rồi bấm ⌃⌥R để tóm tắt, dịch hay viết lại ngay trong notch.</li><li><b>Portal</b>: iPhone gửi ảnh, file, link sang Mac qua mạng nội bộ.</li><li><b>Live Activity</b>, <b>roost push</b>: thẻ và cánh notch cập nhật từ script.</li><li>Tab mức dùng AI: Claude và Codex cạnh nhau, kèm token và chi phí ước tính.</li></ul>
+        <h4>Sửa</h4><ul><li>Đóng Rái, TeamLink hay thẻ hỏi của Claude không còn làm notch nháy.</li><li>Bấm vào thẻ thông báo không còn xuyên xuống app bên dưới.</li></ul>
+        <a class="rlink" href="https://github.com/letoan1/notch-app/releases/tag/v1.3.0">Ghi chú đầy đủ →</a></div></details></li>
+      <li><details><summary><span class="ver">1.2.0</span><span class="when">17/11/2026</span></summary><div class="bd">
         <h4>Thêm</h4><ul><li><b>Karaoke tách giọng</b>: kéo thanh Giọng ca sĩ xuống là còn beat để hát. Phần tách giọng chạy ngay trên Mac, nhạc không gửi đi đâu.</li><li><b>Giọng dẫn ở câu khó</b>: tới đoạn rap hay câu dồn chữ, giọng ca sĩ hát nhỏ để bạn theo kịp.</li></ul>
         <h4>Sửa</h4><ul><li>Chữ karaoke sáng dần theo từng ký tự thay vì nhảy theo từng từ.</li><li>Lời khớp nhạc cả khi nghe bằng loa Bluetooth.</li></ul>
         <a class="rlink" href="https://github.com/letoan1/notch-app/releases/tag/v1.2.0">Ghi chú đầy đủ →</a></div></details></li>
@@ -1377,6 +1531,7 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
       <details><summary>Roost có dùng với Codex được không?</summary><p>Được, từ bản 1.0.5. Vào Cài đặt › Claude Code › Codex CLI, chép đoạn hook vào ~/.codex/hooks.json. Lần đầu mở Codex sau đó, chọn tin tưởng hook khi Codex hỏi.</p></details>
       <details><summary>Tắt Roost thì Claude Code có bị treo không?</summary><p>Không. Hook trả về ngay mà không quyết định gì, Claude Code hỏi bạn trong terminal như bình thường.</p></details>
       <details><summary>Sao không có trên Mac App Store?</summary><p>Roost dùng API riêng của Apple để đọc bài đang phát và hiện trên màn hình khoá, điều App Store không cho phép.</p></details>
+      <details><summary>TeamLink có cần server không?</summary><p>Cần một server relay, nhưng bạn tự dựng trên Cloudflare trong vài phút (gói miễn phí đủ cho team nhỏ). Server chỉ chuyển gói đã mã hoá, không đọc được tin hay file. Xem hướng dẫn trong docs/TEAM-LINK.md.</p></details>
       <details><summary>Roost có giao diện tiếng Anh không?</summary><p>Có. Chọn Tiếng Việt hoặc English trong Cài đặt.</p></details>
     </div>
   </div>
@@ -1403,7 +1558,7 @@ h2 .wd{display:inline-block;opacity:0;transform:translateY(.45em);transition:opa
     <img src="assets/icon.png" alt="">
     <h2>Cho notch của bạn<br><span class="scrib">một việc</span> để làm.</h2>
     <p>macOS 14 trở lên. Một file cho cả Apple Silicon và Intel.</p>
-    <a class="btn btn-dark dl" href="https://github.com/letoan1/notch-app/releases/latest/download/Roost-1.2.0.dmg">
+    <a class="btn btn-dark dl" href="https://github.com/letoan1/notch-app/releases/latest/download/Roost-1.3.0.dmg">
       <svg class="apple" viewBox="0 0 384 512"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
       Tải Roost miễn phí
     </a>
@@ -1543,7 +1698,70 @@ function setBig(html, w, h, radius = 26){ dcontent.innerHTML = html; dn.classLis
 const cap = t => { dcap.textContent = t; };
 function fitDemo(){ const w = dstage.clientWidth; dwrap.style.setProperty('--ds', Math.min(w / 860, (w - 16) / 620)); }
 
+
+// ---------- TeamLink: màn trong notch (giống TeamPanel trong app) ----------
+const TL_REPLIES = ['Đang bận, lát nữa nhé', '5 phút nữa', 'Tới liền'];
+const TL_PEOPLE = `<svg viewBox="0 0 16 12" width="10" height="8" fill="currentColor"><circle cx="5" cy="3" r="2.6"/><circle cx="11.5" cy="3.4" r="2.2"/><path d="M0 11c0-3 2.2-4.6 5-4.6S10 8 10 11zM10.6 11c0-1.6-.5-2.9-1.4-3.8.7-.4 1.4-.6 2.3-.6 2.4 0 4.5 1.4 4.5 4.4z"/></svg>`;
+const tlMsg = (who, t, txt, me, lab) => `<div class="tlp-m${me ? ' me' : ''}"><div class="tlp-h${me ? ' me' : ''}">${who} <time>${t}</time>${lab ? ` <small>${lab}</small>` : ''}</div><div class="tlp-t">${txt}</div></div>`;
+const tlKnock = (who, t, txt, press) => `<div class="tlp-m"><div class="tlp-h"><span style="color:#ffd60a;font-size:10px">👋</span>${who} <time>${t}</time></div><div class="tlp-t">${txt}</div><div class="tlp-c">${TL_REPLIES.map((r, i) => `<span${press === i ? ' class="press"' : ''}>${r}</span>`).join('')}</div></div>`;
+const tlFile = (who, t, name, lab, me) => `<div class="tlp-m${me ? ' me' : ''}"><div class="tlp-h${me ? ' me' : ''}">${who} <time>${t}</time></div><div class="tlp-f">${ic('i-doc')}${name} <small>${lab}</small></div></div>`;
+const tlPanel = msgs => `<div class="tlp"><div class="tlp-l"><div class="tlp-st"><i></i>antbuddy</div>
+  <div class="tlp-p"><em>${TL_PEOPLE}</em>Cả team</div><div class="tlp-p"><em>L</em>Lan</div><div class="tlp-p on"><em>M</em>Minh</div></div>
+  <div class="tlp-r"><div class="tlp-msgs">${msgs}</div><div class="tlp-in"><span class="clip">${ic('i-doc')}</span><span class="ph">Gửi riêng cho Minh…</span><span style="font-size:11px">👋</span><span class="send">↑</span></div></div></div>`;
+const tlNotch = msgs => document.querySelector('#notch .hdr').outerHTML + `<div class="body" style="height:222px">${tlPanel(msgs)}</div>`;
+const TL_BASE = tlMsg('Lan', '14:02', 'Chiều nay demo lúc 3 giờ nhé') + tlMsg('Bạn', '14:03', 'Ok, mình mang slide', true, 'đã tới Lan');
+const TL_FULL = TL_BASE + tlFile('Bạn', '14:05', 'slide-demo.pdf', 'đã tới Lan', true) + tlKnock('Minh', '14:06', 'Ra họp 5 phút không?');
+document.getElementById('tlInner').innerHTML = tlNotch(TL_FULL);
+const tlWrap = document.getElementById('tlWrap'), tlInner = document.getElementById('tlInner');
+function fitTL(){ const k = tlWrap.clientWidth / 620; tlInner.style.transform = `scale(${k})`; tlWrap.style.height = (32 + 222 + 4) * k + 'px'; }
+addEventListener('resize', fitTL); fitTL();
+
+const RAI_P = (answer, press, isHint) => `<div class="rai"><div class="ra">🦦<small>Rái</small></div><div class="rm">
+  <div class="ctx"><b>Đoạn chọn từ Safari:</b> Notch là phần khuyết trên màn hình MacBook, chứa camera và cảm biến…</div>
+  <div class="ans${isHint ? ' hint' : ''}">${answer}</div>
+  <div class="inp"><span>Hỏi Rái…</span><i></i></div>
+  <div class="chips"><span${press ? ' class="press"' : ''}>Tóm tắt</span><span>Dịch Anh Việt</span><span>Viết lại</span><em>Enter để hỏi, Esc để đóng</em></div></div></div>`;
 const DEMOS = {
+  rai: { t:'Rái, trợ lý trên notch', c:'#a87550', i:'i-bubble', d:'Chọn một đoạn văn ở app bất kỳ rồi bấm ⌃⌥R. Notch mở ra với Rái: tóm tắt, dịch Anh Việt, viết lại hoặc hỏi tự do, câu trả lời chạy ngay trong notch. Dùng API key Claude của bạn, key nằm trong Keychain.',
+    run: async ok => { cap('Chọn đoạn văn ở app bất kỳ rồi bấm ⌃⌥R'); await sleep(1000); if (!ok()) return;
+      setBig(RAI_P('Rái nên làm gì với đoạn này?', false, true), 560, 186); await sleep(1600); if (!ok()) return;
+      setBig(RAI_P('', true), 560, 186); cap('Bấm Tóm tắt'); await sleep(500);
+      const a = dcontent.querySelector('.ans'), words = 'Notch là phần khuyết ở mép trên màn hình MacBook, nơi đặt camera. Roost biến khoảng trống hai bên nó thành chỗ hiện nhạc, lịch và thông báo.'.split(' ');
+      for (let k = 1; k <= words.length; k++) { if (!ok()) return; a.textContent = words.slice(0, k).join(' '); await sleep(70); }
+      cap('Câu trả lời chạy ngay trong notch'); await sleep(2600); } },
+  portal: { t:'Portal: iPhone gửi sang Mac', c:'#0ea5e9', i:'i-laptop', d:'Trên iPhone, hất ảnh, file, link hay clipboard về mép màn hình. Mac nhận qua mạng nội bộ (mã hoá TLS, không qua server nào), một máy bay giấy bay ra rồi đáp vào khay trên notch.',
+    run: async ok => { setRow([96, `<span style="font-size:14px">✈︎</span><span style="color:rgba(255,255,255,.85)">iPhone</span>`, `<span style="color:rgba(255,255,255,.8)">IMG_2041.HEIC</span>`]); cap('iPhone vừa hất một tấm ảnh sang'); await sleep(2200); if (!ok()) return;
+      setRow(P.shot()); cap('Ảnh đáp vào khay, lưu ở Downloads'); await sleep(2400); } },
+  live: { t:'Live Activity cho Mac', c:'#f97316', i:'i-spark', d:'Như Live Activity trên iPhone: build CI, đơn giao hàng hay lệnh chạy lâu nằm trên cánh notch và tự cập nhật tới khi xong. Gọi bằng lệnh roost live start, update, end hoặc roost live run.',
+    run: async ok => { for (const v of [12, 35, 58, 81]) { if (!ok()) return; setRow([96, `${ic('i-term', 'font-size:12px')}<span style="color:rgba(255,255,255,.85)">CI build</span>`, `<i class="hudbar"><b style="width:${v}%"></b></i><span style="width:30px;text-align:right">${v}%</span>`]); cap('roost live update --progress ' + v); await sleep(900); }
+      if (!ok()) return; setRow([96, `${ic('i-check', 'color:' + GREEN)}<span style="color:rgba(255,255,255,.85)">CI build</span>`, `<span style="color:${GREEN};font-weight:700">Xong</span>`]); cap('roost live end'); await sleep(2200); } },
+  push: { t:'Thông báo từ script', c:'#111114', i:'i-term', d:'roost push gửi thẻ từ terminal, cron hay n8n trên cùng máy. Cùng --id thì thẻ cũ được cập nhật, thêm --progress để có thanh tiến độ, --open để bấm vào mở link.',
+    run: async ok => { cap('roost push "Deploy staging" --progress 40 --id deploy'); setBig(ALERT(ic('i-term'), '#0a84ff', 'Deploy staging', '40%', 'Bước 2/5: build image'), 420, 94); await sleep(1600); if (!ok()) return;
+      setBig(ALERT(ic('i-term'), '#0a84ff', 'Deploy staging', '80%', 'Bước 4/5: chạy test'), 420, 94); await sleep(1600); if (!ok()) return;
+      setBig(ALERT(ic('i-check'), '#30d158', 'Deploy xong', '100%', 'Bấm để mở trang staging.'), 420, 94); cap('roost push "Deploy xong" --progress 100 --id deploy'); await sleep(2400); } },
+  sources: { t:'Nhiều nguồn phát cùng lúc', c:'#ff375f', i:'i-music', d:'Spotify và YouTube trong trình duyệt cùng mở: notch nhớ bài của từng app. Icon nguồn còn lại nằm cạnh ảnh bìa, bấm để chuyển sang hoặc dừng nó.',
+    run: async ok => { const yt = `<i style="width:16px;height:12px;border-radius:3px;background:#ff0033;display:grid;place-items:center;font-size:7px;font-style:normal;color:#fff">▶</i>`;
+      setRow([64, `<span class="w-art"></span>${yt}`, `<span class="spec"><i></i><i></i><i></i><i></i></span>`]); cap('Spotify đang phát, YouTube nằm cạnh ảnh bìa'); await sleep(2400); if (!ok()) return;
+      setRow([64, `<i style="width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#ff4d4d,#7c3aed)"></i>${ic('i-spotify', 'font-size:12px;color:#1ed760')}`, `<span class="spec"><i></i><i></i><i></i><i></i></span>`]); cap('Bấm icon: chuyển sang YouTube'); await sleep(2400); } },
+  input: { t:'Báo bộ gõ V/E', c:'#7c5cff', i:'i-keyboard', d:'Đổi bộ gõ tiếng Việt của macOS (Telex, VNI hay bộ gõ khác), notch hiện V hoặc E trong chốc lát để bạn biết đang gõ chữ gì.',
+    run: async ok => { setRow([76, `<b style="font-size:13px;color:${GREEN}">V</b>`, `<span style="font-size:11px;color:rgba(255,255,255,.8)">Tiếng Việt</span>`]); cap('Chuyển sang tiếng Việt'); await sleep(1800); if (!ok()) return;
+      setRow(P.music()); await sleep(700); if (!ok()) return;
+      setRow([76, `<b style="font-size:13px;color:rgba(255,255,255,.85)">E</b>`, `<span style="font-size:11px;color:rgba(255,255,255,.8)">ABC</span>`]); cap('Chuyển sang tiếng Anh'); await sleep(1800); } },
+  lockinfo: { t:'Dòng thông tin trên màn hình khoá', c:'#14b8a6', i:'i-cal', d:'Khi máy khoá, một dòng nhỏ dưới đồng hồ: âm lịch, cuộc họp sắp tới, pin hay một câu bạn tự viết. Chọn nội dung trong Cài đặt.',
+    run: async ok => { dstage.classList.add('locked', 'info'); setRow([0, '', '']); cap('Dưới đồng hồ khi máy khoá'); await sleep(4200); dstage.classList.remove('info'); } },
+  chirp: { t:'Ôn từ vựng với Chirp', c:'#f59e0b', i:'i-bulb', d:'Kết nối Chirp trong Cài đặt: số thẻ đến hạn hiện trên cánh notch, bấm để ôn ngay trong notch. Kết quả được gửi lại Chirp.',
+    run: async ok => { setRow([80, `${ic('i-bulb', 'color:#ffd60a')}<span style="color:rgba(255,255,255,.85)">Chirp</span>`, `<span style="color:#ffd60a;font-weight:700">12 thẻ</span>`]); cap('12 thẻ đến hạn ôn'); await sleep(2000); if (!ok()) return;
+      setBig(`<div class="flash"><small>Chirp</small><b>serendipity</b><div class="mean"></div><div class="btns"><span>Quên</span><span>Nhớ</span></div></div>`, 420, 150); cap('Ôn ngay trong notch'); await sleep(1500); if (!ok()) return;
+      dcontent.querySelector('.mean').textContent = 'sự tình cờ may mắn'; await sleep(2200); } },
+
+  teamlink: { t:'TeamLink', c:'#2563eb', i:'i-bubble', d:'Đồng đội gõ cửa từ thành phố khác: thẻ vàng thả xuống, bấm vào là màn TeamLink mở ngay trong notch. Trả lời nhanh hay gửi file, mọi thứ được mã hoá đầu cuối từ Mac này sang Mac kia.',
+    run: async ok => { await sleep(500); if (!ok()) return;
+      setBig(ALERT('👋', '#ffd60a', 'Minh gõ cửa', '', 'Ra họp 5 phút không?', true), 420, 94); cap('Minh gõ cửa từ Hà Nội'); await sleep(2600); if (!ok()) return;
+      setBig(tlNotch(TL_BASE + tlKnock('Minh', '14:06', 'Ra họp 5 phút không?')), 620, 254); cap('Bấm thẻ: màn TeamLink mở ngay trên notch'); await sleep(2200); if (!ok()) return;
+      dcontent.querySelector('.tlp-msgs').innerHTML = TL_BASE + tlKnock('Minh', '14:06', 'Ra họp 5 phút không?', 1); cap('Một chạm để trả lời'); await sleep(700); if (!ok()) return;
+      dcontent.querySelector('.tlp-msgs').innerHTML = tlMsg('Lan', '14:02', 'Chiều nay demo lúc 3 giờ nhé') + tlKnock('Minh', '14:06', 'Ra họp 5 phút không?') + tlMsg('Bạn', '14:06', '5 phút nữa', true, 'đã tới Minh'); cap('Tin tới notch của Minh, mã hoá đầu cuối'); await sleep(2200); if (!ok()) return;
+      const m = dcontent.querySelector('.tlp-msgs'); m.insertAdjacentHTML('beforeend', tlFile('Bạn', '14:07', 'slide-demo.pdf', 'đang mã hoá và tải lên…', true)); cap('Gửi file: mã hoá trước khi rời máy'); await sleep(1500); if (!ok()) return;
+      m.lastElementChild.querySelector('small').textContent = 'đã tới Minh'; await sleep(2200); } },
   hud: { t:'HUD âm lượng, độ sáng', c:'#f5b301', i:'i-sun', d:'Phím âm lượng, độ sáng và đèn bàn phím hiện ở hai cánh notch thay cho HUD của macOS. Cần quyền Trợ năng.',
     run: async ok => { for (const v of [50, 56, 62, 69, 75]) { if (!ok()) return; setRow(P.hud('i-speaker', v)); cap('Bấm phím tăng âm lượng'); await sleep(420); }
       await sleep(700); for (const v of [70, 75, 81]) { if (!ok()) return; setRow(P.hud('i-sun', v)); cap('Độ sáng màn hình'); await sleep(450); }
@@ -1646,7 +1864,7 @@ const DEMOS = {
 };
 async function play(key){
   const id = ++runId, ok = () => id === runId && dlg.open, D = DEMOS[key];
-  dstage.classList.remove('locked', 'fu'); kfull.classList.remove('on'); dwrap.style.opacity = ''; dwrap.classList.remove('orbs-on'); cap(''); dterm.innerHTML = TERM_IDLE;
+  dstage.classList.remove('locked', 'fu', 'info'); kfull.classList.remove('on'); dwrap.style.opacity = ''; dwrap.classList.remove('orbs-on'); cap(''); dterm.innerHTML = TERM_IDLE;
   const pw = document.querySelector('.lockuser .pw'); pw.classList.remove('typed'); pw.textContent = 'Nhập mật khẩu';
   setRow(P.music()); fitDemo(); await sleep(350);
   if (!ok()) return; await D.run(ok);
