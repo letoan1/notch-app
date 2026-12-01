@@ -98,11 +98,17 @@ struct SourceBadges: View {
                             .offset(x: 1, y: -1)
                     }
                 }
-                .help(L("\(source.appName): \(source.title). Bấm để hiện trên notch, chuột phải để phát hoặc dừng.",
-                        "\(source.appName): \(source.title). Click to show it here, right-click to play or pause."))
+                .help(source.muteOnly
+                      ? L("\(source.appName): \(source.title). Bấm để hiện trên notch, chuột phải để tắt hoặc bật tiếng.",
+                          "\(source.appName): \(source.title). Click to show it here, right-click to mute or unmute.")
+                      : L("\(source.appName): \(source.title). Bấm để hiện trên notch, chuột phải để phát hoặc dừng.",
+                          "\(source.appName): \(source.title). Click to show it here, right-click to play or pause."))
                 .contextMenu {
-                    Button(source.isPlaying ? L("Tạm dừng \(source.appName)", "Pause \(source.appName)")
-                                            : L("Phát \(source.appName)", "Play \(source.appName)")) {
+                    Button(source.muteOnly
+                           ? (source.isPlaying ? L("Tắt tiếng \(source.appName)", "Mute \(source.appName)")
+                                               : L("Bật tiếng \(source.appName)", "Unmute \(source.appName)"))
+                           : (source.isPlaying ? L("Tạm dừng \(source.appName)", "Pause \(source.appName)")
+                                               : L("Phát \(source.appName)", "Play \(source.appName)"))) {
                         media.togglePlayback(of: source.bundleID)
                     }
                     Button(L("Hiện trên notch", "Show in the notch")) { media.select(source.bundleID) }

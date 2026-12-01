@@ -1,4 +1,4 @@
 mediaremote-adapter v0.7.7 (commit e3ff502)
 https://github.com/ungive/mediaremote-adapter — BSD 3-Clause, xem LICENSE.
 Chỉ lấy mã framework + script Perl (+ header test cho test.m), bỏ test client và CMake (build.sh tự build bằng clang).
-Roost thêm: src/adapter/send_app.m + lệnh `send_app <command> <bundle-id>` trong script Perl (gửi lệnh tới một app cụ thể).
+Roost thêm: src/adapter/send_app.m + lệnh `send_app <command> <bundle-id>` trong script Perl (gửi lệnh tới một app cụ thể). Roost hiện không dùng: thử trên macOS thì lệnh rơi vào app đang phát thay vì app được chỉ định.
