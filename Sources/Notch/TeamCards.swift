@@ -8,7 +8,7 @@ struct TeamPanel: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             peerColumn.frame(width: 120)
-            if team.enabled { main } else { setup }
+            if team.enabled && team.hasTeam { main } else { setup }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
@@ -71,7 +71,7 @@ struct TeamPanel: View {
     private var statusColor: Color {
         switch team.state {
         case .online: return AlertCard.color(.green)
-        case .connecting: return AlertCard.color(.yellow)
+        case .connecting, .waiting: return AlertCard.color(.yellow)
         case .offline: return AlertCard.color(.red)
         case .off: return .white.opacity(0.3)
         }
@@ -81,6 +81,7 @@ struct TeamPanel: View {
         switch team.state {
         case .online: return team.teamID
         case .connecting: return L("Đang nối…", "Connecting…")
+        case .waiting: return L("Chờ admin duyệt", "Waiting for approval")
         case .offline(let why): return why
         case .off: return L("Đang tắt", "Off")
         }
@@ -90,7 +91,13 @@ struct TeamPanel: View {
 
     private var main: some View {
         VStack(alignment: .leading, spacing: 7) {
-            if team.messages.isEmpty {
+            if let req = team.joinRequests.first { joinBanner(req) }
+            if team.state == .waiting {
+                Text(L("Đã gửi yêu cầu vào team. Đọc vân tay này cho admin để đối chiếu: \(team.fingerprint)",
+                       "Request sent. Read this fingerprint to the admin so they can check it: \(team.fingerprint)"))
+                    .font(.ui(11.5)).foregroundStyle(.white.opacity(0.7))
+                    .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity, alignment: .topLeading)
+            } else if team.messages.isEmpty {
                 Text(L("Gõ một dòng để gửi lên notch của đồng đội. Chọn tên bên trái để gửi riêng.",
                        "Type a line to send it to your teammates' notches. Pick a name on the left to send privately."))
                     .font(.ui(11.5)).foregroundStyle(.white.opacity(0.6))
@@ -107,6 +114,33 @@ struct TeamPanel: View {
             }
             inputRow
         }
+    }
+
+    /// Admin: có người xin vào team. Đối chiếu vân tay với người đó trước khi duyệt.
+    private func joinBanner(_ req: TeamJoinRequest) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "person.badge.plus").font(.system(size: 11, weight: .semibold))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(L("\(req.name) muốn vào team", "\(req.name) wants to join")).font(.ui(11, weight: .semibold))
+                Text(L("Vân tay \(TeamCrypto.fingerprint(req.device))", "Fingerprint \(TeamCrypto.fingerprint(req.device))"))
+                    .font(.ui(10).monospacedDigit()).foregroundStyle(.white.opacity(0.55))
+            }
+            Spacer(minLength: 4)
+            pill(L("Từ chối", "Decline"), fill: .white.opacity(0.14), ink: .white) { team.deny(req) }
+            pill(L("Duyệt", "Approve"), fill: .white, ink: .black) { team.approve(req) }
+        }
+        .foregroundStyle(.white.opacity(0.9))
+        .padding(.horizontal, 8).padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity(0.08)))
+    }
+
+    private func pill(_ title: String, fill: Color, ink: Color, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.ui(10.5, weight: .bold)).foregroundStyle(ink)
+                .padding(.horizontal, 9).padding(.vertical, 4)
+                .background(Capsule().fill(fill)).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private func messageRow(_ m: TeamMessage) -> some View {
@@ -165,8 +199,9 @@ struct TeamPanel: View {
 
     private var setup: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(L("TeamLink đang tắt. Bật và nhập server, mã team trong Cài đặt.",
-                   "TeamLink is off. Turn it on and enter the server and team in Settings."))
+            Text(team.hasTeam
+                 ? L("TeamLink đang tắt. Bật lại trong Cài đặt.", "TeamLink is off. Turn it back on in Settings.")
+                 : L("Chưa có team. Tạo team mới hoặc dán mã mời trong Cài đặt.", "No team yet. Create one or paste an invite code in Settings."))
                 .font(.ui(12)).foregroundStyle(.white.opacity(0.7))
             Button { SettingsWindowController.shared.show(pane: "team") } label: {
                 Text(L("Thiết lập", "Set up")).font(.ui(11, weight: .bold)).foregroundStyle(.black)

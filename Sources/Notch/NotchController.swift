@@ -582,7 +582,8 @@ final class NotchController {
             .insetBy(dx: -margin.0, dy: -margin.1)
 
         // Thẻ thông báo đang hiện: rê chuột lên thì giữ thẻ, bấm thì chạy hành động (không mở notch).
-        if model.alert != nil, !model.expanded {
+        if let alert = model.alert, !model.expanded {
+            if alert.action != .none { AlertClickShield.shared.show(hot) } else { AlertClickShield.shared.hide() }
             let inside = hot.contains(mouse)
             AlertCenter.shared.setHovering(inside)
             if inside { lastInside = Date() }
@@ -798,6 +799,7 @@ final class NotchController {
             guard let self else { return false }
             guard let alert else {
                 for slot in self.slots where slot.model.alert != nil { slot.model.alert = nil }
+                AlertClickShield.shared.hide()
                 return true
             }
             var shown = false
@@ -1095,6 +1097,7 @@ final class NotchController {
         }
         model.expanded = value
         if value {
+            AlertClickShield.shared.hide()
             if model.alert != nil { for slot in slots { slot.model.alert = nil } }
             AlertCenter.shared.notchExpanded()
         } else {

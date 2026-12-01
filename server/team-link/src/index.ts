@@ -2,7 +2,7 @@ import { TEAM_ID } from "./protocol";
 
 export { Team } from "./team";
 
-type Env = { TEAM: DurableObjectNamespace; DEV_TOKEN?: string };
+type Env = { TEAM: DurableObjectNamespace };
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {

@@ -1,25 +1,39 @@
 import { DurableObject } from "cloudflare:workers";
-import { frame, parseClient, type Peer } from "./protocol";
+import {
+  deviceID, frame, helloText, INVITE_TTL, memberText, parseClient, removalText, sha256hex, verify,
+  type ClientFrame, type Member, type ServerFrame,
+} from "./protocol";
 
-type Env = { DEV_TOKEN?: string };
+type Env = {};
 
-/** Gắn vào từng WebSocket, sống qua lúc Durable Object ngủ (hibernation). */
-type Attachment = { authed: false } | { authed: true; device: string; name: string };
+/** Gắn vào từng WebSocket, sống qua lúc Durable Object ngủ. */
+type Attachment =
+  | { state: "new"; nonce: string }
+  | { state: "pending"; device: string }
+  | { state: "member"; device: string };
 
-/** Một team = một Durable Object giữ mọi kết nối của team đó. */
+type JoinRequest = { device: string; name: string; sign: string; agree: string; ts: number };
+
+/**
+ * Một team = một Durable Object. Lưu: "root" (máy tạo team, admin duy nhất), "member:<id>",
+ * "invite:<sha256>" (hạn dùng), "join:<id>" (yêu cầu vào team đang chờ duyệt).
+ */
 export class Team extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    // "ping" được trả "pong" mà không đánh thức object.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
   async fetch(req: Request): Promise<Response> {
     if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
+    // Tên team lấy từ URL (Worker đã kiểm tra), lưu lần đầu để ký/kiểm chữ ký.
+    const team = new URL(req.url).pathname.split("/")[2];
+    if (!(await this.ctx.storage.get("team"))) await this.ctx.storage.put("team", team);
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ authed: false } satisfies Attachment);
-    server.send(frame({ v: 1, type: "challenge", nonce: crypto.randomUUID() }));
+    const nonce = crypto.randomUUID();
+    server.serializeAttachment({ state: "new", nonce } satisfies Attachment);
+    server.send(frame({ v: 1, type: "challenge", nonce }));
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -27,37 +41,143 @@ export class Team extends DurableObject<Env> {
     const f = parseClient(raw);
     if (!f) return this.reject(ws, "bad_frame");
     const me = ws.deserializeAttachment() as Attachment;
-
     if (f.type === "hello") {
-      if (me.authed) return this.reject(ws, "already_authed");
-      if (!this.tokenOK(f.token)) return this.reject(ws, "unauthorized");
-      // Cùng máy nối lại: đóng kết nối cũ.
-      for (const old of this.peers()) {
-        if (old.peer.device === f.device) old.ws.close(4001, "replaced");
+      if (me.state !== "new") return this.reject(ws, "already_authed");
+      return this.hello(ws, me.nonce, f);
+    }
+    if (me.state !== "member") return this.reject(ws, "unauthorized");
+    const root = await this.root();
+    const isRoot = me.device === root;
+
+    switch (f.type) {
+      case "msg": {
+        if (f.env.from !== me.device) return this.reject(ws, "bad_sender");
+        const out = frame({ v: 1, type: "msg", env: f.env });
+        const delivered: string[] = [];
+        for (const { ws: other, device } of this.members()) {
+          if (device === me.device || !(device in f.env.keys)) continue;
+          other.send(out);
+          delivered.push(device);
+        }
+        ws.send(frame({ v: 1, type: "sent", id: f.env.id, delivered }));
+        return;
       }
-      ws.serializeAttachment({ authed: true, device: f.device, name: f.name } satisfies Attachment);
-      ws.send(frame({ v: 1, type: "welcome", device: f.device }));
-      this.broadcastPresence();
-      return;
+      case "invite.create": {
+        if (!isRoot) return this.reject(ws, "not_admin");
+        const exp = Math.min(f.exp, Date.now() + INVITE_TTL);
+        await this.ctx.storage.put(`invite:${f.hash}`, exp);
+        ws.send(frame({ v: 1, type: "invite.ok", hash: f.hash }));
+        return;
+      }
+      case "member.add": {
+        if (!isRoot) return this.reject(ws, "not_admin");
+        const m = f.member;
+        const join = await this.ctx.storage.get<JoinRequest>(`join:${m.device}`);
+        const rootMember = await this.member(root!);
+        // Chỉ duyệt đúng máy đã xin vào (cùng khoá), và phải có chữ ký của admin.
+        if (!join || join.sign !== m.sign || join.agree !== m.agree || m.by !== root
+            || !rootMember || !(await verify(rootMember.sign, memberText(await this.team(), m), m.sig))) {
+          ws.send(frame({ v: 1, type: "error", code: "bad_member" }));
+          return;
+        }
+        await this.ctx.storage.put(`member:${m.device}`, m);
+        await this.ctx.storage.delete(`join:${m.device}`);
+        for (const p of this.sockets()) {
+          if (p.a.state === "pending" && p.a.device === m.device) {
+            p.ws.serializeAttachment({ state: "member", device: m.device } satisfies Attachment);
+            p.ws.send(frame({ v: 1, type: "welcome", device: m.device, root: root! }));
+          }
+        }
+        await this.broadcastMembers();
+        this.broadcastPresence();
+        return;
+      }
+      case "join.deny": {
+        if (!isRoot) return this.reject(ws, "not_admin");
+        await this.ctx.storage.delete(`join:${f.device}`);
+        for (const p of this.sockets()) {
+          if (p.a.state === "pending" && p.a.device === f.device) this.reject(p.ws, "denied");
+        }
+        ws.send(frame({ v: 1, type: "join.closed", device: f.device }));
+        return;
+      }
+      case "member.remove": {
+        if (!isRoot) return this.reject(ws, "not_admin");
+        const r = f.removal;
+        const rootMember = await this.member(root!);
+        if (r.device === root || !rootMember
+            || !(await verify(rootMember.sign, removalText(await this.team(), r), r.sig))) {
+          ws.send(frame({ v: 1, type: "error", code: "bad_removal" }));
+          return;
+        }
+        await this.ctx.storage.delete(`member:${r.device}`);
+        const note = frame({ v: 1, type: "removed", removal: r });
+        for (const p of this.sockets()) {
+          if (p.a.state !== "member") continue;
+          if (p.a.device === r.device) { p.ws.send(note); p.ws.close(4002, "removed"); }
+          else p.ws.send(note);
+        }
+        await this.broadcastMembers();
+        this.broadcastPresence();
+        return;
+      }
+    }
+  }
+
+  private async hello(ws: WebSocket, nonce: string, f: Extract<ClientFrame, { type: "hello" }>) {
+    const team = await this.team();
+    if (f.device !== (await deviceID(f.sign)) || !(await verify(f.sign, helloText(team, nonce), f.sig))) {
+      return this.reject(ws, "unauthorized");
+    }
+    let root = await this.root();
+
+    if (f.create) {
+      const c = f.create;
+      if (root) return this.reject(ws, "team_exists");
+      if (c.device !== f.device || c.by !== f.device || c.sign !== f.sign
+          || !(await verify(f.sign, memberText(team, c), c.sig))) return this.reject(ws, "bad_member");
+      await this.ctx.storage.put("root", f.device);
+      await this.ctx.storage.put(`member:${f.device}`, c);
+      root = f.device;
     }
 
-    if (!me.authed) return this.reject(ws, "unauthorized");
+    const existing = await this.member(f.device);
+    if (existing && existing.sign === f.sign) return this.admit(ws, f.device, root!);
 
-    // f.type === "msg": chuyển nguyên, server gắn from + ts.
-    const out = frame({ v: 1, type: "msg", id: f.id, from: me.device, ts: Date.now(), body: f.body });
-    const targets = f.to ? new Set(f.to) : null;
-    const delivered: string[] = [];
-    for (const { ws: other, peer } of this.peers()) {
-      if (peer.device === me.device) continue;
-      if (targets && !targets.has(peer.device)) continue;
-      other.send(out);
-      delivered.push(peer.device);
+    if (!root || !f.join) return this.reject(ws, root ? "unauthorized" : "no_team");
+    let request = await this.ctx.storage.get<JoinRequest>(`join:${f.device}`);
+    if (f.invite) {
+      const key = `invite:${await sha256hex(f.invite)}`;
+      const exp = await this.ctx.storage.get<number>(key);
+      if (!exp || exp < Date.now()) return this.reject(ws, "invite_invalid");
+      await this.ctx.storage.delete(key);
+      request = { device: f.device, name: f.join.name, sign: f.sign, agree: f.join.agree, ts: Date.now() };
+      await this.ctx.storage.put(`join:${f.device}`, request);
+    } else if (!request || request.sign !== f.sign) {
+      return this.reject(ws, "unauthorized");
     }
-    ws.send(frame({ v: 1, type: "sent", id: f.id, delivered }));
+    ws.serializeAttachment({ state: "pending", device: f.device } satisfies Attachment);
+    ws.send(frame({ v: 1, type: "pending" }));
+    const note = frame({ v: 1, type: "join.request", ...request });
+    for (const p of this.members()) if (p.device === root) p.ws.send(note);
+  }
+
+  /** Thành viên vào: danh sách thành viên, yêu cầu đang chờ (nếu là admin), ai online. */
+  private async admit(ws: WebSocket, device: string, root: string) {
+    for (const p of this.members()) {
+      if (p.device === device && p.ws !== ws) p.ws.close(4001, "replaced");
+    }
+    ws.serializeAttachment({ state: "member", device } satisfies Attachment);
+    ws.send(frame({ v: 1, type: "welcome", device, root }));
+    ws.send(frame({ v: 1, type: "members", members: await this.allMembers() }));
+    if (device === root) {
+      const joins = await this.ctx.storage.list<JoinRequest>({ prefix: "join:" });
+      for (const j of joins.values()) ws.send(frame({ v: 1, type: "join.request", ...j }));
+    }
+    this.broadcastPresence();
   }
 
   async webSocketClose(ws: WebSocket, code: number) {
-    // Đóng phía server sau khi client đóng; 1005/1006 không gửi lại được.
     try { ws.close(code === 1005 || code === 1006 ? 1000 : code, "bye"); } catch {}
     this.broadcastPresence(ws);
   }
@@ -66,32 +186,42 @@ export class Team extends DurableObject<Env> {
     this.broadcastPresence(ws);
   }
 
-  private peers(except?: WebSocket): { ws: WebSocket; peer: Peer }[] {
-    const list: { ws: WebSocket; peer: Peer }[] = [];
+  // MARK: Tiện ích
+
+  private async team(): Promise<string> { return (await this.ctx.storage.get<string>("team"))!; }
+  private async root(): Promise<string | undefined> { return this.ctx.storage.get<string>("root"); }
+  private async member(device: string): Promise<Member | undefined> { return this.ctx.storage.get<Member>(`member:${device}`); }
+  private async allMembers(): Promise<Member[]> {
+    return [...(await this.ctx.storage.list<Member>({ prefix: "member:" })).values()];
+  }
+
+  private sockets(except?: WebSocket): { ws: WebSocket; a: Attachment }[] {
+    const list: { ws: WebSocket; a: Attachment }[] = [];
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === except || ws.readyState !== WebSocket.OPEN) continue;
       const a = ws.deserializeAttachment() as Attachment | null;
-      if (a?.authed) list.push({ ws, peer: { device: a.device, name: a.name } });
+      if (a) list.push({ ws, a });
     }
     return list;
   }
 
+  private members(except?: WebSocket): { ws: WebSocket; device: string }[] {
+    return this.sockets(except).flatMap((p) => (p.a.state === "member" ? [{ ws: p.ws, device: p.a.device }] : []));
+  }
+
+  private async broadcastMembers() {
+    const msg = frame({ v: 1, type: "members", members: await this.allMembers() });
+    for (const { ws } of this.members()) ws.send(msg);
+  }
+
   private broadcastPresence(except?: WebSocket) {
-    const list = this.peers(except);
-    const msg = frame({ v: 1, type: "presence", peers: list.map((p) => p.peer) });
+    const list = this.members(except);
+    const msg = frame({ v: 1, type: "presence", online: [...new Set(list.map((p) => p.device))] });
     for (const { ws } of list) ws.send(msg);
   }
 
-  private tokenOK(token: string): boolean {
-    const want = this.env.DEV_TOKEN;
-    if (!want) return false;
-    const a = new TextEncoder().encode(token);
-    const b = new TextEncoder().encode(want);
-    return a.byteLength === b.byteLength && crypto.subtle.timingSafeEqual(a, b);
-  }
-
   private reject(ws: WebSocket, code: string) {
-    ws.send(frame({ v: 1, type: "error", code }));
+    ws.send(frame({ v: 1, type: "error", code } satisfies ServerFrame));
     ws.close(4000, code);
   }
 }

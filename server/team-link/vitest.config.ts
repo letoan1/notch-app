@@ -5,7 +5,6 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       wrangler: { configPath: "./wrangler.toml" },
-      miniflare: { bindings: { DEV_TOKEN: "test-token" } },
     }),
   ],
 });

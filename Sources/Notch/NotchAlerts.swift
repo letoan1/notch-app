@@ -498,3 +498,44 @@ struct InputSourceWings: View {
         Theme.isCassette ? CassettePalette.label : Theme.isVanGogh ? VG.cream : .white
     }
 }
+
+// MARK: - Chặn click xuyên qua thẻ
+
+/// Lớp trong suốt đúng bằng thẻ đang hiện: notch thu gọn bỏ qua chuột (để không chặn menu bar),
+/// nên cú bấm vào thẻ rơi xuống app bên dưới. Lớp này nuốt cú bấm; hành động của thẻ vẫn do
+/// NotchController chạy theo vị trí chuột như cũ.
+@MainActor
+final class AlertClickShield {
+    static let shared = AlertClickShield()
+
+    private final class Swallow: NSView {
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) {}
+        override func mouseUp(with event: NSEvent) {}
+        override func rightMouseDown(with event: NSEvent) {}
+    }
+
+    private lazy var panel: NSPanel = {
+        let p = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        p.isOpaque = false
+        p.backgroundColor = NSColor.black.withAlphaComponent(0.001)
+        p.hasShadow = false
+        p.ignoresMouseEvents = false
+        p.isFloatingPanel = true
+        p.hidesOnDeactivate = false
+        p.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)
+        p.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        p.sharingType = .none
+        p.contentView = Swallow()
+        return p
+    }()
+
+    func show(_ rect: NSRect) {
+        if panel.frame != rect { panel.setFrame(rect, display: false) }
+        if !panel.isVisible { panel.orderFrontRegardless() }
+    }
+
+    func hide() {
+        if panel.isVisible { panel.orderOut(nil) }
+    }
+}

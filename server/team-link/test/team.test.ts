@@ -1,49 +1,76 @@
 import { SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { b64, deviceID, envelopeText, helloText, memberText, removalText, sha256hex, type Member } from "../src/protocol";
 
 type Frame = { type: string; [k: string]: any };
 
-/** Mở WebSocket tới team, gom các gói nhận được. */
-async function connect(team = "team-a") {
+/** Máy thử: khoá Ed25519 thật, ký giống Roost. */
+async function identity(name: string) {
+  const kp = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair;
+  const sign = b64.encode(new Uint8Array((await crypto.subtle.exportKey("raw", kp.publicKey)) as ArrayBuffer));
+  const agree = b64.encode(crypto.getRandomValues(new Uint8Array(32)));
+  const device = await deviceID(sign);
+  const signText = async (t: string) =>
+    b64.encode(new Uint8Array(await crypto.subtle.sign("Ed25519", kp.privateKey, new TextEncoder().encode(t))));
+  return { name, sign, agree, device, signText };
+}
+type Id = Awaited<ReturnType<typeof identity>>;
+
+async function memberRecord(team: string, who: Id, by: Id): Promise<Member> {
+  const m = { device: who.device, name: who.name, sign: who.sign, agree: who.agree, by: by.device, ts: Date.now() };
+  return { ...m, sig: await by.signText(memberText(team, m)) };
+}
+
+async function connect(team: string) {
   const res = await SELF.fetch(`https://relay.test/team/${team}`, { headers: { Upgrade: "websocket" } });
   expect(res.status).toBe(101);
   const ws = res.webSocket!;
   const inbox: Frame[] = [];
   const waiters: (() => void)[] = [];
   let closed: number | null = null;
-  ws.addEventListener("message", (e) => {
-    inbox.push(JSON.parse(e.data as string));
-    waiters.splice(0).forEach((w) => w());
-  });
-  ws.addEventListener("close", (e) => {
-    closed = e.code;
-    waiters.splice(0).forEach((w) => w());
-  });
+  ws.addEventListener("message", (e) => { inbox.push(JSON.parse(e.data as string)); waiters.splice(0).forEach((w) => w()); });
+  ws.addEventListener("close", (e) => { closed = e.code; waiters.splice(0).forEach((w) => w()); });
   ws.accept();
-
-  /** Chờ gói đầu tiên khớp điều kiện (lấy ra khỏi inbox). */
+  const tick = () => new Promise<void>((r) => { waiters.push(r); setTimeout(r, 40); });
   async function next(type: string, match: (f: Frame) => boolean = () => true): Promise<Frame> {
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < 60; i++) {
       const at = inbox.findIndex((f) => f.type === type && match(f));
       if (at >= 0) return inbox.splice(at, 1)[0];
-      await new Promise<void>((r) => { waiters.push(r); setTimeout(r, 40); });
+      await tick();
     }
     throw new Error(`timeout waiting for ${type}; got ${JSON.stringify(inbox)}`);
   }
   const send = (f: object) => ws.send(JSON.stringify({ v: 1, ...f }));
-  async function waitClosed() {
-    for (let i = 0; i < 50 && closed === null; i++) await new Promise<void>((r) => { waiters.push(r); setTimeout(r, 40); });
-    return closed;
-  }
-  return { ws, inbox, next, send, waitClosed };
+  async function waitClosed() { for (let i = 0; i < 60 && closed === null; i++) await tick(); return closed; }
+  const nonce = (await next("challenge")).nonce as string;
+  return { ws, inbox, next, send, waitClosed, nonce };
+}
+type Conn = Awaited<ReturnType<typeof connect>>;
+
+async function hello(c: Conn, team: string, who: Id, extra: object = {}) {
+  c.send({ type: "hello", device: who.device, sign: who.sign, sig: await who.signText(helloText(team, c.nonce)), ...extra });
 }
 
-async function join(device: string, team = "team-a") {
+/** Tạo team: who là admin. */
+async function create(team: string, who: Id) {
   const c = await connect(team);
-  await c.next("challenge");
-  c.send({ type: "hello", device, name: device.toUpperCase(), token: "test-token" });
+  await hello(c, team, who, { create: await memberRecord(team, who, who) });
   await c.next("welcome");
   return c;
+}
+
+/** Mời + xin vào + admin duyệt. Trả về kết nối của người mới. */
+async function invite(team: string, admin: Id, adminConn: Conn, who: Id) {
+  const secret = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  adminConn.send({ type: "invite.create", hash: await sha256hex(secret), exp: Date.now() + 3600_000 });
+  await adminConn.next("invite.ok");
+  const c = await connect(team);
+  await hello(c, team, who, { invite: secret, join: { name: who.name, agree: who.agree } });
+  await c.next("pending");
+  await adminConn.next("join.request", (f) => f.device === who.device);
+  adminConn.send({ type: "member.add", member: await memberRecord(team, who, admin) });
+  await c.next("welcome");
+  return { conn: c, secret };
 }
 
 describe("route", () => {
@@ -52,87 +79,189 @@ describe("route", () => {
     expect(res.status).toBe(404);
   });
   it("426 khi không phải websocket", async () => {
-    const res = await SELF.fetch("https://relay.test/team/team-a");
-    expect(res.status).toBe(426);
+    expect((await SELF.fetch("https://relay.test/team/team-a")).status).toBe(426);
   });
 });
 
 describe("hello", () => {
-  it("token sai thì bị đóng", async () => {
-    const c = await connect();
-    await c.next("challenge");
-    c.send({ type: "hello", device: "mac1", name: "Mac", token: "nope" });
+  it("chữ ký sai thì bị đóng", async () => {
+    const a = await identity("A"), b = await identity("B");
+    const c = await connect("t-sig");
+    c.send({ type: "hello", device: a.device, sign: a.sign, sig: await b.signText(helloText("t-sig", c.nonce)) });
     expect((await c.next("error")).code).toBe("unauthorized");
     expect(await c.waitClosed()).toBe(4000);
   });
 
+  it("mã máy không khớp khoá thì bị đóng", async () => {
+    const a = await identity("A"), b = await identity("B");
+    const c = await connect("t-dev");
+    c.send({ type: "hello", device: b.device, sign: a.sign, sig: await a.signText(helloText("t-dev", c.nonce)) });
+    expect((await c.next("error")).code).toBe("unauthorized");
+  });
+
+  it("máy lạ không có lời mời thì bị đóng", async () => {
+    const a = await identity("A"), x = await identity("X");
+    await create("t-stranger", a);
+    const c = await connect("t-stranger");
+    await hello(c, "t-stranger", x, { join: { name: "X", agree: x.agree } });
+    expect((await c.next("error")).code).toBe("unauthorized");
+  });
+
+  it("không tạo được team đã có", async () => {
+    const a = await identity("A"), x = await identity("X");
+    await create("t-taken", a);
+    const c = await connect("t-taken");
+    await hello(c, "t-taken", x, { create: await memberRecord("t-taken", x, x) });
+    expect((await c.next("error")).code).toBe("team_exists");
+  });
+
   it("gửi msg trước hello thì bị đóng", async () => {
-    const c = await connect();
-    await c.next("challenge");
-    c.send({ type: "msg", id: "m1", body: "hi" });
+    const c = await connect("t-early");
+    c.send({ type: "invite.create", hash: "0".repeat(64), exp: 1 });
     expect((await c.next("error")).code).toBe("unauthorized");
   });
 
   it("gói rác thì bị đóng", async () => {
-    const c = await connect();
-    await c.next("challenge");
+    const c = await connect("t-junk");
     c.ws.send("{not json");
     expect((await c.next("error")).code).toBe("bad_frame");
   });
 });
 
-describe("presence", () => {
-  it("báo cho cả team khi có máy vào và ra", async () => {
-    const a = await join("mac-a", "team-p");
-    const b = await join("mac-b", "team-p");
-    const both = await a.next("presence", (f) => f.peers.length === 2);
-    expect(both.peers.map((p: any) => p.device).sort()).toEqual(["mac-a", "mac-b"]);
-
-    b.ws.close(1000, "bye");
-    const one = await a.next("presence", (f) => f.peers.length === 1);
-    expect(one.peers[0].device).toBe("mac-a");
+describe("mời và duyệt", () => {
+  it("admin duyệt thì người mới nhận danh sách thành viên", async () => {
+    const a = await identity("A"), b = await identity("B");
+    const ac = await create("t-join", a);
+    const { conn: bc } = await invite("t-join", a, ac, b);
+    const list = await bc.next("members", (f) => f.members.length === 2);
+    expect(list.members.map((m: Member) => m.device).sort()).toEqual([a.device, b.device].sort());
   });
 
-  it("cùng device nối lại thì kết nối cũ bị đóng", async () => {
-    const old = await join("mac-a", "team-r");
-    await join("mac-a", "team-r");
-    expect(await old.waitClosed()).toBe(4001);
+  it("mã mời chỉ dùng một lần", async () => {
+    const a = await identity("A"), b = await identity("B"), c = await identity("C");
+    const ac = await create("t-once", a);
+    const { secret } = await invite("t-once", a, ac, b);
+    const cc = await connect("t-once");
+    await hello(cc, "t-once", c, { invite: secret, join: { name: "C", agree: c.agree } });
+    expect((await cc.next("error")).code).toBe("invite_invalid");
+  });
+
+  it("mã mời hết hạn bị từ chối", async () => {
+    const a = await identity("A"), b = await identity("B");
+    const ac = await create("t-exp", a);
+    const secret = "ab".repeat(16);
+    ac.send({ type: "invite.create", hash: await sha256hex(secret), exp: Date.now() - 1 });
+    await ac.next("invite.ok");
+    const bc = await connect("t-exp");
+    await hello(bc, "t-exp", b, { invite: secret, join: { name: "B", agree: b.agree } });
+    expect((await bc.next("error")).code).toBe("invite_invalid");
+  });
+
+  it("admin đang offline vẫn thấy yêu cầu khi vào lại", async () => {
+    const a = await identity("A"), b = await identity("B");
+    const ac = await create("t-later", a);
+    const secret = "cd".repeat(16);
+    ac.send({ type: "invite.create", hash: await sha256hex(secret), exp: Date.now() + 60_000 });
+    await ac.next("invite.ok");
+    ac.ws.close(1000);
+    const bc = await connect("t-later");
+    await hello(bc, "t-later", b, { invite: secret, join: { name: "B", agree: b.agree } });
+    await bc.next("pending");
+    const ac2 = await connect("t-later");
+    await hello(ac2, "t-later", a);
+    expect((await ac2.next("join.request")).device).toBe(b.device);
+  });
+
+  it("bản ghi thành viên không có chữ ký admin bị từ chối", async () => {
+    const a = await identity("A"), b = await identity("B");
+    const ac = await create("t-forge", a);
+    const secret = "ef".repeat(16);
+    ac.send({ type: "invite.create", hash: await sha256hex(secret), exp: Date.now() + 60_000 });
+    await ac.next("invite.ok");
+    const bc = await connect("t-forge");
+    await hello(bc, "t-forge", b, { invite: secret, join: { name: "B", agree: b.agree } });
+    await ac.next("join.request");
+    ac.send({ type: "member.add", member: await memberRecord("t-forge", b, b) });
+    expect((await ac.next("error")).code).toBe("bad_member");
+  });
+
+  it("người không phải admin không mời được", async () => {
+    const a = await identity("A"), b = await identity("B");
+    const ac = await create("t-notadmin", a);
+    const { conn: bc } = await invite("t-notadmin", a, ac, b);
+    bc.send({ type: "invite.create", hash: "1".repeat(64), exp: Date.now() + 1000 });
+    expect((await bc.next("error")).code).toBe("not_admin");
+  });
+
+  it("admin từ chối thì người xin bị đóng", async () => {
+    const a = await identity("A"), b = await identity("B");
+    const ac = await create("t-deny", a);
+    const secret = "12".repeat(16);
+    ac.send({ type: "invite.create", hash: await sha256hex(secret), exp: Date.now() + 60_000 });
+    await ac.next("invite.ok");
+    const bc = await connect("t-deny");
+    await hello(bc, "t-deny", b, { invite: secret, join: { name: "B", agree: b.agree } });
+    await ac.next("join.request");
+    ac.send({ type: "join.deny", device: b.device });
+    expect((await bc.next("error")).code).toBe("denied");
   });
 });
 
-describe("msg", () => {
-  it("không có to: tới cả team trừ người gửi", async () => {
-    const a = await join("a", "team-m1");
-    const b = await join("b", "team-m1");
-    const c = await join("c", "team-m1");
-    a.send({ type: "msg", id: "m1", body: { text: "chào" } });
-    const sent = await a.next("sent");
-    expect(sent.delivered.sort()).toEqual(["b", "c"]);
-    for (const peer of [b, c]) {
-      const got = await peer.next("msg");
-      expect(got).toMatchObject({ id: "m1", from: "a", body: { text: "chào" } });
-      expect(typeof got.ts).toBe("number");
-    }
-    expect(a.inbox.some((f) => f.type === "msg")).toBe(false);
+describe("tin nhắn và thành viên", () => {
+  async function envFor(team: string, from: Id, to: Id[], id: string) {
+    const keys = Object.fromEntries(to.map((t) => [t.device, b64.encode(new Uint8Array(48))]));
+    const e = { id, from: from.device, ts: Date.now(), box: b64.encode(new Uint8Array(40)), keys };
+    return { ...e, sig: await from.signText(envelopeText(team, e)) };
+  }
+
+  it("chỉ tới máy có khoá trong keys", async () => {
+    const a = await identity("A"), b = await identity("B"), c = await identity("C");
+    const ac = await create("t-msg", a);
+    const { conn: bc } = await invite("t-msg", a, ac, b);
+    const { conn: cc } = await invite("t-msg", a, ac, c);
+    ac.send({ type: "msg", env: await envFor("t-msg", a, [c], "m1") });
+    expect((await ac.next("sent", (f) => f.id === "m1")).delivered).toEqual([c.device]);
+    expect((await cc.next("msg")).env.id).toBe("m1");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(bc.inbox.some((f) => f.type === "msg")).toBe(false);
   });
 
-  it("có to: chỉ tới đúng người", async () => {
-    const a = await join("a", "team-m2");
-    const b = await join("b", "team-m2");
-    const c = await join("c", "team-m2");
-    a.send({ type: "msg", id: "m2", to: ["c"], body: "riêng" });
-    expect((await a.next("sent")).delivered).toEqual(["c"]);
-    expect((await c.next("msg")).body).toBe("riêng");
-    await new Promise((r) => setTimeout(r, 100));
-    expect(b.inbox.some((f) => f.type === "msg")).toBe(false);
+  it("giả người gửi thì bị đóng", async () => {
+    const a = await identity("A"), b = await identity("B");
+    const ac = await create("t-spoof", a);
+    const { conn: bc } = await invite("t-spoof", a, ac, b);
+    bc.send({ type: "msg", env: await envFor("t-spoof", a, [a], "m2") });
+    expect((await bc.next("error")).code).toBe("bad_sender");
   });
 
-  it("team khác không nhận được", async () => {
-    const a = await join("a", "team-x1");
-    const other = await join("b", "team-x2");
-    a.send({ type: "msg", id: "m3", body: "x" });
-    expect((await a.next("sent")).delivered).toEqual([]);
-    await new Promise((r) => setTimeout(r, 100));
-    expect(other.inbox.some((f) => f.type === "msg")).toBe(false);
+  it("presence chỉ có thành viên, cập nhật khi vào ra", async () => {
+    const a = await identity("A"), b = await identity("B");
+    const ac = await create("t-pres", a);
+    const { conn: bc } = await invite("t-pres", a, ac, b);
+    await ac.next("presence", (f) => f.online.length === 2);
+    bc.ws.close(1000);
+    expect((await ac.next("presence", (f) => f.online.length === 1)).online).toEqual([a.device]);
+  });
+
+  it("cùng máy nối lại thì kết nối cũ bị đóng", async () => {
+    const a = await identity("A");
+    const old = await create("t-replace", a);
+    const c = await connect("t-replace");
+    await hello(c, "t-replace", a);
+    await c.next("welcome");
+    expect(await old.waitClosed()).toBe(4001);
+  });
+
+  it("admin gỡ thành viên: máy đó bị đóng, người khác nhận removed", async () => {
+    const a = await identity("A"), b = await identity("B"), c = await identity("C");
+    const ac = await create("t-rm", a);
+    const { conn: bc } = await invite("t-rm", a, ac, b);
+    const { conn: cc } = await invite("t-rm", a, ac, c);
+    const r = { device: b.device, ts: Date.now() };
+    ac.send({ type: "member.remove", removal: { ...r, sig: await a.signText(removalText("t-rm", r)) } });
+    expect(await bc.waitClosed()).toBe(4002);
+    expect((await cc.next("removed")).removal.device).toBe(b.device);
+    const list = await cc.next("members", (f) => f.members.length === 2);
+    expect(list.members.some((m: Member) => m.device === b.device)).toBe(false);
   });
 });

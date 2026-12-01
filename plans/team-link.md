@@ -258,6 +258,14 @@ Roost: repo chưa có test target. Thêm một self-test debug cho `TeamCrypto` 
 5. Production: owner tự `wrangler deploy` Worker chính và phát hành bản Roost mới (`scripts/make-dmg.sh`, `bump-cask.sh`). Agent không deploy.
 6. Theo dõi 1–2 tuần: log lỗi kết nối trên Cloudflare, phản hồi của team.
 
+## Ghi chú khi làm (lệch so với thiết kế ban đầu)
+
+- Bước 3: chỉ có **một admin là người tạo team** (mời, duyệt, gỡ). Mất máy admin thì team không mời hay duyệt thêm được; cần tạo team mới.
+- Bước 3: không tách `TeamStore.swift`; khoá nằm trong `TeamCrypto.swift` (`TeamIdentity`), cấu hình team trong `TeamLink.swift`.
+- Bước 3: người xin vào gửi bí mật của mã mời, server chỉ lưu SHA-256 của nó. Server định tuyến tin theo các máy có khoá trong phong bì (không còn trường `to`).
+- Bước 3: thẻ có hành động có lớp chặn click trong suốt (`AlertClickShield`), áp dụng cho mọi thẻ, để cú bấm không rơi xuống app bên dưới.
+- Script thử là `scripts/demo-team.mjs` (Node, cùng mật mã), `demo-team.sh` chỉ gọi nó.
+
 ## References
 - `docs/PORTAL.md` (ghép đôi và lưu file, mô hình gần giống)
 - Cloudflare Durable Objects: WebSocket Hibernation API
