@@ -797,4 +797,7 @@ EN = [
     "5d 2h left",
     "18m",
     "none",
+    "TeamLink keeps encrypted chat history on your Mac. Admins can share recent team messages when approving a new member.",
+    "A new TeamLink invite code works for multiple people for 24 hours.",
+    "Selecting a private chat opens its own conversation and draft.",
 ]
