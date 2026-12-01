@@ -45,11 +45,9 @@ struct HeaderStatusPill: View {
             HStack(spacing: 0) {
                 if showsUsage {
                     Button { withAnimation(.easeOut(duration: 0.18)) { api.panelOpen.toggle() } } label: {
-                        HStack(spacing: 7) {
-                            segment(.fiveHour, p)
-                            segment(.sevenDay, p)
-                        }
-                        .padding(.horizontal, 7)
+                        // Một icon cho hàng tab gọn, chừa chỗ cạnh notch máy.
+                        compactGauge(p)
+                        .padding(.horizontal, 6)
                         .frame(height: 22)
                         .contentShape(Rectangle())
                     }
@@ -87,24 +85,32 @@ struct HeaderStatusPill: View {
         }
     }
 
-    @ViewBuilder private func segment(_ w: ClaudeUsage.Window, _ p: HeaderPalette) -> some View {
-        HStack(spacing: 4) {
-            if let l = usage.limit(w) {
-                let pct = Int((ClaudeUsage.fraction(l, show: extras.usageShow) * 100).rounded())
-                UsageGauge(limit: l, style: .ring, show: extras.usageShow, size: 11, lineWidth: 2, track: p.track)
-                Text(w.short).font(.ui(10, weight: .medium)).foregroundStyle(p.secondary)
-                Text("\(pct)%").font(.ui(11, weight: .bold).monospacedDigit()).foregroundStyle(ClaudeUsage.color(l))
-            } else {
-                Circle().stroke(p.track, lineWidth: 2).frame(width: 11, height: 11)
-                Text(w.short).font(.ui(10, weight: .medium)).foregroundStyle(p.secondary)
-                Text("--").font(.ui(11, weight: .bold)).foregroundStyle(p.secondary)
-            }
-        }
+    /// Giới hạn đã dùng nhiều hơn trong 5h / 7d.
+    private var tighter: ClaudeUsage.Limit? {
+        let a = usage.limit(.fiveHour), b = usage.limit(.sevenDay)
+        guard let a, let b else { return a ?? b }
+        return b.usedPercent > a.usedPercent ? b : a
+    }
+
+    /// Icon đồng hồ đo: kim theo giới hạn căng hơn, màu xanh / vàng / đỏ; số cụ thể ở tooltip.
+    @ViewBuilder private func compactGauge(_ p: HeaderPalette) -> some View {
+        let l = tighter
+        let used = l?.usedPercent ?? 0
+        let needle = used >= 90 ? "100" : used >= 60 ? "67" : used >= 40 ? "50" : used >= 15 ? "33" : "0"
+        Image(systemName: "gauge.with.dots.needle.\(needle)percent")
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(l.map { ClaudeUsage.color($0) } ?? p.secondary)
+            .frame(width: 18, height: 18)
     }
 
     private var helpText: String {
         let what = extras.usageShow == .used ? L("đã dùng", "used") : L("còn lại", "left")
-        return L("Mức dùng Claude (phần \(what)). Bấm để xem chi tiết.", "Claude usage (\(what)). Click for details.")
+        func pct(_ w: ClaudeUsage.Window) -> String {
+            guard let l = usage.limit(w) else { return "--" }
+            return "\(Int((ClaudeUsage.fraction(l, show: extras.usageShow) * 100).rounded()))%"
+        }
+        let nums = "5h \(pct(.fiveHour)), 7d \(pct(.sevenDay))"
+        return L("Mức dùng Claude (phần \(what)): \(nums). Bấm để xem chi tiết.", "Claude usage (\(what)): \(nums). Click for details.")
     }
 }
 
