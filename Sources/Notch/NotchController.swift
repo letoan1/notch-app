@@ -220,6 +220,7 @@ final class NotchController {
         }
         media.start()
         LyricsStore.shared.bind(media)
+        SleepTimer.shared.bind(media)
         permissions.start()
         battery.onPlugIn = { [weak self] status in
             MainActor.assumeIsolated {
