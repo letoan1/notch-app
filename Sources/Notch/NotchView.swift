@@ -747,23 +747,28 @@ struct PlayerView: View {
                 }
 
             VStack(alignment: .leading, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(track.title)
-                        .font(.ui(17, weight: .bold))
-                        .foregroundStyle(.white)
-                    HStack(spacing: 8) {
-                        Text(track.artist)
-                            .font(.ui(14))
-                            .foregroundStyle(.white.opacity(0.6))
-                        if track.isPlaying {
-                            EqualizerBars(active: true, color: media.accent)
-                                .frame(width: 16, height: 14)
+                HStack(alignment: .top, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(track.title)
+                            .font(.ui(17, weight: .bold))
+                            .foregroundStyle(.white)
+                        HStack(spacing: 8) {
+                            Text(track.artist)
+                                .font(.ui(14))
+                                .foregroundStyle(.white.opacity(0.6))
+                            if track.isPlaying {
+                                EqualizerBars(active: true, color: media.accent)
+                                    .frame(width: 16, height: 14)
+                            }
                         }
                     }
+                    .lineLimit(1)
+                    .contentShape(Rectangle())
+                    .onTapGesture { media.openPlayer() }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Hẹn giờ tắt nhạc.
+                    SleepTimerButton().padding(.top, -2)
                 }
-                .lineLimit(1)
-                .contentShape(Rectangle())
-                .onTapGesture { media.openPlayer() }
 
                 ProgressRow(track: track, accent: media.accent, seek: media.seek)
 
