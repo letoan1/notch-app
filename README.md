@@ -101,7 +101,7 @@ Khi Claude Code xin chạy lệnh, sửa file hay hỏi một câu, notch tự m
 
 ### TeamLink: gõ cửa notch của đồng đội
 
-Nhắn một dòng, gửi file (tối đa 90 MB) hay gõ cửa người ở thành phố khác: tin hiện ngay trên notch của họ. Thẻ gõ cửa màu vàng có nút trả lời nhanh, máy đang tắt thì server giữ tin 7 ngày. Mọi tin và file được mã hoá đầu cuối (Ed25519, X25519, ChaChaPoly); server relay chỉ chuyển gói. Bạn tự dựng server trên Cloudflare trong vài phút, mời đồng đội bằng mã dùng một lần và duyệt sau khi đối chiếu vân tay. Hướng dẫn và giao thức: [docs/TEAM-LINK.md](docs/TEAM-LINK.md).
+Nhắn một dòng, gửi file (tối đa 90 MB) hay gõ cửa người ở thành phố khác: tin hiện ngay trên notch của họ. Thẻ gõ cửa màu vàng có nút trả lời nhanh, máy đang tắt thì server giữ tin 7 ngày. Mọi tin và file được mã hoá đầu cuối (Ed25519, X25519, ChaChaPoly); server relay chỉ chuyển gói. Bạn tự dựng server trên Cloudflare trong vài phút, gửi chung một mã mời cho nhiều đồng đội và duyệt từng yêu cầu sau khi đối chiếu vân tay. Hướng dẫn và giao thức: [docs/TEAM-LINK.md](docs/TEAM-LINK.md).
 
 ### Nhạc, lịch và mọi thứ liếc là thấy
 

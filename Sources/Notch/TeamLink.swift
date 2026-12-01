@@ -264,7 +264,7 @@ final class TeamLink: ObservableObject {
             retryDelay = 2
             schedulePing()
         case "pending":
-            // Mã mời đã dùng; lần nối sau chỉ cần chờ duyệt.
+            // Server đã lưu yêu cầu; lần nối sau chỉ cần chờ duyệt.
             inviteSecret = nil
             state = .waiting
         case "members":
@@ -462,7 +462,7 @@ final class TeamLink: ObservableObject {
 
     // MARK: Admin
 
-    /// Tạo mã mời dùng một lần, hết hạn sau 24 giờ.
+    /// Tạo mã mời hết hạn sau 24 giờ.
     func makeInvite() {
         guard isAdmin, state == .online else { return }
         let secret = TeamInvite.newSecret()

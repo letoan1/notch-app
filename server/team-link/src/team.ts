@@ -19,6 +19,8 @@ type Attachment =
   | { state: "member"; device: string };
 
 type JoinRequest = { device: string; name: string; sign: string; agree: string; ts: number };
+// Mã cũ lưu hạn dùng dưới dạng số và chỉ dùng một lần.
+type Invite = number | { exp: number };
 type Queued = { ts: number; env: Envelope };
 type Upload = { blob: string; size: number; exp: number };
 
@@ -110,7 +112,7 @@ export class Team extends DurableObject<Env> {
       case "invite.create": {
         if (!isRoot) return this.reject(ws, "not_admin");
         const exp = Math.min(f.exp, Date.now() + INVITE_TTL);
-        await this.ctx.storage.put(`invite:${f.hash}`, exp);
+        await this.ctx.storage.put(`invite:${f.hash}`, { exp } satisfies Invite);
         ws.send(frame({ v: 1, type: "invite.ok", hash: f.hash }));
         return;
       }
@@ -196,11 +198,16 @@ export class Team extends DurableObject<Env> {
     let request = await this.ctx.storage.get<JoinRequest>(`join:${f.device}`);
     if (f.invite) {
       const key = `invite:${await sha256hex(f.invite)}`;
-      const exp = await this.ctx.storage.get<number>(key);
-      if (!exp || exp < Date.now()) return this.reject(ws, "invite_invalid");
-      await this.ctx.storage.delete(key);
-      request = { device: f.device, name: f.join.name, sign: f.sign, agree: f.join.agree, ts: Date.now() };
-      await this.ctx.storage.put(`join:${f.device}`, request);
+      const join = { device: f.device, name: f.join.name, sign: f.sign, agree: f.join.agree, ts: Date.now() };
+      request = await this.ctx.storage.transaction(async (txn) => {
+        const invite = await txn.get<Invite>(key);
+        const exp = typeof invite === "number" ? invite : invite?.exp;
+        if (exp === undefined || exp <= Date.now()) return undefined;
+        if (typeof invite === "number") await txn.delete(key);
+        await txn.put(`join:${f.device}`, join);
+        return join;
+      });
+      if (!request) return this.reject(ws, "invite_invalid");
     } else if (!request || request.sign !== f.sign) {
       return this.reject(ws, "unauthorized");
     }

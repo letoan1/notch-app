@@ -7,7 +7,7 @@ Plan và lý do thiết kế: `plans/team-link.md`.
 ## Dùng
 
 - **Tạo team:** Cài đặt › TeamLink › Tạo team mới, nhập server (`wss://…`) và mã team. Máy này thành admin.
-- **Mời:** admin bấm Tạo mã mời, gửi chuỗi `roost-team:…` cho người cần vào. Mã dùng một lần, hết hạn sau 24 giờ.
+- **Mời:** admin bấm Tạo mã mời và có thể gửi cùng chuỗi `roost-team:…` cho nhiều người. Mã hết hạn sau 24 giờ. Mã tạo trước khi cập nhật relay vẫn dùng một lần.
 - **Vào team:** dán mã vào Cài đặt › TeamLink › Vào team bằng mã mời. Notch hiện vân tay của máy; đọc cho admin.
 - **Duyệt:** admin thấy thẻ "X muốn vào team" kèm vân tay, đối chiếu rồi bấm Duyệt (trên notch hoặc trong Cài đặt).
 - **Gửi:** mở màn TeamLink (nút TeamLink trong Bố cục notch, hoặc bấm vào thẻ tin). Chọn "Cả team" hoặc một người, gõ rồi Enter. Nút kẹp giấy gửi file (tối đa 90 MB). Chọn một người thì có nút gõ cửa: thẻ vàng nổi hơn, ở 20 giây, người nhận có nút trả lời nhanh.

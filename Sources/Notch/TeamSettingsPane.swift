@@ -43,8 +43,8 @@ struct TeamSettingsPane: View {
 
     @ViewBuilder private var startSections: some View {
         SSection(L("Vào team bằng mã mời", "Join with an invite code"),
-                 note: L("Admin của team tạo mã trong Cài đặt TeamLink của họ. Mã dùng một lần, hết hạn sau 24 giờ.",
-                         "The team's admin creates a code in their TeamLink settings. Each code works once and expires after 24 hours.")) {
+                 note: L("Xin mã mời từ admin. Mã hết hạn sau 24 giờ và admin duyệt từng yêu cầu.",
+                         "Ask your admin for an invite code. Codes expire after 24 hours, and the admin reviews each request.")) {
             SRow("ticket", L("Mã mời", "Invite code"), divider: false) {
                 HStack(spacing: 6) {
                     STextField("roost-team:…", text: code.projectedValue, width: 220)
@@ -86,15 +86,15 @@ struct TeamSettingsPane: View {
     @ViewBuilder private var teamSection: some View {
         if team.isAdmin {
             SSection(L("Mời thành viên", "Invite"),
-                     note: L("Gửi mã cho người cần vào (Slack, tin nhắn…). Họ dán vào Cài đặt TeamLink, bạn duyệt trên notch sau khi đối chiếu vân tay.",
-                             "Send the code to the person (Slack, a message…). They paste it in their TeamLink settings, and you approve on the notch after checking their fingerprint.")) {
+                     note: L("Bạn có thể gửi cùng một mã cho nhiều người. Duyệt từng yêu cầu trên notch sau khi đối chiếu vân tay của máy.",
+                             "You can share one code with several people. Check each Mac’s fingerprint before approving its request on the notch.")) {
                 SRow("ticket", L("Mã mời", "Invite code"),
-                     detail: team.lastInvite == nil ? L("Dùng một lần, hết hạn sau 24 giờ.", "Works once, expires after 24 hours.") : nil,
+                     detail: L("Hết hạn sau 24 giờ.", "Expires after 24 hours."),
                      divider: !team.joinRequests.isEmpty) {
-                    if let inv = team.lastInvite {
-                        HStack(spacing: 6) {
+                    HStack(spacing: 6) {
+                        if let inv = team.lastInvite {
                             Text(inv).font(.system(size: 10, design: .monospaced)).lineLimit(1).truncationMode(.middle)
-                                .frame(width: 200).textSelection(.enabled)
+                                .frame(width: 160).textSelection(.enabled)
                             Button(copied.wrappedValue ? L("Đã chép", "Copied") : L("Chép", "Copy")) {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(inv, forType: .string)
@@ -102,10 +102,12 @@ struct TeamSettingsPane: View {
                             }
                             .buttonStyle(SButtonStyle(.secondary))
                         }
-                    } else {
-                        Button(L("Tạo mã mời", "Create invite")) { copied.wrappedValue = false; team.makeInvite() }
-                            .buttonStyle(SButtonStyle(.primary))
-                            .disabled(team.state != .online)
+                        Button(team.lastInvite == nil ? L("Tạo mã mời", "Create invite") : L("Tạo mã mới", "Create new code")) {
+                            copied.wrappedValue = false
+                            team.makeInvite()
+                        }
+                        .buttonStyle(SButtonStyle(.primary))
+                        .disabled(team.state != .online)
                     }
                 }
                 ForEach(team.joinRequests) { req in
@@ -138,7 +140,7 @@ struct TeamSettingsPane: View {
         SSection(L("Rời team", "Leave team"),
                  note: team.isAdmin
                     ? L("Bạn là admin: rời team thì không còn ai mời hay duyệt được nữa.", "You're the admin: if you leave, no one can invite or approve anymore.")
-                    : L("Xoá team khỏi máy này. Muốn vào lại thì cần mã mời mới.", "Removes the team from this Mac. You'll need a new invite to rejoin.")) {
+                    : L("Xoá team khỏi máy này.", "Removes the team from this Mac.")) {
             SRow("rectangle.portrait.and.arrow.right", L("Rời team \(team.teamID)", "Leave \(team.teamID)"), divider: false) {
                 Button(L("Rời team", "Leave")) { team.leaveTeam() }.buttonStyle(SButtonStyle(.secondary))
             }

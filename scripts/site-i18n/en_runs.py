@@ -640,7 +640,7 @@ EN = [
     "Your server, your keys",
     "Set up your own relay on Cloudflare in minutes. It only passes packets along and can’t read messages or files.",
     "Join with an invite code",
-    "Each code works once, and the admin checks the Mac’s fingerprint before approving.",
+    "An invite code works for multiple people for 24 hours. The admin checks each Mac’s fingerprint before approving.",
     "How to set up a server, and the protocol →",
     "Minh is knocking",
     "Quick 5 minute meeting?",

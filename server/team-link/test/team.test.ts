@@ -1,4 +1,5 @@
-import { SELF } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { runInDurableObject, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { b64, deviceID, envelopeText, helloText, memberText, removalText, sha256hex, type Member } from "../src/protocol";
 
@@ -137,12 +138,46 @@ describe("mời và duyệt", () => {
     expect(list.members.map((m: Member) => m.device).sort()).toEqual([a.device, b.device].sort());
   });
 
-  it("mã mời chỉ dùng một lần", async () => {
+  it("hai máy dùng cùng mã mời và được admin duyệt riêng", async () => {
+    const team = "t-shared-invite";
     const a = await identity("A"), b = await identity("B"), c = await identity("C");
-    const ac = await create("t-once", a);
-    const { secret } = await invite("t-once", a, ac, b);
-    const cc = await connect("t-once");
-    await hello(cc, "t-once", c, { invite: secret, join: { name: "C", agree: c.agree } });
+    const ac = await create(team, a);
+    const secret = "ab".repeat(16);
+    ac.send({ type: "invite.create", hash: await sha256hex(secret), exp: Date.now() + 60_000 });
+    await ac.next("invite.ok");
+    const bc = await connect(team), cc = await connect(team);
+    await Promise.all([
+      hello(bc, team, b, { invite: secret, join: { name: b.name, agree: b.agree } }),
+      hello(cc, team, c, { invite: secret, join: { name: c.name, agree: c.agree } }),
+    ]);
+    await bc.next("pending");
+    await cc.next("pending");
+    await ac.next("join.request", (f) => f.device === b.device);
+    await ac.next("join.request", (f) => f.device === c.device);
+
+    ac.send({ type: "member.add", member: await memberRecord(team, b, a) });
+    await bc.next("welcome");
+    expect((await ac.next("members", (f) => f.members.length === 2)).members.map((m: Member) => m.device))
+      .not.toContain(c.device);
+    ac.send({ type: "member.add", member: await memberRecord(team, c, a) });
+    await cc.next("welcome");
+    expect((await cc.next("members", (f) => f.members.length === 3)).members.map((m: Member) => m.device).sort())
+      .toEqual([a.device, b.device, c.device].sort());
+  });
+
+  it("mã mời tạo trước khi cập nhật relay vẫn chỉ dùng một lần", async () => {
+    const team = "t-once";
+    const a = await identity("A"), b = await identity("B"), c = await identity("C");
+    const ac = await create(team, a);
+    const secret = "ac".repeat(16);
+    const key = `invite:${await sha256hex(secret)}`;
+    const { TEAM } = env as { TEAM: DurableObjectNamespace };
+    await runInDurableObject(TEAM.get(TEAM.idFromName(team)), (_, ctx) => ctx.storage.put(key, Date.now() + 60_000));
+    const bc = await connect(team), cc = await connect(team);
+    await hello(bc, team, b, { invite: secret, join: { name: b.name, agree: b.agree } });
+    await bc.next("pending");
+    await ac.next("join.request", (f) => f.device === b.device);
+    await hello(cc, team, c, { invite: secret, join: { name: c.name, agree: c.agree } });
     expect((await cc.next("error")).code).toBe("invite_invalid");
   });
 
