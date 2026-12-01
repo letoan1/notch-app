@@ -19,6 +19,15 @@ Nút dưới ô hỏi không còn cố định: mỗi nút là một kỹ năng 
 - Kỹ năng có mô hình riêng thì cả cuộc trò chuyện đó dùng mô hình ấy; đổi sang kỹ năng khác mô hình thì bắt đầu lượt mới (khối thinking không dùng chéo mô hình).
 - Lưu ở UserDefaults `rai.skills.v1` (JSON). Thẻ "Tóm tắt" trong TeamLink vẫn dùng việc tóm tắt có sẵn, không theo kỹ năng.
 
+## Trí nhớ
+
+Rái nhớ những điều bạn dặn để dùng lại sau, kể cả khi đã đóng notch hay khởi động lại app.
+
+- Gõ `nhớ: …` (hoặc `remember: …`) trong ô hỏi để lưu, `quên: …` (`forget: …`) để xoá các ghi chú chứa cụm từ đó (không phân biệt dấu). Hai lệnh này chạy trên máy, không gọi API.
+- **Rái tự ghi nhớ** (Cài đặt › Trợ lý Rái › Rái nhớ, mặc định bật): system prompt dặn Claude thêm `<remember>…</remember>` ở cuối câu trả lời khi bạn kể điều đáng nhớ lâu (sở thích, tên người, hạn chót, đồ để ở đâu); không bao giờ cho mật khẩu, key, số thẻ. App cắt thẻ đó khỏi phần hiện ra (cả khi đang stream), lưu lại và hiện dòng "Rái đã nhớ: …" dưới câu trả lời.
+- Gửi kèm: khối `<memory>` trong system prompt của lượt đầu mỗi cuộc trò chuyện (kèm ngày hôm nay). Dưới 25 ghi chú và 3.000 ký tự thì gửi hết; nhiều hơn thì chỉ gửi tối đa 15 ghi chú có từ trùng với câu hỏi (bỏ dấu, bỏ từ quá phổ biến), ưu tiên trùng nhiều rồi mới hơn. Kỹ năng và trò chuyện trong nhà Rái cũng dùng trí nhớ này.
+- Lưu ở `~/Library/Application Support/Roost/rai-memory.json`, tối đa 300 ghi chú, mỗi ghi chú 400 ký tự, trùng (sau khi bỏ dấu) thì không lưu lại. Xem, thêm, xoá từng cái hoặc xoá hết ở Cài đặt.
+
 ## Tra nhanh
 
 - Chọn một từ, cụm từ hay thuật ngữ rồi bấm phím tắt tra nhanh (mặc định ⌃⌥D, đổi trong Cài đặt › Trợ lý Rái). Notch không mở: một thẻ thả xuống dưới notch, hiện "Rái đang tra…" rồi nghĩa ngắn (tối đa khoảng 40 chữ), tự tắt sau 10 giây, rê chuột lên thì giữ.

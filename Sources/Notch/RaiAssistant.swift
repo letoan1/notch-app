@@ -163,6 +163,10 @@ final class RaiAssistant: ObservableObject {
     /// Các lượt hỏi trước trong cùng cuộc trò chuyện (hiện thu gọn phía trên lượt đang hỏi).
     @Published private(set) var earlier: [RaiTurn] = []
     @Published private(set) var answer = ""
+    /// Điều Rái vừa ghi nhớ trong lượt này (hiện một dòng dưới câu trả lời).
+    @Published private(set) var remembered: [String] = []
+    /// Câu trả lời thô (còn thẻ <remember>); `answer` là phần hiện ra.
+    private var raw = ""
     @Published private(set) var phase: Phase = .idle
     /// Tăng mỗi lần mở: ô nhập lấy lại focus.
     @Published private(set) var focusToken = 0
@@ -263,6 +267,8 @@ final class RaiAssistant: ObservableObject {
         earlier = []
         asked = ""
         answer = ""
+        raw = ""
+        remembered = []
         phase = .idle
         input = ""
     }
@@ -317,6 +323,7 @@ final class RaiAssistant: ObservableObject {
         switch task {
         case .ask:
             guard !typed.isEmpty else { return }
+            if let cmd = RaiMemory.command(typed) { runMemory(cmd, label: typed); return }
             label = typed
             if let source, messages.isEmpty {
                 prompt = "\(typed)\n\n<selected_text>\n\(source)\n</selected_text>"
@@ -330,6 +337,28 @@ final class RaiAssistant: ObservableObject {
             if !messages.isEmpty, source == nil { messages = [] }
         }
         submit(label: label, prompt: prompt)
+    }
+
+    /// "nhớ: …" / "quên: …": làm ngay trên máy, không gọi API, không vào lịch sử trò chuyện.
+    private func runMemory(_ cmd: RaiMemory.Command, label: String) {
+        if phase == .done, !asked.isEmpty { earlier.append(RaiTurn(asked: asked, answer: answer)) }
+        asked = label
+        input = ""
+        raw = ""
+        remembered = []
+        switch cmd {
+        case .remember(let fact):
+            if let note = RaiMemory.shared.add(fact) {
+                answer = L("Rái nhớ rồi: \(note.text)", "Got it, Rái will remember: \(note.text)")
+            } else {
+                answer = L("Nhớ gì nào? Gõ \"nhớ: \" rồi điều cần nhớ.", "Remember what? Type \"remember: \" followed by the fact.")
+            }
+        case .forget(let phrase):
+            let n = RaiMemory.shared.forget(matching: phrase)
+            answer = n == 0 ? L("Rái không nhớ gì khớp với \"\(phrase)\".", "Rái has nothing matching \"\(phrase)\".")
+                : L("Rái đã quên \(n) điều.", "Rái forgot \(n) note(s).")
+        }
+        phase = .done
     }
 
     /// Chạy một kỹ năng lên đoạn chọn (không có thì lên chữ vừa gõ; có cả hai thì chữ gõ là lời dặn thêm).
@@ -358,10 +387,12 @@ final class RaiAssistant: ObservableObject {
         } else if phase == .done, !asked.isEmpty {
             earlier.append(RaiTurn(asked: asked, answer: answer))
         }
-        if messages.isEmpty { system = Self.systemPrompt() }
+        if messages.isEmpty { system = Self.systemPrompt() + "\n\n" + RaiMemory.shared.instructions(for: prompt) }
         messages.append(["role": "user", "content": prompt])
         asked = label
         answer = ""
+        raw = ""
+        remembered = []
         input = ""
         phase = .waiting
         request = Task { await run() }
@@ -490,7 +521,8 @@ final class RaiAssistant: ObservableObject {
                     case "text_delta":
                         let t = d["text"] as? String ?? ""
                         blocks[i]["text"] = (blocks[i]["text"] as? String ?? "") + t
-                        answer += t
+                        raw += t
+                        answer = RaiMemory.visible(raw)
                         if phase != .streaming { phase = .streaming }
                     case "thinking_delta":
                         blocks[i]["thinking"] = (blocks[i]["thinking"] as? String ?? "") + (d["thinking"] as? String ?? "")
@@ -521,6 +553,9 @@ final class RaiAssistant: ObservableObject {
             return
         }
         messages.append(["role": "assistant", "content": Self.replayable(blocks)])
+        if RaiMemory.shared.autoRemember {
+            remembered = RaiMemory.extract(raw).compactMap { RaiMemory.shared.add($0, auto: true)?.text }
+        }
         if stop == "max_tokens" { answer += L("\n\n(Câu trả lời bị cắt vì quá dài.)", "\n\n(The answer was cut off for length.)") }
         phase = .done
         notifyIfClosed(failed: false)
@@ -674,6 +709,11 @@ struct RaiAssistantPanel: View {
                     }
                     .font(.ui(12))
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    if !rai.remembered.isEmpty {
+                        Label(L("Rái đã nhớ: ", "Rái remembered: ") + rai.remembered.joined(separator: "; "), systemImage: "brain")
+                            .font(.ui(10.5, weight: .medium)).foregroundStyle(Color(red: 1, green: 0.78, blue: 0.25).opacity(0.85))
+                            .help(L("Xem hoặc xoá ở Cài đặt › Trợ lý Rái › Rái nhớ.", "Review or delete in Settings › Rái assistant › Rái remembers."))
+                    }
                 }
             }
             // Hỏi tiếp: cuộn sẵn tới lượt mới nhất, kéo lên để xem các lượt trước.
@@ -863,6 +903,7 @@ struct RaiPane: View {
                 }
             }
             RaiSkillsSection()
+            RaiMemorySection()
         }
         .onAppear {
             // Đọc Keychain khi mở trang này, không lúc khởi động.

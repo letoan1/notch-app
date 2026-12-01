@@ -216,7 +216,11 @@ final class RaiCare: ObservableObject {
         line = nil
         let history = recent.map { "You: \($0.you)\nRái: \($0.rai)" }.joined(separator: "\n")
         let user = history.isEmpty ? t : "<recent_chat>\n\(history)\n</recent_chat>\n\n\(t)"
-        let system = chatPrompt()
+        var system = chatPrompt()
+        let memory = RaiMemory.shared.context(for: t)
+        if !memory.isEmpty {
+            system += "\n\nThe <memory> block holds things the user asked you to remember. Mention one only when it fits naturally.\n\(memory)"
+        }
         Task {
             let result = await RaiAPI.complete(system: system, user: user, maxTokens: 400)
             chatting = false
