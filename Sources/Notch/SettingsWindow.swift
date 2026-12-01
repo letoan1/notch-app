@@ -975,6 +975,7 @@ private struct KeepAwakePane: View {
 
 private struct PetPane: View {
     @ObservedObject var settings: SettingsStore
+    @ObservedObject var rai = RaiAssistant.shared
 
     private var pets: [(Theme, String, String)] {
         [(.standard, "🦊", L("Cáo nhỏ", "Little fox")),
@@ -989,28 +990,67 @@ private struct PetPane: View {
                      note: L("Thú cưng nhún theo nhạc, ngủ gật khi máy rảnh, nhìn theo con trỏ và đeo tai nghe khi bạn dùng tai nghe.",
                              "The pet dances to music, dozes when the Mac is idle, follows the pointer and wears headphones when you do.")) {
                 SToggleRow(icon: "pawprint", title: L("Thú cưng trên notch", "Notch pet"),
-                           detail: L("Mỗi giao diện có một thú cưng riêng.", "Each theme has its own pet."),
+                           detail: L("Mỗi giao diện có một thú cưng riêng, hoặc chọn Rái cho mọi giao diện.",
+                                     "Each theme has its own pet, or pick Rái for every theme."),
                            divider: false, isOn: $settings.showPet)
                 SBlock {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 10) {
                         ForEach(pets, id: \.0) { theme, emoji, name in
-                            VStack(spacing: 6) {
-                                Text(emoji).font(.system(size: 30))
-                                Text(name).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                                Text(theme.title).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
+                            let current = settings.theme == theme
+                            card(selected: current && settings.petCharacter == .theme, enabled: current,
+                                 name: name, sub: theme.title) {
+                                Text(emoji).font(.system(size: 30)).frame(height: 36)
                             }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(settings.theme == theme ? SUI.accent.opacity(0.12) : Color.primary.opacity(0.03)))
-                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(settings.theme == theme ? SUI.accent : .clear, lineWidth: 1.5))
+                            .onTapGesture { if current { settings.petCharacter = .theme } }
+                            .help(current ? L("Dùng thú cưng của giao diện này", "Use this theme's pet")
+                                          : L("Đổi sang giao diện \(theme.title) để dùng", "Switch to the \(theme.title) theme to use it"))
                         }
+                        card(selected: settings.petCharacter == .rai, enabled: true,
+                             name: "Rái", sub: L("Mọi giao diện", "Any theme")) {
+                            RaiView(pose: .sit, size: 36, animated: false)
+                        }
+                        .onTapGesture { settings.petCharacter = .rai }
+                        .help(L("Nuôi Rái trên notch: cho ăn, chơi, ru ngủ", "Raise Rái on the notch: feed, play, bedtime"))
                     }
                     .opacity(settings.showPet ? 1 : 0.5)
+                    .disabled(!settings.showPet)
                 }
             }
+            SSection(L("Rái làm thú cưng", "Rái as your pet"),
+                     note: L("Nuôi Rái như Tamagotchi: no, vui, sức giảm dần theo thời gian. Bấm vào Rái trên notch đang mở để vào nhà của Rái: cho ăn, chơi, ru ngủ. Cá để cho ăn kiếm từ việc thật: mỗi lượt Claude Code xong được 1 con (tối đa 8 mỗi ngày), mỗi ngày mở máy được 3 con. Chăm Rái thì Rái lớn dần và mở khoá khăn quàng, mũ. Có API key thì trò chuyện được với Rái.",
+                             "Raise Rái like a Tamagotchi: fullness, happiness and energy drop over time. Click Rái on the open notch to visit its home: feed, play, bedtime. Fish come from real work: each finished Claude Code turn earns one (up to 8 a day), plus 3 each day you use your Mac. Care for Rái and it grows up, unlocking a scarf and a hat. With an API key, you can chat with Rái.")) {
+                if !rai.hasKey {
+                    SRow("key", L("Chưa có API key", "No API key yet"),
+                         detail: L("Không có key vẫn nuôi Rái được, chỉ chưa trò chuyện được với Rái.", "Without a key you can still raise Rái, just not chat with it."), divider: false) {
+                        Button(L("Thêm key", "Add key")) { SettingsWindowController.shared.show(pane: "rai") }
+                            .buttonStyle(SButtonStyle(.primary))
+                    }
+                }
+                SToggleRow(icon: "text.bubble", title: L("Rái kể khi Claude Code xong việc", "Rái reports when Claude Code finishes"),
+                           detail: L("Lượt chạy từ 3 phút trở lên: Rái đọc cuối phiên, nhờ Haiku tóm một câu rồi hiện thẻ. Phần tóm tắt phiên gửi tới api.anthropic.com bằng key của bạn, tối đa 20 lần mỗi ngày.",
+                                     "Turns of 3 minutes or more: Rái reads the end of the session, has Haiku sum it up in one sentence and shows a card. The session digest goes to api.anthropic.com with your key, at most 20 times a day."),
+                           divider: !rai.hasKey, isOn: $settings.raiTalks)
+                    .opacity(settings.petCharacter == .rai && rai.hasKey ? 1 : 0.5)
+                    .disabled(settings.petCharacter != .rai || !rai.hasKey)
+            }
         }
+    }
+
+    private func card<Icon: View>(selected: Bool, enabled: Bool, name: String, sub: String,
+                                  @ViewBuilder icon: () -> Icon) -> some View {
+        VStack(spacing: 6) {
+            icon()
+            Text(name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+            Text(sub).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(selected ? SUI.accent.opacity(0.12) : Color.primary.opacity(0.03)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .strokeBorder(selected ? SUI.accent : .clear, lineWidth: 1.5))
+        .opacity(enabled ? 1 : 0.45)
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 

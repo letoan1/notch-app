@@ -849,6 +849,8 @@ final class NotchController {
             : media.isPlaying ? .dance
             : idle > 120 ? .sleep : .idle
         if PetState.shared.mood != mood { PetState.shared.mood = mood }
+        // Rái kiểu Tamagotchi: chỉ số trôi theo thời gian, có nhạc thì vui, máy rảnh thì Rái chợp mắt theo.
+        if settings.petCharacter == .rai { RaiCare.shared.refresh(music: media.isPlaying, idle: idle > 120) }
     }
     private let screenshots = ScreenshotWatcher()
     private let batteryAlerts = BatteryAlerts()

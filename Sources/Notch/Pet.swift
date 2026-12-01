@@ -63,12 +63,25 @@ final class PetState: ObservableObject {
 
 struct PetView: View {
     @ObservedObject private var pet = PetState.shared
+    @ObservedObject private var settings = SettingsStore.shared
+    @ObservedObject private var rai = RaiAssistant.shared
+    @ObservedObject private var care = RaiCare.shared
+
+    private var isRai: Bool { settings.petCharacter == .rai }
 
     var body: some View {
-        PetLayer(mood: pet.mood, look: pet.look, event: pet.event, headphones: pet.wearingHeadphones)
+        PetLayer(mood: pet.mood, look: pet.look, event: pet.event, headphones: pet.wearingHeadphones,
+                 need: isRai ? care.need : .none, outfit: isRai ? care.outfit : [])
+            .id(settings.petCharacter)
             .contentShape(Rectangle())
-            .onTapGesture { pet.react(.heart) }
-            .help(L("Vuốt ve", "Pet me"))
+            .onTapGesture {
+                pet.react(.heart)
+                guard isRai else { return }
+                // Rái: vuốt ve + mở nhà của Rái (bấm lần nữa khi đang mở thì đóng).
+                care.petted()
+                if rai.panelOpen, rai.home { rai.close() } else { rai.openHome() }
+            }
+            .help(isRai ? L("Nhà của Rái", "Rái's home") : L("Vuốt ve", "Pet me"))
     }
 }
 
@@ -77,10 +90,13 @@ private struct PetLayer: NSViewRepresentable {
     let look: CGFloat
     let event: PetEvent?
     let headphones: Bool
+    var need: PetNeed = .none
+    var outfit: RaiOutfit = []
 
     func makeNSView(context: Context) -> PetLayerView { PetLayerView(lastToken: event?.token ?? 0) }
     func updateNSView(_ view: PetLayerView, context: Context) {
         view.setHeadphones(headphones)
+        view.setNeed(need, outfit: outfit)
         view.update(mood: mood, look: look, event: event)
     }
 }
@@ -98,6 +114,7 @@ final class PetLayerView: NSView {
     init(lastToken: Int) {
         self.lastToken = lastToken
         switch Theme.current {
+        case _ where SettingsStore.shared.petCharacter == .rai: character = RaiPet()
         case .pixel: character = PixelDino()
         case .cassette: character = Walkman()
         case .standard: character = Fox()
@@ -147,6 +164,14 @@ final class PetLayerView: NSView {
         CATransaction.setDisableActions(true)
         character.wearing = on
         CATransaction.commit()
+    }
+
+    /// Nhu cầu / đồ mặc đổi (chỉ Rái dùng): vẽ lại theo mood hiện tại ở lần update kế tiếp.
+    func setNeed(_ need: PetNeed, outfit: RaiOutfit) {
+        guard character.need != need || character.outfit != outfit else { return }
+        character.need = need
+        character.outfit = outfit
+        applied = false
     }
 
     func update(mood: PetMood, look: CGFloat, event: PetEvent?) {
@@ -199,8 +224,11 @@ final class PetLayerView: NSView {
         bubble.opacity = 1
         bubble.foregroundColor = (mood == .alert ? NSColor.systemYellow : character.ink).cgColor
         switch mood {
+        case .idle where character.need == .asleep:
+            bubble.string = "z"
+            bubble.add(loop("opacity", [0, 0.5, 1, 0], times: [0, 0.25, 0.5, 0.85], duration: 2.4), forKey: "z")
         case .idle:
-            bubble.string = nil
+            bubble.string = character.idleBubble
         case .dance:
             bubble.string = "♪"
             bubble.add(loop("opacity", [1, 0.35], times: [0, 0.5], duration: 0.84), forKey: "note")
@@ -291,6 +319,11 @@ class PetBase {
     var lookX: CGFloat = 0
     private(set) var mood: PetMood = .idle
     var ink: NSColor { .white }
+    /// Nhu cầu và đồ mặc (chỉ Rái dùng, xem RaiCare).
+    var need: PetNeed = .none
+    var outfit: RaiOutfit = []
+    /// Chữ bong bóng khi ngồi chơi (Rái đói / buồn / mệt).
+    var idleBubble: String? { nil }
 
     /// `head` = vùng đầu để đeo tai nghe khi kết nối AirPods (nil = nhân vật tự có tai nghe).
     init(size: CGSize, head: CGRect?, pixel: Bool) {

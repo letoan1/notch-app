@@ -187,7 +187,8 @@ if push {
     if let tool = object["tool_name"] { message["tool_name"] = tool }
     if let toolInput = object["tool_input"] { message["tool_input"] = toolInput }
     // Notification: phiên cần bạn (chờ nhập, xin quyền…). Usage: mức dùng từ statusline.
-    for key in ["message", "notification_type", "cwd", "rate_limits"] {
+    // Stop: transcript_path để Rái (thú cưng) kể lại lượt dài vừa xong.
+    for key in ["message", "notification_type", "cwd", "rate_limits", "transcript_path"] {
         if let value = object[key] { message[key] = value }
     }
     if event == "Notification", let dir = env["CLAUDE_PROJECT_DIR"], !dir.isEmpty { message["project_dir"] = dir }

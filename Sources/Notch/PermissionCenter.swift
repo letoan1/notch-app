@@ -516,6 +516,7 @@ final class PermissionCenter: ObservableObject {
             case "Live":
                 LiveActivityCenter.shared.handle(obj)
             default:
+                RaiPetTalk.shared.hookEvent(event, obj)
                 clear(after: event, obj)
             }
             return

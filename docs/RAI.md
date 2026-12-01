@@ -10,6 +10,15 @@ Rái (linh thú của Chirp) trả lời ngay trong notch: hỏi tự do, hoặc
 - Esc, bấm phím tắt lần nữa, hoặc bấm sang app khác để đóng. Câu đang trả lời vẫn chạy tiếp: xong thì có thẻ "Rái trả lời xong", bấm vào mở lại đúng chỗ. Nút Rái trên thanh công cụ notch (Bố cục notch) cũng mở lại cuộc trò chuyện đang có.
 - Thay đoạn chọn chỉ dán khi app gốc còn ở phía trước; không thì câu trả lời nằm trong clipboard và notch báo "chưa dán".
 
+## Kỹ năng tự tạo
+
+Nút dưới ô hỏi không còn cố định: mỗi nút là một kỹ năng (tên, icon, lời dặn, mô hình riêng tuỳ chọn), sửa ở Cài đặt › Trợ lý Rái › Kỹ năng của Rái. Mặc định có Tóm tắt, Dịch Anh Việt, Viết lại, Soạn trả lời, Trả lời khách, Nói gọn lại, Từ chối khéo, Giải thích (bản mới thêm kỹ năng mặc định thì tự nối vào cuối danh sách, mỗi cái một lần, theo `rai.skills.offered`); xoá hoặc sửa thoải mái, "Khôi phục mặc định" để lấy lại.
+
+- Kỹ năng áp lên đoạn đang chọn; không có đoạn chọn thì lên chữ vừa gõ. Có cả hai thì chữ gõ là lời dặn thêm.
+- Lời dặn gửi kèm đoạn văn trong thẻ `<text>`; system prompt của Rái giữ nguyên.
+- Kỹ năng có mô hình riêng thì cả cuộc trò chuyện đó dùng mô hình ấy; đổi sang kỹ năng khác mô hình thì bắt đầu lượt mới (khối thinking không dùng chéo mô hình).
+- Lưu ở UserDefaults `rai.skills.v1` (JSON). Thẻ "Tóm tắt" trong TeamLink vẫn dùng việc tóm tắt có sẵn, không theo kỹ năng.
+
 ## Tra nhanh
 
 - Chọn một từ, cụm từ hay thuật ngữ rồi bấm phím tắt tra nhanh (mặc định ⌃⌥D, đổi trong Cài đặt › Trợ lý Rái). Notch không mở: một thẻ thả xuống dưới notch, hiện "Rái đang tra…" rồi nghĩa ngắn (tối đa khoảng 40 chữ), tự tắt sau 10 giây, rê chuột lên thì giữ.
@@ -17,6 +26,20 @@ Rái (linh thú của Chirp) trả lời ngay trong notch: hỏi tự do, hoặc
 - Thiếu key, thiếu quyền Trợ năng hoặc chưa chọn chữ thì có thẻ vàng báo lý do.
 - `RaiLookup` (Sources/Notch/RaiLookup.swift): luôn dùng Haiku 5.5, không stream, gửi kèm tên app làm gợi ý lĩnh vực; chỉ gửi 600 ký tự đầu. Thẻ là `NotchAlert` loại `.lookup` (cao 112), chữ đọc thẳng từ `RaiLookup` nên đổi nội dung mà thẻ không thả lại; có nghĩa xong thì đăng lại cùng khoá để đếm lại thời gian. Phím tắt `HotKey(id: 5)`.
 - Notch đang mở thì thẻ chờ tới khi notch thu lại (như mọi thẻ thông báo).
+
+## Rái làm thú cưng (kiểu Tamagotchi)
+
+- Bật: Cài đặt › Thú cưng, bấm thẻ "Rái" (dùng được với mọi theme), hoặc nút "Bật" ở Cài đặt › Trợ lý Rái khi đã có key.
+- Ba chỉ số 0–100 (`RaiCare`): No giảm 5/giờ (đang ngủ 2/giờ); Vui giảm 4/giờ, có nhạc thì tăng 2/giờ; Sức giảm 3/giờ, máy rảnh (không chạm chuột / bàn phím hơn 2 phút) thì tăng 6/giờ, Rái được ru ngủ thì tăng 25/giờ và tự dậy khi đầy. Lúc app tắt hay không dùng Rái chỉ trừ cơ bản, tối đa tính 12 giờ.
+- Không timer riêng: `NotchController.updatePet` (sự kiện chuột + nhịp 30 giây sẵn có) gọi `RaiCare.refresh`, tối đa 5 giây một lần. Chỉ phát thay đổi khi số đã làm tròn đổi, lưu ở `rai.care.v1`.
+- Cá: mỗi lượt Claude Code xong (hook Stop) được 1 con, tối đa 8 con mỗi ngày; mỗi ngày đầu tiên được 3 con và 20 kinh nghiệm.
+- Nhà của Rái (`RaiHomeView`, bấm vào Rái trên hàng tab của notch mở; bấm lần nữa thì đóng): câu Rái nói, ba thanh chỉ số, nút Cho ăn (1 cá: No +25), Chơi (Vui +20, Sức −12, No −5; cần Sức ≥ 15), Ru ngủ / Đánh thức. Có key thì trò chuyện: Haiku, mỗi lần một lượt mới, gửi kèm chỉ số và 4 lượt gần nhất dạng chữ; Rái giữ vai thú cưng, việc thật thì chỉ sang phím tắt trợ lý.
+- Kinh nghiệm: cho ăn 10, chơi 15, trò chuyện 5, vuốt ve 2 (tối đa 5 lần mỗi giờ). Cấp: Rái sơ sinh 0, Rái con 100, Rái nhỡ 300 (khăn quàng), Rái lớn 700 (mũ), Rái trùm 1500.
+- Trên notch (`RaiPet`): ngồi chơi mà đói thì dáng `.oops` + bong bóng 🐟, buồn "…", mệt "z", đang ngủ thì dáng ngủ, thở đều. Nhạc và Claude xin quyền vẫn ưu tiên như thú cưng khác. Vừa đói thì có thẻ "Rái đói rồi" (cách nhau ít nhất 3 giờ), bấm vào mở nhà.
+- Mỗi dáng của `RaiView` (kèm đồ đang mặc) vẽ một lần ra ảnh (`ImageRenderer`, cắt sát hình, có mũ thì cắt cao hơn, cache), Core Animation lật khung nên notch thu gọn không tốn CPU vẽ lại. Hai dáng riêng cho thú cưng: `.sit`, `.blink`.
+- Notch thu gọn: hover lên Rái mở notch như mọi chỗ khác (không có vùng bấm riêng).
+- Rái kể (`RaiPetTalk`, cần key, bật được tắt được): lượt Claude Code từ 3 phút trở lên (UserPromptSubmit tới Stop), Rái đọc 1 MB cuối transcript, gom câu bạn gửi, công cụ đã dùng, số file đã sửa và lời cuối của Claude, nhờ Haiku tóm một câu (≤130 ký tự) rồi hiện thẻ. Tối đa 20 lần mỗi ngày; lỗi thì im lặng. `roost-hook` gửi thêm `transcript_path` theo event Stop.
+- `RaiAPI.complete`: gọi một lần không stream, dùng chung cho tra nhanh, Rái kể và trò chuyện với Rái.
 
 ## Cách chạy
 

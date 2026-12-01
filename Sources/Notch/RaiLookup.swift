@@ -124,42 +124,13 @@ final class RaiLookup: ObservableObject {
     }
 
     private func run(term: String, app: String?) async {
-        guard let key = RaiAssistant.shared.apiKey() else {
-            finish(L("Chưa có API key.", "No API key yet."), failed: true); return
-        }
-        let body: [String: Any] = [
-            "model": Self.model.rawValue,
-            "max_tokens": 600,
-            "system": Self.systemPrompt(),
-            "messages": [["role": "user", "content": "<app>\(app ?? "unknown")</app>\n<term>\n\(term)\n</term>"]],
-            "output_config": ["effort": "low"],
-        ]
-        var req = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!, timeoutInterval: 20)
-        req.httpMethod = "POST"
-        req.setValue(key, forHTTPHeaderField: "x-api-key")
-        req.setValue(RaiAssistant.apiVersion, forHTTPHeaderField: "anthropic-version")
-        req.setValue("application/json", forHTTPHeaderField: "content-type")
-        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        do {
-            let (data, resp) = try await URLSession.shared.data(for: req)
-            if Task.isCancelled { return }
-            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-            guard (200..<300).contains(code) else {
-                finish(RaiAssistant.message(status: code, body: String(data: data, encoding: .utf8)), failed: true)
-                return
-            }
-            let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            if j?["stop_reason"] as? String == "refusal" {
-                finish(L("Rái không tra được từ này.", "Rái can't look this one up."), failed: true); return
-            }
-            let blocks = j?["content"] as? [[String: Any]] ?? []
-            let out = blocks.filter { $0["type"] as? String == "text" }
-                .compactMap { $0["text"] as? String }.joined()
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            finish(out.isEmpty ? L("Rái không tìm ra nghĩa.", "Rái found nothing.") : out, failed: out.isEmpty)
-        } catch {
-            if Task.isCancelled || (error as? URLError)?.code == .cancelled { return }
-            finish(L("Không kết nối được tới Claude, kiểm tra mạng.", "Couldn't reach Claude, check your network."), failed: true)
+        let result = await RaiAPI.complete(system: Self.systemPrompt(),
+                                           user: "<app>\(app ?? "unknown")</app>\n<term>\n\(term)\n</term>",
+                                           model: Self.model)
+        if Task.isCancelled { return }
+        switch result {
+        case let .success(text): finish(text, failed: false)
+        case let .failure(f): finish(f.message, failed: true)
         }
     }
 }

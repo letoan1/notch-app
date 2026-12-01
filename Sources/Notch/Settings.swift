@@ -87,6 +87,18 @@ final class SettingsStore: ObservableObject {
     }
 
     /// Kích thước notch khi mở: phóng cả nội dung quanh mép trên.
+    /// Thú cưng trên notch: theo giao diện, hoặc Rái (có API key thì biết nói).
+    enum PetCharacter: String, CaseIterable, Identifiable {
+        case theme, rai
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .theme: return L("Theo giao diện", "Match the theme")
+            case .rai: return L("Rái", "Rái")
+            }
+        }
+    }
+
     enum ExpandedSize: String, CaseIterable, Identifiable {
         case compact, regular, large
         var id: String { rawValue }
@@ -172,6 +184,9 @@ final class SettingsStore: ObservableObject {
     /// Mặc định tắt (key mới): bật lên macOS hiện chấm tím "đang ghi âm thanh hệ thống".
     @Published var realVisualizer: Bool { didSet { save(realVisualizer, "realVisualizer2") } }
     @Published var showPet: Bool { didSet { save(showPet, "showPet") } }
+    @Published var petCharacter: PetCharacter { didSet { save(petCharacter.rawValue, "petCharacter") } }
+    /// Rái (thú cưng) kể lại lượt Claude Code dài vừa xong (cần API key).
+    @Published var raiTalks: Bool { didSet { save(raiTalks, "rai.pet.talks") } }
     @Published var expandedSize: ExpandedSize { didSet { save(expandedSize.rawValue, "expandedSize") } }
     @Published var haptics: Bool { didSet { save(haptics, "haptics") } }
     @Published var ambientGlow: Bool { didSet { save(ambientGlow, "ambientGlow") } }
@@ -217,6 +232,8 @@ final class SettingsStore: ObservableObject {
         screenshotsToTray = d.object(forKey: "screenshotsToTray") as? Bool ?? true
         realVisualizer = d.object(forKey: "realVisualizer2") as? Bool ?? false
         showPet = d.object(forKey: "showPet") as? Bool ?? true
+        petCharacter = PetCharacter(rawValue: d.string(forKey: "petCharacter") ?? "") ?? .theme
+        raiTalks = d.object(forKey: "rai.pet.talks") as? Bool ?? true
         expandedSize = ExpandedSize(rawValue: d.string(forKey: "expandedSize") ?? "") ?? .regular
         haptics = d.object(forKey: "haptics") as? Bool ?? true
         ambientGlow = d.object(forKey: "ambientGlow") as? Bool ?? true
