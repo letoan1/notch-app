@@ -226,7 +226,6 @@ struct PixelTodayFlag: View {
 struct PixelTrayView: View {
     @ObservedObject var tray: TrayStore
     let targeted: Bool
-    private var menu = State<TrayMenuTarget?>(initialValue: nil)
 
     init(tray: TrayStore, targeted: Bool) {
         self.tray = tray
@@ -242,8 +241,7 @@ struct PixelTrayView: View {
                         HStack(spacing: 8) {
                             ForEach(tray.visibleFiles, id: \.self) { url in
                                 PixelItemSlot(url: url, tray: tray, selected: tray.selection.contains(url),
-                                              remove: { tray.remove(url) },
-                                              onMenu: { menu.wrappedValue = .init(url: url, point: $0) })
+                                              remove: { tray.remove(url) })
                                     .modifier(PixelPlusOne(url: url, tray: tray))
                                     .modifier(TrayRemovalEffect(tray: tray, url: url))
                             }
@@ -262,7 +260,7 @@ struct PixelTrayView: View {
             }
             PixelChestZone(targeted: targeted, wide: tray.files.isEmpty)
                 .frame(width: tray.files.isEmpty ? nil : 140)
-                .trayDropMenu(tray: tray) { menu.wrappedValue = .init(url: nil, point: $0) }
+                .trayDropMenu(tray: tray)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, 20)
@@ -270,7 +268,6 @@ struct PixelTrayView: View {
         .padding(.bottom, 16)
         .onAppear { tray.prune() }
         .animation(.easeOut(duration: 0.15), value: targeted)
-        .trayMenu(menu.binding, tray: tray)
     }
 }
 
@@ -305,15 +302,13 @@ private struct PixelItemSlot: View {
     @ObservedObject var tray: TrayStore
     let selected: Bool
     let remove: () -> Void
-    let onMenu: (CGPoint) -> Void
     private var hover = State(initialValue: false)
 
-    init(url: URL, tray: TrayStore, selected: Bool, remove: @escaping () -> Void, onMenu: @escaping (CGPoint) -> Void) {
+    init(url: URL, tray: TrayStore, selected: Bool, remove: @escaping () -> Void) {
         self.url = url
         self.tray = tray
         self.selected = selected
         self.remove = remove
-        self.onMenu = onMenu
     }
 
     var body: some View {
@@ -360,8 +355,7 @@ private struct PixelItemSlot: View {
         }
         .contentShape(Rectangle())
         .onHover { hover.wrappedValue = $0 }
-        .fileMenu(url: url, remove: remove, quickLook: { TrayQuickLook.shared.show(tray.targets(for: url)) },
-                  onThemed: onMenu)
+        .fileMenu(url: url, remove: remove, quickLook: { TrayQuickLook.shared.show(tray.targets(for: url)) })
     }
 }
 

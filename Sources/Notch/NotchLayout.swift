@@ -54,7 +54,7 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .rai: RaiAssistant.shared.toggle()
         case .team: TeamLink.shared.toggle()
-        case .keepAwake: KeepAwakeMenu.shared.pop()
+        case .keepAwake: KeepAwakeMenu.pop()
         case .usage:
             if ClaudeUsageAPI.shared.enabled || ClaudeUsage.shared.hasData {
                 withAnimation(.easeOut(duration: 0.18)) { ClaudeUsageAPI.shared.panelOpen.toggle() }

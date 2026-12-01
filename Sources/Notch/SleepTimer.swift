@@ -243,45 +243,28 @@ final class SleepTimer: ObservableObject {
 
 // MARK: - Menu
 
-/// Menu của nút mặt trăng (NSMenu: notch giữ mở trong lúc menu hiện).
+/// Menu của nút mặt trăng (menu Roost: notch giữ mở trong lúc menu hiện).
 @MainActor
-final class SleepTimerMenu: NSObject {
-    static let shared = SleepTimerMenu()
-
-    func pop() {
+enum SleepTimerMenu {
+    static func items() -> [RoostMenuItem] {
         let timer = SleepTimer.shared
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        let status = NSMenuItem(title: timer.statusText, action: nil, keyEquivalent: "")
-        status.isEnabled = false
-        menu.addItem(status)
+        var items: [RoostMenuItem] = [.header(timer.statusText, symbol: "moon.zzz.fill")]
         if timer.active {
-            if !timer.endOfTrack { menu.addItem(item(L("Thêm 15 phút", "Add 15 minutes"), #selector(add15))) }
-            menu.addItem(item(L("Huỷ hẹn giờ", "Cancel timer"), #selector(cancel)))
+            if !timer.endOfTrack {
+                items.append(.item(L("Thêm 15 phút", "Add 15 minutes"), symbol: "plus") { timer.extend(minutes: 15) })
+            }
+            items.append(.item(L("Huỷ hẹn giờ", "Cancel timer"), symbol: "xmark", destructive: true) { timer.cancel() })
         }
-        menu.addItem(.separator())
-        for m in [15, 30, 45, 60, 90] {
-            let title = m < 60 ? L("\(m) phút", "\(m) minutes") : m == 60 ? L("1 giờ", "1 hour") : L("1 giờ 30 phút", "1.5 hours")
-            let it = item(title, #selector(setFor(_:)))
-            it.tag = m
-            menu.addItem(it)
-        }
-        let song = item(L("Khi hết bài này", "After this song"), #selector(endOfTrack))
-        song.state = timer.endOfTrack ? .on : .off
-        menu.addItem(song)
-        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        items.append(.separator)
+        items.append(.chips([15, 30, 45, 60, 90].map { m in
+            let title = m < 60 ? L("\(m) phút", "\(m) min") : m == 60 ? L("1 giờ", "1 hour") : L("1 giờ 30", "1.5 hours")
+            return RoostMenuItem.Chip(title: title) { timer.set(minutes: m) }
+        }))
+        items.append(.item(L("Khi hết bài này", "After this song"), symbol: "music.note", checked: timer.endOfTrack) {
+            timer.setEndOfTrack()
+        })
+        return items
     }
-
-    private func item(_ title: String, _ action: Selector) -> NSMenuItem {
-        let it = NSMenuItem(title: title, action: action, keyEquivalent: "")
-        it.target = self
-        return it
-    }
-
-    @objc private func add15() { SleepTimer.shared.extend(minutes: 15) }
-    @objc private func cancel() { SleepTimer.shared.cancel() }
-    @objc private func setFor(_ sender: NSMenuItem) { SleepTimer.shared.set(minutes: sender.tag) }
-    @objc private func endOfTrack() { SleepTimer.shared.setEndOfTrack() }
 }
 
 // MARK: - Nút
@@ -296,8 +279,7 @@ struct SleepTimerButton: View {
     init(key: Bool = false) { self.key = key }
 
     var body: some View {
-        Button { SleepTimerMenu.shared.pop() } label: { face.contentShape(Rectangle()) }
-            .buttonStyle(.plain)
+        RoostMenuButton(key: "sleep", items: SleepTimerMenu.items) { face.contentShape(Rectangle()) }
             .onHover { hover.wrappedValue = $0 }
             .help(timer.statusText)
             .accessibilityLabel(timer.statusText)

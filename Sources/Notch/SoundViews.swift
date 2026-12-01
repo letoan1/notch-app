@@ -107,22 +107,13 @@ private struct DeviceMenu: View {
     @ObservedObject var center: SoundCenter
 
     var body: some View {
-        Menu {
-            Section(L("Đầu ra", "Output")) {
-                ForEach(center.outputs) { d in
-                    Button { center.setOutputDevice(d.id) } label: {
-                        if d.id == center.outputID { Label(d.name, systemImage: "checkmark") } else { Text(d.name) }
-                    }
-                }
-            }
-            Section(L("Mic", "Input")) {
-                ForEach(center.inputs) { d in
-                    Button { center.setInputDevice(d.id) } label: {
-                        if d.id == center.inputID { Label(d.name, systemImage: "checkmark") } else { Text(d.name) }
-                    }
-                }
-            }
-        } label: {
+        RoostMenuButton(key: "sound.device", items: {
+            var items: [RoostMenuItem] = [.header(L("Đầu ra", "Output"), symbol: "speaker.wave.2")]
+            items += center.outputs.map { d in RoostMenuItem.item(d.name, checked: d.id == center.outputID) { center.setOutputDevice(d.id) } }
+            items += [.separator, .header(L("Mic", "Input"), symbol: "mic")]
+            items += center.inputs.map { d in RoostMenuItem.item(d.name, checked: d.id == center.inputID) { center.setInputDevice(d.id) } }
+            return items
+        }) {
             HStack(spacing: 6) {
                 Image(systemName: "speaker.wave.2")
                 Text(center.outputName).lineLimit(1)
@@ -135,10 +126,6 @@ private struct DeviceMenu: View {
             .background(SoundStyle.chip, in: Capsule())
             .overlay { if Theme.isPixel { Rectangle().strokeBorder(PixelPalette.dim, lineWidth: 2) } }
         }
-        // Kiểu .button + .plain: giữ nguyên nhãn tự vẽ (nền viên, font theo giao diện).
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
         .fixedSize()
     }
 }

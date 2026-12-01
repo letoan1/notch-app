@@ -103,15 +103,19 @@ struct SourceBadges: View {
                           "\(source.appName): \(source.title). Click to show it here, right-click to mute or unmute.")
                       : L("\(source.appName): \(source.title). Bấm để hiện trên notch, chuột phải để phát hoặc dừng.",
                           "\(source.appName): \(source.title). Click to show it here, right-click to play or pause."))
-                .contextMenu {
-                    Button(source.muteOnly
-                           ? (source.isPlaying ? L("Tắt tiếng \(source.appName)", "Mute \(source.appName)")
-                                               : L("Bật tiếng \(source.appName)", "Unmute \(source.appName)"))
-                           : (source.isPlaying ? L("Tạm dừng \(source.appName)", "Pause \(source.appName)")
-                                               : L("Phát \(source.appName)", "Play \(source.appName)"))) {
-                        media.togglePlayback(of: source.bundleID)
-                    }
-                    Button(L("Hiện trên notch", "Show in the notch")) { media.select(source.bundleID) }
+                .roostContextMenu {
+                    let title = source.muteOnly
+                        ? (source.isPlaying ? L("Tắt tiếng \(source.appName)", "Mute \(source.appName)")
+                                            : L("Bật tiếng \(source.appName)", "Unmute \(source.appName)"))
+                        : (source.isPlaying ? L("Tạm dừng \(source.appName)", "Pause \(source.appName)")
+                                            : L("Phát \(source.appName)", "Play \(source.appName)"))
+                    let symbol = source.muteOnly ? (source.isPlaying ? "speaker.slash" : "speaker.wave.2")
+                                                 : (source.isPlaying ? "pause.fill" : "play.fill")
+                    return [.header(source.title),
+                            .item(title, symbol: symbol) { media.togglePlayback(of: source.bundleID) },
+                            .item(L("Hiện trên notch", "Show in the notch"), symbol: "rectangle.topthird.inset.filled") {
+                                media.select(source.bundleID)
+                            }]
                 }
             }
             SourceBadge(bundleID: bundleID, size: size, open: media.openPlayer)

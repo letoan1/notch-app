@@ -87,7 +87,6 @@ struct MiniReel: View {
 struct CassetteTrayView: View {
     @ObservedObject var tray: TrayStore
     let targeted: Bool
-    private var menu = State<TrayMenuTarget?>(initialValue: nil)
 
     init(tray: TrayStore, targeted: Bool) {
         self.tray = tray
@@ -103,7 +102,7 @@ struct CassetteTrayView: View {
                         HStack(spacing: 10) {
                             ForEach(tray.visibleFiles, id: \.self) { url in
                                 MiniTapeTile(url: url, tray: tray, selected: tray.selection.contains(url),
-                                             remove: { tray.remove(url) }, onMenu: { menu.wrappedValue = .init(url: url, point: $0) })
+                                             remove: { tray.remove(url) })
                                     .modifier(CassetteSlideIn(url: url, tray: tray))
                                     .modifier(TrayRemovalEffect(tray: tray, url: url))
                             }
@@ -125,7 +124,7 @@ struct CassetteTrayView: View {
                 }
             }
                 .frame(width: tray.files.isEmpty ? nil : 170)
-                .trayDropMenu(tray: tray) { menu.wrappedValue = .init(url: nil, point: $0) }
+                .trayDropMenu(tray: tray)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, 18)
@@ -133,7 +132,6 @@ struct CassetteTrayView: View {
         .padding(.bottom, 14)
         .onAppear { tray.prune() }
         .animation(.easeOut(duration: 0.15), value: targeted)
-        .trayMenu(menu.binding, tray: tray)
     }
 }
 
@@ -142,15 +140,13 @@ private struct MiniTapeTile: View {
     @ObservedObject var tray: TrayStore
     let selected: Bool
     let remove: () -> Void
-    let onMenu: (CGPoint) -> Void
     private var hover = State(initialValue: false)
 
-    init(url: URL, tray: TrayStore, selected: Bool, remove: @escaping () -> Void, onMenu: @escaping (CGPoint) -> Void) {
+    init(url: URL, tray: TrayStore, selected: Bool, remove: @escaping () -> Void) {
         self.url = url
         self.tray = tray
         self.selected = selected
         self.remove = remove
-        self.onMenu = onMenu
     }
 
     private var type: UTType? { UTType(filenameExtension: url.pathExtension) }
@@ -187,8 +183,7 @@ private struct MiniTapeTile: View {
             .animation(.easeOut(duration: 0.12), value: hover.wrappedValue)
             .contentShape(Rectangle())
             .onHover { hover.wrappedValue = $0 }
-            .fileMenu(url: url, remove: remove, quickLook: { TrayQuickLook.shared.show(tray.targets(for: url)) },
-                      onThemed: onMenu)
+            .fileMenu(url: url, remove: remove, quickLook: { TrayQuickLook.shared.show(tray.targets(for: url)) })
     }
 }
 
