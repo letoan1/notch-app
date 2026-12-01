@@ -5,7 +5,6 @@ import UniformTypeIdentifiers
 struct TrayView: View {
     @ObservedObject var tray: TrayStore
     let targeted: Bool
-    private var menu = State<TrayMenuTarget?>(initialValue: nil)
 
     init(tray: TrayStore, targeted: Bool) {
         self.tray = tray
@@ -21,7 +20,7 @@ struct TrayView: View {
                         HStack(spacing: 14) {
                             ForEach(tray.visibleFiles, id: \.self) { url in
                                 TrayTile(url: url, tray: tray, selected: tray.selection.contains(url),
-                                         remove: { tray.remove(url) }, onMenu: { menu.wrappedValue = .init(url: url, point: $0) })
+                                         remove: { tray.remove(url) })
                                     .transition(.scale(scale: 0.3).combined(with: .opacity))
                             }
                         }
@@ -34,7 +33,7 @@ struct TrayView: View {
             }
             DropZone(targeted: targeted, wide: tray.files.isEmpty)
                 .frame(width: tray.files.isEmpty ? nil : 150)
-                .trayDropMenu(tray: tray) { menu.wrappedValue = .init(url: nil, point: $0) }
+                .trayDropMenu(tray: tray)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, 20)
@@ -42,7 +41,6 @@ struct TrayView: View {
         .padding(.bottom, 16)
         .onAppear { tray.prune() }
         .animation(.easeOut(duration: 0.15), value: targeted)
-        .trayMenu(menu.binding, tray: tray)
     }
 }
 
@@ -99,15 +97,13 @@ private struct TrayTile: View {
     @ObservedObject var tray: TrayStore
     let selected: Bool
     let remove: () -> Void
-    let onMenu: (CGPoint) -> Void
     private var hover = State(initialValue: false)
 
-    init(url: URL, tray: TrayStore, selected: Bool, remove: @escaping () -> Void, onMenu: @escaping (CGPoint) -> Void) {
+    init(url: URL, tray: TrayStore, selected: Bool, remove: @escaping () -> Void) {
         self.url = url
         self.tray = tray
         self.selected = selected
         self.remove = remove
-        self.onMenu = onMenu
     }
 
     var body: some View {
@@ -149,8 +145,7 @@ private struct TrayTile: View {
         }
         .contentShape(Rectangle())
         .onHover { hover.wrappedValue = $0 }
-        .fileMenu(url: url, remove: remove, quickLook: { TrayQuickLook.shared.show(tray.targets(for: url)) },
-                  onThemed: onMenu)
+        .fileMenu(url: url, remove: remove, quickLook: { TrayQuickLook.shared.show(tray.targets(for: url)) })
     }
 }
 
@@ -229,145 +224,53 @@ private struct DocFold: Shape {
     }
 }
 
-/// Menu chuột phải của 1 file trong khay: mở, Finder, AirDrop, Chia sẻ (dịch vụ của macOS), gỡ.
-struct ShareMenu: View {
-    let url: URL
-    let remove: () -> Void
-    let quickLook: () -> Void
-
-    var body: some View {
-        Button(L("Xem nhanh", "Quick Look"), action: quickLook)
-        Button(L("Mở", "Open")) { NSWorkspace.shared.open(url) }
-        Button(L("Hiện trong Finder", "Show in Finder")) {
-            NSWorkspace.shared.activateFileViewerSelecting([url])
-        }
-        Divider()
-        Button("AirDrop") {
-            NSSharingService(named: .sendViaAirDrop)?.perform(withItems: [url])
-        }
-        ForEach(PortalPhones.shared.phones) { phone in
-            Button(L("Gửi sang \(phone.name)", "Send to \(phone.name)")) { PortalPhones.shared.send(url, to: phone) }
-        }
-        Menu(L("Chia sẻ", "Share")) {
-            ForEach(NSSharingService.sharingServices(forItems: [url]), id: \.title) { service in
-                Button {
-                    service.perform(withItems: [url])
-                } label: {
-                    Label { Text(service.title) } icon: { Image(nsImage: service.image) }
-                }
-            }
-        }
-        Divider()
-        Button(L("Gỡ khỏi khay", "Remove from tray"), action: remove)
-    }
-}
-
-// MARK: - Menu chuột phải theo theme
-
-/// Menu đang mở: của 1 file (url) hoặc của ô thả (url = nil), tại vị trí chuột (toạ độ .global).
-struct TrayMenuTarget: Equatable {
-    let url: URL?
-    let point: CGPoint
-}
-
-extension State where Value == TrayMenuTarget? {
-    var binding: Binding<TrayMenuTarget?> { projectedValue }
-}
+// MARK: - Menu chuột phải
 
 extension View {
-    /// Theme mặc định: menu gốc macOS. Pixel / Cassette: bắt chuột phải để hiện ThemedMenu.
-    @ViewBuilder func fileMenu(url: URL, remove: @escaping () -> Void, quickLook: @escaping () -> Void,
-                               onThemed: @escaping (CGPoint) -> Void) -> some View {
-        if Theme.current == .standard {
-            contextMenu { ShareMenu(url: url, remove: remove, quickLook: quickLook) }
-        } else {
-            overlay { RightClickCatcher(action: onThemed) }
+    /// Menu chuột phải của 1 file trong khay: xem nhanh, mở, Finder, AirDrop, iPhone, Chia sẻ, gỡ.
+    func fileMenu(url: URL, remove: @escaping () -> Void, quickLook: @escaping () -> Void) -> some View {
+        roostContextMenu {
+            var items: [RoostMenuItem] = [
+                .item(L("Xem nhanh", "Quick Look"), symbol: "eye", quickLook),
+                .item(L("Mở", "Open"), symbol: "arrow.up.forward.app") { NSWorkspace.shared.open(url) },
+                .item(L("Hiện trong Finder", "Show in Finder"), symbol: "folder") { NSWorkspace.shared.activateFileViewerSelecting([url]) },
+                .separator,
+                .item("AirDrop", symbol: "dot.radiowaves.up.forward") { NSSharingService(named: .sendViaAirDrop)?.perform(withItems: [url]) },
+            ]
+            items += PortalPhones.shared.phones.map { phone in
+                RoostMenuItem.item(L("Gửi sang \(phone.name)", "Send to \(phone.name)"), symbol: "iphone") { PortalPhones.shared.send(url, to: phone) }
+            }
+            items += [.item(L("Chia sẻ…", "Share…"), symbol: "square.and.arrow.up") { showSharePicker(url) },
+                      .separator,
+                      .item(L("Gỡ khỏi khay", "Remove from tray"), symbol: "xmark", destructive: true, remove)]
+            return items
         }
     }
 
-    @ViewBuilder func trayDropMenu(tray: TrayStore, onThemed: @escaping (CGPoint) -> Void) -> some View {
-        if Theme.current == .standard {
-            contextMenu {
-                if !tray.files.isEmpty {
-                    Button(L("AirDrop tất cả", "AirDrop all")) {
-                        NSSharingService(named: .sendViaAirDrop)?.perform(withItems: tray.files)
-                    }
-                    Divider()
-                    Button(L("Xoá hết khay (file gốc không bị xoá)", "Clear tray (files stay on disk)")) { tray.clear() }
+    /// Menu chuột phải của ô thả: AirDrop tất cả, xoá hết khay.
+    func trayDropMenu(tray: TrayStore) -> some View {
+        overlay {
+            if !tray.files.isEmpty {
+                RightClickCatcher { _ in
+                    RoostMenu.shared.show([
+                        .item(L("AirDrop tất cả", "AirDrop all"), symbol: "dot.radiowaves.up.forward") {
+                            NSSharingService(named: .sendViaAirDrop)?.perform(withItems: tray.files)
+                        },
+                        .separator,
+                        .item(L("Xoá hết khay (file gốc không bị xoá)", "Clear tray (files stay on disk)"),
+                              symbol: "trash", destructive: true) { tray.clear() },
+                    ])
                 }
             }
-        } else {
-            overlay { if !tray.files.isEmpty { RightClickCatcher(action: onThemed) } }
         }
-    }
-
-    func trayMenu(_ target: Binding<TrayMenuTarget?>, tray: TrayStore) -> some View {
-        modifier(TrayMenuOverlay(target: target, tray: tray))
     }
 }
 
-private struct TrayMenuOverlay: ViewModifier {
-    @Binding var target: TrayMenuTarget?
-    @ObservedObject var tray: TrayStore
-
-    func body(content: Content) -> some View {
-        content
-            .overlay {
-                if let t = target {
-                    GeometryReader { geo in
-                        let frame = geo.frame(in: .global)
-                        let items = menuItems(t)
-                        let h = ThemedMenu.height(items)
-                        let x = min(max(t.point.x - frame.minX + 4, 4), frame.width - ThemedMenu.width - 4)
-                        let y = min(max(t.point.y - frame.minY + 4, 4), frame.height - h - 4)
-                        ZStack(alignment: .topLeading) {
-                            // bấm ra ngoài để đóng
-                            Color.black.opacity(0.001)
-                                .onTapGesture { target = nil }
-                            ThemedMenu(items: items) { target = nil }
-                                .offset(x: x, y: y)
-                        }
-                    }
-                    .transition(.opacity)
-                }
-            }
-            .onDisappear { target = nil }
-            .onChange(of: tray.files) { _, files in
-                if let url = target?.url, !files.contains(url) { target = nil }
-            }
-    }
-
-    private func menuItems(_ t: TrayMenuTarget) -> [ThemedMenu.Item] {
-        guard let url = t.url else {
-            return [
-                .init(title: L("AirDrop tất cả", "AirDrop all"), action: {
-                    NSSharingService(named: .sendViaAirDrop)?.perform(withItems: tray.files)
-                }),
-                .init(title: "", action: nil),
-                .init(title: L("Xoá hết khay", "Clear tray"), action: { tray.clear() }),
-            ]
-        }
-        return [
-            .init(title: L("Xem nhanh", "Quick Look"), action: { TrayQuickLook.shared.show(tray.targets(for: url)) }),
-            .init(title: L("Mở", "Open"), action: { NSWorkspace.shared.open(url) }),
-            .init(title: L("Hiện trong Finder", "Show in Finder"), action: { NSWorkspace.shared.activateFileViewerSelecting([url]) }),
-            .init(title: "", action: nil),
-            .init(title: "AirDrop", action: { NSSharingService(named: .sendViaAirDrop)?.perform(withItems: [url]) }),
-        ] + PortalPhones.shared.phones.map { phone in
-            ThemedMenu.Item(title: L("Gửi sang \(phone.name)", "Send to \(phone.name)"), action: { PortalPhones.shared.send(url, to: phone) })
-        } + [
-            .init(title: L("Chia sẻ…", "Share…"), action: { showSharePicker(url) }),
-            .init(title: "", action: nil),
-            .init(title: L("Gỡ khỏi khay", "Remove from tray"), action: { tray.remove(url) }),
-        ]
-    }
-
-    /// Bảng chia sẻ của macOS, neo tại vị trí chuột trên cửa sổ notch.
-    private func showSharePicker(_ url: URL) {
-        guard let view = NSApp.windows.first(where: { $0 is NotchPanel && !$0.ignoresMouseEvents })?.contentView, let window = view.window else { return }
-        let point = view.convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
-        NSSharingServicePicker(items: [url]).show(relativeTo: NSRect(origin: point, size: .init(width: 1, height: 1)), of: view, preferredEdge: .minY)
-    }
+/// Bảng chia sẻ của macOS, neo tại vị trí chuột trên cửa sổ notch.
+@MainActor private func showSharePicker(_ url: URL) {
+    guard let view = NSApp.windows.first(where: { $0 is NotchPanel && !$0.ignoresMouseEvents })?.contentView, let window = view.window else { return }
+    let point = view.convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
+    NSSharingServicePicker(items: [url]).show(relativeTo: NSRect(origin: point, size: .init(width: 1, height: 1)), of: view, preferredEdge: .minY)
 }
 
 // MARK: - Ảnh xem trước

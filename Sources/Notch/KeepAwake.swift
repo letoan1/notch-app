@@ -229,71 +229,35 @@ enum ClosedLidMode {
 
 // MARK: - Menu ly cà phê
 
-/// Menu thả xuống của nút ly cà phê (NSMenu: notch giữ mở trong lúc menu hiện).
+/// Menu của nút ly cà phê (menu Roost: notch giữ mở trong lúc menu hiện).
 @MainActor
-final class KeepAwakeMenu: NSObject {
-    static let shared = KeepAwakeMenu()
+enum KeepAwakeMenu {
+    /// Mở tại con trỏ (nút tròn hai bên notch).
+    static func pop() { RoostMenu.shared.show(items(), key: "awake") }
 
-    func pop() {
-        let menu = NSMenu()
-        fill(menu)
-        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-    }
-
-    /// Đổ các mục giữ máy thức vào `menu` (dùng cho nút ly cà phê và menu "⋯" của notch).
-    func fill(_ menu: NSMenu) {
+    static func items() -> [RoostMenuItem] {
         let awake = KeepAwake.shared
-        menu.autoenablesItems = false
-        let status = NSMenuItem(title: awake.statusText, action: nil, keyEquivalent: "")
-        status.isEnabled = false
-        menu.addItem(status)
+        var items: [RoostMenuItem] = [.header(awake.statusText, symbol: "cup.and.saucer.fill")]
         if awake.active {
-            if awake.endsAt != nil { menu.addItem(item(L("Thêm 15 phút", "Add 15 minutes"), #selector(add15))) }
-            menu.addItem(item(L("Tắt giữ máy thức", "Turn off"), #selector(turnOff)))
+            if awake.endsAt != nil {
+                items.append(.item(L("Thêm 15 phút", "Add 15 minutes"), symbol: "plus") { awake.extend(minutes: 15) })
+            }
+            items.append(.item(L("Tắt giữ máy thức", "Turn off"), symbol: "xmark", destructive: true) { awake.stop() })
         }
-        menu.addItem(.separator())
-        for m in [15, 30, 60, 120, 240, 480] {
-            let title = m < 60 ? L("\(m) phút", "\(m) minutes") : L("\(m / 60) giờ", m == 60 ? "1 hour" : "\(m / 60) hours")
-            let it = item(title, #selector(keepFor(_:)))
-            it.tag = m
-            menu.addItem(it)
-        }
-        menu.addItem(item(L("Tới khi tắt", "Until turned off"), #selector(keepForever)))
-        let work = item(L("Tới giờ hết làm (\(AlertSettings.shared.workEndText))", "Until end of workday (\(AlertSettings.shared.workEndText))"),
-                        #selector(keepWorkEnd))
-        work.isEnabled = AlertSettings.shared.workEndToday != nil
-        menu.addItem(work)
-        let appsItem = NSMenuItem(title: L("Tới khi app thoát", "Until an app quits"), action: nil, keyEquivalent: "")
-        let apps = NSMenu()
+        items.append(.separator)
+        items.append(.chips([15, 30, 60, 120, 240, 480].map { m in
+            let title = m < 60 ? L("\(m) phút", "\(m) min") : L("\(m / 60) giờ", m == 60 ? "1 hour" : "\(m / 60) hours")
+            return RoostMenuItem.Chip(title: title) { awake.keep(minutes: m) }
+        }))
+        items.append(.item(L("Tới khi tắt", "Until turned off"), symbol: "infinity") { awake.keepIndefinitely() })
+        items.append(.item(L("Tới giờ hết làm (\(AlertSettings.shared.workEndText))", "Until end of workday (\(AlertSettings.shared.workEndText))"),
+                           symbol: "briefcase", enabled: AlertSettings.shared.workEndToday != nil) { awake.keepUntilWorkEnd() })
         let running = NSWorkspace.shared.runningApplications
             .filter { $0.activationPolicy == .regular && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
             .sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }
-        for app in running {
-            let it = item(app.localizedName ?? "App", #selector(keepUntilQuit(_:)))
-            it.representedObject = app
-            if let icon = app.icon {
-                icon.size = NSSize(width: 16, height: 16)
-                it.image = icon
-            }
-            apps.addItem(it)
-        }
-        appsItem.submenu = apps
-        menu.addItem(appsItem)
-    }
-
-    private func item(_ title: String, _ action: Selector) -> NSMenuItem {
-        let it = NSMenuItem(title: title, action: action, keyEquivalent: "")
-        it.target = self
-        return it
-    }
-
-    @objc private func add15() { KeepAwake.shared.extend(minutes: 15) }
-    @objc private func turnOff() { KeepAwake.shared.stop() }
-    @objc private func keepFor(_ sender: NSMenuItem) { KeepAwake.shared.keep(minutes: sender.tag) }
-    @objc private func keepForever() { KeepAwake.shared.keepIndefinitely() }
-    @objc private func keepWorkEnd() { KeepAwake.shared.keepUntilWorkEnd() }
-    @objc private func keepUntilQuit(_ sender: NSMenuItem) {
-        if let app = sender.representedObject as? NSRunningApplication { KeepAwake.shared.keep(until: app) }
+        items.append(.submenu(L("Tới khi app thoát", "Until an app quits"), symbol: "app.badge.checkmark",
+                              running.map { app in RoostMenuItem.item(app.localizedName ?? "App", image: app.icon) { awake.keep(until: app) } }))
+        return items
     }
 }
 
@@ -302,7 +266,7 @@ struct KeepAwakeButton: View {
     @ObservedObject var awake = KeepAwake.shared
 
     var body: some View {
-        Button { KeepAwakeMenu.shared.pop() } label: {
+        RoostMenuButton(key: "awake", items: KeepAwakeMenu.items) {
             HStack(spacing: 3) {
                 Image(systemName: awake.active ? "cup.and.saucer.fill" : "cup.and.saucer")
                     .font(.system(size: 11, weight: .semibold))
@@ -317,7 +281,6 @@ struct KeepAwakeButton: View {
             .frame(minWidth: 22, minHeight: 22)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .help(awake.active ? awake.statusText : L("Giữ máy thức", "Keep awake"))
     }
 

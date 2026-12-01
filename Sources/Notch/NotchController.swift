@@ -604,7 +604,7 @@ final class NotchController {
             scheduleHover(nil)
             return
         }
-        if menuTracking || TrayQuickLook.shared.isActive {
+        if menuTracking || RoostMenu.shared.isNotchMenuOpen || TrayQuickLook.shared.isActive {
             lastInside = Date()
             TrayQuickLook.shared.checkClosed()
             return
@@ -1185,6 +1185,7 @@ final class NotchController {
         applyMinimal()
         if !value {
             pinned = false
+            if RoostMenu.shared.isNotchMenuOpen { RoostMenu.shared.close() }
             if VietQRStore.shared.panelOpen { VietQRStore.shared.panelOpen = false }
             if ChirpClient.shared.panelOpen { ChirpClient.shared.panelOpen = false }
             if LiveActivityCenter.shared.panelOpen { LiveActivityCenter.shared.panelOpen = false }

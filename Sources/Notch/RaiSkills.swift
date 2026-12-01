@@ -242,19 +242,16 @@ struct RaiSkillsSection: View {
     }
 
     private func symbolMenu(_ symbol: Binding<String>) -> some View {
-        Menu {
-            ForEach(RaiSkill.symbols, id: \.self) { name in
-                Button { symbol.wrappedValue = name } label: { Label(name, systemImage: name).labelStyle(.iconOnly) }
-            }
-        } label: {
+        RoostMenuButton(key: "rai.symbol", style: .window, items: {
+            [.chips(RaiSkill.symbols.map { name in
+                RoostMenuItem.Chip(symbol: name, on: name == symbol.wrappedValue) { symbol.wrappedValue = name }
+            }, perRow: 6)]
+        }) {
             Image(systemName: symbol.wrappedValue)
                 .font(.system(size: 13, weight: .medium)).foregroundStyle(SUI.accent)
                 .frame(width: 34, height: 28)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.055)))
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
         .fixedSize()
         .help(L("Đổi icon", "Change icon"))
     }

@@ -60,7 +60,7 @@ struct HeaderStatusPill: View {
                     Rectangle().fill(p.border).frame(width: 1, height: 12)
                 }
                 if showsAwake {
-                    Button { KeepAwakeMenu.shared.pop() } label: {
+                    RoostMenuButton(key: "awake", items: KeepAwakeMenu.items) {
                         HStack(spacing: 3) {
                             Image(systemName: "cup.and.saucer.fill").font(.system(size: 10, weight: .semibold))
                             if awake.endsAt != nil {
@@ -75,7 +75,6 @@ struct HeaderStatusPill: View {
                         .frame(height: 22)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .help(awake.statusText)
                 }
             }
@@ -152,10 +151,10 @@ struct HeaderSettingsButton: View {
         }
         .buttonStyle(.plain)
         .help(L("Cài đặt (chuột phải để thoát)", "Settings (right-click to quit)"))
-        .contextMenu {
-            Button(L("Cài đặt…", "Settings…")) { SettingsWindowController.shared.show() }
-            Divider()
-            Button(L("Thoát Roost", "Quit Roost")) { NSApp.terminate(nil) }
+        .roostContextMenu {
+            [.item(L("Cài đặt…", "Settings…"), symbol: "gearshape") { SettingsWindowController.shared.show() },
+             .separator,
+             .item(L("Thoát Roost", "Quit Roost"), symbol: "power", destructive: true) { NSApp.terminate(nil) }]
         }
     }
 }
