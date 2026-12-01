@@ -4,7 +4,13 @@ import {
   removalText, sha256hex, verify, type ClientFrame, type Envelope, type Member, type ServerFrame,
 } from "./protocol";
 
-type Env = { BLOBS: R2Bucket };
+type Env = {
+  BLOBS: R2Bucket;
+  QUOTA: DurableObjectNamespace<import("./quota").Quota>;
+  TEAM_DAILY_UPLOAD_MB?: string;
+  TEAM_DAILY_UPLOADS?: string;
+  GLOBAL_DAILY_UPLOAD_MB?: string;
+};
 
 /** Gắn vào từng WebSocket, sống qua lúc Durable Object ngủ. */
 type Attachment =
@@ -83,6 +89,19 @@ export class Team extends DurableObject<Env> {
         return;
       }
       case "upload.request": {
+        // Hạn mức mỗi ngày (UTC): theo team (byte + số file) rồi toàn server (byte). Vượt thì báo lỗi, không đóng kết nối.
+        const day = new Date().toISOString().slice(0, 10);
+        const mb = (v: string | undefined, d: number) => (Number(v) > 0 ? Number(v) : d) * 1024 * 1024;
+        const teamBytes = mb(this.env.TEAM_DAILY_UPLOAD_MB, 1024);
+        const teamFiles = Number(this.env.TEAM_DAILY_UPLOADS) > 0 ? Number(this.env.TEAM_DAILY_UPLOADS) : 200;
+        const used = (await this.ctx.storage.get<{ bytes: number; files: number }>(`quota:${day}`)) ?? { bytes: 0, files: 0 };
+        const refuse = (code: string) => ws.send(frame({ v: 1, type: "error", code, ...(f.rid ? { rid: f.rid } : {}) }));
+        if (used.bytes + f.size > teamBytes || used.files >= teamFiles) return refuse("quota_team");
+        const global = this.env.QUOTA.get(this.env.QUOTA.idFromName("global"));
+        if (!(await global.reserve(f.size, mb(this.env.GLOBAL_DAILY_UPLOAD_MB, 5120)))) return refuse("quota_server");
+        await this.ctx.storage.put(`quota:${day}`, { bytes: used.bytes + f.size, files: used.files + 1 });
+        const stale = [...(await this.ctx.storage.list({ prefix: "quota:" })).keys()].filter((k) => k !== `quota:${day}`);
+        if (stale.length) await this.ctx.storage.delete(stale);
         const blob = hex(16), token = hex(16);
         await this.ctx.storage.put(`up:${token}`, { blob, size: f.size, exp: Date.now() + 10 * 60_000 } satisfies Upload);
         ws.send(frame({ v: 1, type: "upload.ticket", blob, token, size: f.size, ...(f.rid ? { rid: f.rid } : {}) }));

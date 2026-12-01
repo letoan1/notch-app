@@ -1,6 +1,7 @@
 import { BLOB_ID, TEAM_ID } from "./protocol";
 
 export { Team } from "./team";
+export { Quota } from "./quota";
 
 type Env = { TEAM: DurableObjectNamespace; BLOBS: R2Bucket };
 

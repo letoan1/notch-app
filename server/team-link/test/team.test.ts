@@ -353,3 +353,37 @@ describe("sửa sau review", () => {
     expect((await ac.next("upload.ticket")).rid).toBe("abc123");
   });
 });
+
+describe("hạn mức tải file", () => {
+  it("vượt hạn mức byte của team thì báo quota_team, vẫn giữ kết nối", async () => {
+    const a = await identity("A");
+    const ac = await create("t-quota", a);
+    ac.send({ type: "upload.request", size: 700_000, rid: "r1" });
+    await ac.next("upload.ticket");
+    ac.send({ type: "upload.request", size: 700_000, rid: "r2" });
+    const e = await ac.next("error");
+    expect(e).toMatchObject({ code: "quota_team", rid: "r2" });
+    ac.send({ type: "upload.request", size: 1000, rid: "r3" });
+    expect((await ac.next("upload.ticket")).rid).toBe("r3");
+  });
+
+  it("vượt số file của team thì báo quota_team", async () => {
+    const a = await identity("A");
+    const ac = await create("t-quota2", a);
+    for (const r of ["a", "b", "c"]) { ac.send({ type: "upload.request", size: 10, rid: r }); await ac.next("upload.ticket"); }
+    ac.send({ type: "upload.request", size: 10, rid: "d" });
+    expect((await ac.next("error")).code).toBe("quota_team");
+  });
+
+  it("nhiều team cộng lại vượt hạn mức toàn server thì báo quota_server", async () => {
+    const codes: string[] = [];
+    for (const t of ["t-g1", "t-g2", "t-g3"]) {
+      const who = await identity(t);
+      const c = await create(t, who);
+      c.send({ type: "upload.request", size: 900_000, rid: "x" });
+      const f = await c.next("upload.ticket", () => true).catch(async () => c.next("error"));
+      codes.push(f.type === "error" ? f.code : "ok");
+    }
+    expect(codes).toContain("quota_server");
+  });
+});

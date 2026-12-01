@@ -60,7 +60,7 @@ export type ServerFrame =
   | { v: 1; type: "join.closed"; device: string }
   | { v: 1; type: "removed"; removal: Removal }
   | { v: 1; type: "invite.ok"; hash: string }
-  | { v: 1; type: "error"; code: string };
+  | { v: 1; type: "error"; code: string; rid?: string };
 
 // MARK: Chuỗi được ký (phải giống hệt TeamCrypto.swift và scripts/demo-team.mjs)
 

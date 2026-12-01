@@ -100,7 +100,8 @@ final class TeamLink: ObservableObject {
     private var pendingCreate = false
     private var pendingInvite: (hash: String, secret: String)?
     /// Vé upload đang chờ, theo mã yêu cầu (server trả lại mã này trong vé).
-    private var uploadWaiters: [String: CheckedContinuation<(blob: String, token: String)?, Never>] = [:]
+    private var uploadWaiters: [String: CheckedContinuation<UploadTicket, Never>] = [:]
+    enum UploadTicket { case ok(blob: String, token: String), refused(String), failed }
     static let maxRecipients = 200
     /// Máy đã bị gỡ → thời điểm gỡ (ms). Bản ghi thành viên mới hơn thời điểm này (được duyệt lại) thì vẫn nhận.
     private var revoked: [String: Int64] = (UserDefaults.standard.dictionary(forKey: "team.revoked") as? [String: Int64]) ?? [:]
@@ -318,7 +319,7 @@ final class TeamLink: ObservableObject {
         case "upload.ticket":
             guard let b = obj["blob"] as? String, let t = obj["token"] as? String,
                   let rid = obj["rid"] as? String, let w = uploadWaiters.removeValue(forKey: rid) else { return }
-            w.resume(returning: (b, t))
+            w.resume(returning: .ok(blob: b, token: t))
         case "join.closed":
             joinRequests.removeAll { $0.device == obj["device"] as? String }
         case "invite.ok":
@@ -341,6 +342,15 @@ final class TeamLink: ObservableObject {
             }
         case "error":
             let code = obj["code"] as? String ?? "?"
+            // Hết hạn mức tải file: báo cho đúng lần gửi đó, vẫn online.
+            if code.hasPrefix("quota") {
+                if let rid = obj["rid"] as? String, let w = uploadWaiters.removeValue(forKey: rid) {
+                    w.resume(returning: .refused(code == "quota_team"
+                        ? L("Team đã hết hạn mức tải file hôm nay", "The team reached today's file limit")
+                        : L("Server đã hết hạn mức tải file hôm nay", "The server reached today's file limit")))
+                }
+                return
+            }
             // Lỗi không đóng kết nối (duyệt trùng, bản gỡ hỏng…): bỏ qua, vẫn online.
             if ["bad_member", "bad_removal"].contains(code) { return }
             refused = true
@@ -587,7 +597,12 @@ final class TeamLink: ObservableObject {
             guard let data = try? Data(contentsOf: url) else { return fail(L("Không đọc được file", "Couldn't read the file")) }
             let key = SymmetricKey(size: .bits256)
             guard let sealed = try? ChaChaPoly.seal(data, using: key).combined else { return fail(L("Không mã hoá được", "Couldn't encrypt")) }
-            guard let ticket = await self.requestUpload(size: sealed.count) else { return fail(L("Server không cấp vé tải lên", "The server didn't allow the upload")) }
+            let ticket: (blob: String, token: String)
+            switch await self.requestUpload(size: sealed.count) {
+            case .ok(let b, let t): ticket = (b, t)
+            case .refused(let why): return fail(why)
+            case .failed: return fail(L("Server không cấp vé tải lên", "The server didn't allow the upload"))
+            }
             guard let put = URL(string: "\(self.httpBase)/blob/\(self.teamID)/\(ticket.blob)?t=\(ticket.token)") else { return fail("URL") }
             var req = URLRequest(url: put)
             req.httpMethod = "PUT"
@@ -608,14 +623,14 @@ final class TeamLink: ObservableObject {
         }
     }
 
-    private func requestUpload(size: Int) async -> (blob: String, token: String)? {
+    private func requestUpload(size: Int) async -> UploadTicket {
         let rid = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(16))
         return await withCheckedContinuation { c in
             uploadWaiters[rid] = c
             send(["type": "upload.request", "size": size, "rid": rid])
             DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
                 MainActor.assumeIsolated {
-                    self?.uploadWaiters.removeValue(forKey: rid)?.resume(returning: nil)
+                    self?.uploadWaiters.removeValue(forKey: rid)?.resume(returning: .failed)
                 }
             }
         }

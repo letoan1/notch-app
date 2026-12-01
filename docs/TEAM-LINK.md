@@ -27,7 +27,7 @@ Plan và lý do thiết kế: `plans/team-link.md`.
 - Chưa có forward secrecy: lộ khoá riêng của một máy thì đọc được tin còn trong hàng đợi và file còn trên R2 (tối đa 7 ngày).
 - Mất máy admin thì không mời, duyệt hay gỡ được nữa; phải tạo team mới.
 - Một team tối đa 200 máy (giới hạn người nhận trong một phong bì).
-- Server không kiểm soát ai được tạo team: ai biết URL server đều tạo được team mới (không đọc được team của người khác). Server riêng của bạn thì giữ URL kín, hoặc thêm kiểm soát ở phía Cloudflare nếu cần.
+- Server không kiểm soát ai được tạo team: ai biết URL server đều tạo được team mới (không đọc được team của người khác). Để người lạ không làm đầy R2 của bạn, tải file có hạn mức mỗi ngày (UTC): mỗi team 1 GB và 200 file, toàn server 5 GB. Đổi trong `[vars]` của `wrangler.toml` (`TEAM_DAILY_UPLOAD_MB`, `TEAM_DAILY_UPLOADS`, `GLOBAL_DAILY_UPLOAD_MB`) rồi deploy lại. Vượt hạn mức thì Roost báo trên dòng file, tin nhắn chữ vẫn chạy.
 
 ## Giao thức
 
@@ -58,7 +58,7 @@ Bọc khoá: HKDF-SHA256(X25519(của mình, của người kia)), salt = id, in
 | `join.request` | S→admin | máy xin vào, kèm khoá |
 | `member.add` / `join.deny` / `member.remove` | admin | bản ghi do admin ký / từ chối / gỡ có chữ ký |
 | `removed` | S→C | bản gỡ có chữ ký admin |
-| `upload.request` → `upload.ticket` | C↔S | xin vé tải file: `blob`, `token` (một lần, 10 phút) |
+| `upload.request` → `upload.ticket` | C↔S | xin vé tải file (`size`, `rid`): `blob`, `token` (một lần, 10 phút), trả lại `rid`; vượt hạn mức thì `error` `quota_team` / `quota_server` kèm `rid` |
 
 Nội dung tin sau khi giải mã: `{"text": "…"}`, gõ cửa thêm `"knock": true`, file là `{"file": {"name", "size", "blob", "key"}}`.
 
