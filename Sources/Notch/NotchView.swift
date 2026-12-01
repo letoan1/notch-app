@@ -338,6 +338,7 @@ struct ExpandedView: View {
     @ObservedObject var live = LiveActivityCenter.shared
     @ObservedObject var chirp = ChirpClient.shared
     @ObservedObject var rai = RaiAssistant.shared
+    @ObservedObject var team = TeamLink.shared
     @ObservedObject var model: NotchModel
     @ObservedObject var media: NowPlaying
     @ObservedObject var permissions: PermissionCenter
@@ -367,6 +368,7 @@ struct ExpandedView: View {
                             qr.panelOpen = false
                             chirp.panelOpen = false
                             rai.close()
+                            team.close()
                         }
                     case .tray:
                         TabPill(symbol: "tray.full.fill", label: nil, selected: model.tab == .tray,
@@ -375,6 +377,7 @@ struct ExpandedView: View {
                             qr.panelOpen = false
                             chirp.panelOpen = false
                             rai.close()
+                            team.close()
                         }
                     case .mirror:
                         TabPill(symbol: "camera.fill", label: nil, selected: model.tab == .mirror) {
@@ -382,6 +385,7 @@ struct ExpandedView: View {
                             qr.panelOpen = false
                             chirp.panelOpen = false
                             rai.close()
+                            team.close()
                         }
                     case .sound:
                         TabPill(symbol: "speaker.wave.2.fill", label: nil, selected: model.tab == .sound) {
@@ -389,6 +393,7 @@ struct ExpandedView: View {
                             qr.panelOpen = false
                             chirp.panelOpen = false
                             rai.close()
+                            team.close()
                         }
                     case .system:
                         TabPill(symbol: "cpu", label: nil, selected: model.tab == .system) {
@@ -396,6 +401,7 @@ struct ExpandedView: View {
                             qr.panelOpen = false
                             chirp.panelOpen = false
                             rai.close()
+                            team.close()
                         }
                     case .ai:
                         // Không có nút riêng trên hàng tab: mở bằng chip mức dùng.
@@ -471,6 +477,9 @@ struct ExpandedView: View {
             } else if rai.panelOpen && !model.dropTargeted {
                 // Trợ lý Rái (phím tắt hoặc nút Rái): ô hỏi + câu trả lời thay cho nội dung tab.
                 RaiAssistantPanel()
+                    .transition(.opacity)
+            } else if team.panelOpen && !model.dropTargeted {
+                TeamPanel()
                     .transition(.opacity)
             } else if qr.panelOpen && !model.dropTargeted {
                 // Nút QR (Bố cục notch) mở màn hình Ngân hàng thay cho nội dung tab; bấm tab khác là đóng.

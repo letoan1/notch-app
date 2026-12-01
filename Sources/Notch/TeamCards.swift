@@ -1,0 +1,180 @@
+import SwiftUI
+
+/// Màn TeamLink trong notch: ai đang online bên trái, tin nhắn + ô gửi bên phải.
+struct TeamPanel: View {
+    @ObservedObject var team = TeamLink.shared
+    private var focused = FocusState<Bool>()
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            peerColumn.frame(width: 120)
+            if team.enabled { main } else { setup }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onAppear { focusSoon() }
+        .onChange(of: team.focusToken) { _, _ in focusSoon() }
+    }
+
+    private func focusSoon() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [focused] in focused.wrappedValue = true }
+    }
+
+    // MARK: Cột trái
+
+    private var peerColumn: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 5) {
+                Circle().fill(statusColor).frame(width: 6, height: 6)
+                Text(statusText).font(.ui(10, weight: .semibold)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+            }
+            .padding(.bottom, 3)
+            peerRow(nil, L("Cả team", "Whole team"), symbol: "person.2.fill")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(team.peers) { p in peerRow(p.device, p.name, symbol: nil) }
+                }
+            }
+            if team.state == .online && team.peers.isEmpty {
+                Text(L("Chưa ai khác online", "No one else online"))
+                    .font(.ui(9.5)).foregroundStyle(.white.opacity(0.35))
+            }
+        }
+    }
+
+    private func peerRow(_ device: String?, _ name: String, symbol: String?) -> some View {
+        let selected = team.target == device
+        return Button { team.target = device; focusSoon() } label: {
+            HStack(spacing: 6) {
+                ZStack {
+                    Circle().fill(.white.opacity(selected ? 0.9 : 0.14))
+                    if let symbol {
+                        Image(systemName: symbol).font(.system(size: 8, weight: .bold))
+                    } else {
+                        Text(String(name.prefix(1)).uppercased()).font(.ui(9, weight: .bold))
+                    }
+                }
+                .foregroundStyle(selected ? .black : .white.opacity(0.85))
+                .frame(width: 18, height: 18)
+                Text(name).font(.ui(11, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(.white.opacity(selected ? 0.95 : 0.7)).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 5).padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 7).fill(.white.opacity(selected ? 0.1 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var statusColor: Color {
+        switch team.state {
+        case .online: return AlertCard.color(.green)
+        case .connecting: return AlertCard.color(.yellow)
+        case .offline: return AlertCard.color(.red)
+        case .off: return .white.opacity(0.3)
+        }
+    }
+
+    private var statusText: String {
+        switch team.state {
+        case .online: return team.teamID
+        case .connecting: return L("Đang nối…", "Connecting…")
+        case .offline(let why): return why
+        case .off: return L("Đang tắt", "Off")
+        }
+    }
+
+    // MARK: Cột phải
+
+    private var main: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            if team.messages.isEmpty {
+                Text(L("Gõ một dòng để gửi lên notch của đồng đội. Chọn tên bên trái để gửi riêng.",
+                       "Type a line to send it to your teammates' notches. Pick a name on the left to send privately."))
+                    .font(.ui(11.5)).foregroundStyle(.white.opacity(0.6))
+                    .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity, alignment: .topLeading)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(team.messages) { messageRow($0) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .defaultScrollAnchor(.bottom)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            inputRow
+        }
+    }
+
+    private func messageRow(_ m: TeamMessage) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 5) {
+                Text(m.mine ? L("Bạn", "You") : m.fromName).font(.ui(10, weight: .semibold))
+                    .foregroundStyle(.white.opacity(m.mine ? 0.4 : 0.6))
+                Text(m.date, style: .time).font(.ui(9.5)).foregroundStyle(.white.opacity(0.3))
+                if m.mine { deliveryLabel(m) }
+            }
+            Text(m.text).font(.ui(12)).foregroundStyle(.white.opacity(m.mine ? 0.7 : 0.92))
+                .textSelection(.enabled)
+        }
+    }
+
+    @ViewBuilder private func deliveryLabel(_ m: TeamMessage) -> some View {
+        Group {
+            if let d = m.delivered {
+                if d.isEmpty { Text(L("không ai online", "no one online")) }
+                else if d.count == 1 { Text(L("đã tới \(team.name(of: d[0]))", "delivered to \(team.name(of: d[0]))")) }
+                else { Text(L("đã tới \(d.count) máy", "delivered to \(d.count) Macs")) }
+            } else {
+                Text(L("đang gửi", "sending"))
+            }
+        }
+        .font(.ui(9.5)).foregroundStyle(.white.opacity(0.3))
+    }
+
+    private var inputRow: some View {
+        HStack(spacing: 6) {
+            TextField(placeholder, text: $team.input)
+                .textFieldStyle(.plain)
+                .font(.ui(12))
+                .foregroundStyle(.white)
+                .focused(focused.projectedValue)
+                .onSubmit { team.sendInput() }
+                .onExitCommand { team.close() }
+            Button { team.sendInput() } label: {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 10, weight: .bold)).foregroundStyle(.black)
+                    .frame(width: 20, height: 20)
+                    .background(Circle().fill(.white.opacity(team.canSend ? 1 : 0.35)))
+            }
+            .buttonStyle(.plain)
+            .disabled(!team.canSend)
+        }
+        .padding(.leading, 10).padding(.trailing, 4).padding(.vertical, 4)
+        .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity(0.1)))
+    }
+
+    private var placeholder: String {
+        if team.state != .online { return L("Chưa kết nối", "Not connected") }
+        if let t = team.target { return L("Gửi riêng cho \(team.name(of: t))…", "Message \(team.name(of: t))…") }
+        return L("Gửi cả team…", "Message the team…")
+    }
+
+    private var setup: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("TeamLink đang tắt. Bật và nhập server, mã team trong Cài đặt.",
+                   "TeamLink is off. Turn it on and enter the server and team in Settings."))
+                .font(.ui(12)).foregroundStyle(.white.opacity(0.7))
+            Button { SettingsWindowController.shared.show(pane: "team") } label: {
+                Text(L("Thiết lập", "Set up")).font(.ui(11, weight: .bold)).foregroundStyle(.black)
+                    .padding(.horizontal, 12).padding(.vertical, 5)
+                    .background(Capsule().fill(.white))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.top, 8)
+    }
+}

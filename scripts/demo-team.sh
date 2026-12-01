@@ -16,6 +16,7 @@ const { TEAM_URL, TEAM_TOKEN, MODE, DEVICE, TEXT, TO } = process.env;
 const ws = new WebSocket(TEAM_URL);
 const send = (f) => ws.send(JSON.stringify({ v: 1, ...f }));
 ws.onmessage = (e) => {
+  if (e.data === "pong") return;
   const f = JSON.parse(e.data);
   if (f.type === "challenge") return send({ type: "hello", device: DEVICE, name: DEVICE, token: TEAM_TOKEN });
   if (f.type === "welcome" && MODE === "send")

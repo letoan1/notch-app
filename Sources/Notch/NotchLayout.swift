@@ -5,12 +5,13 @@ import AppKit
 // hoặc không dùng (ẩn hẳn). Nút Cài đặt luôn có ở cuối thanh công cụ. Mỗi cột tối đa 3 nút.
 
 enum NotchAction: String, CaseIterable, Codable, Identifiable {
-    case rai, keepAwake, usage, vietQR, chirp, lyrics, headphones, cleanKeyboard, quit
+    case rai, team, keepAwake, usage, vietQR, chirp, lyrics, headphones, cleanKeyboard, quit
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .rai: return L("Hỏi Rái", "Ask Rái")
+        case .team: return "TeamLink"
         case .keepAwake: return L("Giữ máy thức", "Keep awake")
         case .usage: return L("Mức dùng Claude", "Claude usage")
         case .vietQR: return L("Mã QR nhận tiền", "Bank QR")
@@ -25,6 +26,7 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
     var symbol: String {
         switch self {
         case .rai: return "text.bubble"
+        case .team: return "person.2"
         case .keepAwake: return "cup.and.saucer"
         case .usage: return "gauge.with.dots.needle.33percent"
         case .vietQR: return "qrcode"
@@ -43,6 +45,7 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
         case .headphones: return BluetoothAudio.shared.name != nil
         case .vietQR: return Lang.isVietnamese
         case .chirp: return ChirpClient.shared.hasToken
+        case .team: return TeamLink.shared.enabled
         default: return true
         }
     }
@@ -50,6 +53,7 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
     @MainActor func perform(model: NotchModel?) {
         switch self {
         case .rai: RaiAssistant.shared.toggle()
+        case .team: TeamLink.shared.toggle()
         case .keepAwake: KeepAwakeMenu.shared.pop()
         case .usage:
             if ClaudeUsageAPI.shared.enabled || ClaudeUsage.shared.hasData {

@@ -60,13 +60,13 @@ final class AlertSettings: ObservableObject {
 
 /// Thẻ thông báo: notch thả xuống thành một thẻ rộng có icon, tiêu đề đậm và 1-2 dòng mô tả.
 struct NotchAlert: Equatable, Identifiable {
-    enum Kind: String { case lowBattery, batteryFull, networkLost, networkBack, awakeEnding, awakeOff, device, keyboardLock, permissionLost, automationDenied, moneyReceived, push }
+    enum Kind: String { case lowBattery, batteryFull, networkLost, networkBack, awakeEnding, awakeOff, device, keyboardLock, permissionLost, automationDenied, moneyReceived, push, team }
     enum Tone { case red, green, yellow, blue, neutral }
     enum Icon: Equatable {
         case battery(Double)
         case symbol(String)
     }
-    enum Action: Equatable { case none, batterySettings, networkSettings, extendAwake, unlockKeyboard, grantPermission, automationSettings, open(URL), claudeSession(String), openRai }
+    enum Action: Equatable { case none, batterySettings, networkSettings, extendAwake, unlockKeyboard, grantPermission, automationSettings, open(URL), claudeSession(String), openRai, teamMessage(String) }
 
     /// Cập nhật thẻ đang hiện (cùng `key`) thì giữ id cũ để SwiftUI chỉ đổi nội dung, không thả lại.
     var id = UUID()
@@ -92,7 +92,8 @@ struct NotchAlert: Equatable, Identifiable {
 
     /// Khoá thay thế: cùng loại thì thay nhau, riêng thẻ push theo ID của script.
     var key: String {
-        kind == .push ? "push:" + (pushID ?? id.uuidString) : kind.rawValue
+        kind == .push ? "push:" + (pushID ?? id.uuidString)
+            : kind == .team ? "team:" + (pushID ?? id.uuidString) : kind.rawValue
     }
 
     static let cardHeight: CGFloat = 62
@@ -167,6 +168,8 @@ final class AlertCenter {
             PermissionCenter.active?.openStalled(session)
         case .openRai:
             RaiAssistant.shared.showInNotch?()
+        case .teamMessage:
+            TeamLink.shared.showInNotch?()
         }
         hovering = false
         finish()
