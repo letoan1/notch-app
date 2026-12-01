@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Lớp AppKit phủ lên 1 ô trong khay: click chọn, ⌘-click thêm/bớt, double-click mở,
 /// kéo = kéo cả vùng chọn (onDrag của SwiftUI chỉ mang được 1 URL). Chuột phải đi xuyên qua
-/// để menu (contextMenu / ThemedMenu) vẫn chạy.
+/// để menu (menu Roost) vẫn chạy.
 struct TrayItemInteraction: NSViewRepresentable {
     let url: URL
     @ObservedObject var tray: TrayStore

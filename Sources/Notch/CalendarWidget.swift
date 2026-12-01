@@ -319,11 +319,12 @@ struct JoinButton: View {
         }
         .buttonStyle(.plain)
         .help(meeting.url.absoluteString)
-        .contextMenu {
-            Button(L("Sao chép link", "Copy link")) {
+        .roostContextMenu {
+            [.item(L("Mở cuộc họp", "Join meeting"), symbol: "video") { NSWorkspace.shared.open(meeting.url) },
+             .item(L("Sao chép link", "Copy link"), symbol: "link") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(meeting.url.absoluteString, forType: .string)
-            }
+            }]
         }
     }
 }
