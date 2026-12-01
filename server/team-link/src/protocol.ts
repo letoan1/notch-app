@@ -4,6 +4,12 @@
 export const VERSION = 1;
 export const MAX_FRAME = 64 * 1024;
 export const INVITE_TTL = 24 * 3600 * 1000;
+/** Tin cho máy offline giữ 7 ngày, tối đa 500 tin mỗi máy. */
+export const QUEUE_TTL = 7 * 24 * 3600 * 1000;
+export const QUEUE_MAX = 500;
+/** File mã hoá tối đa 95 MB (Workers nhận body tối đa 100 MB). */
+export const MAX_BLOB = 95 * 1024 * 1024;
+export const BLOB_ID = /^[0-9a-f]{32}$/;
 
 export const TEAM_ID = /^[a-z0-9-]{3,64}$/;
 const DEVICE = /^[0-9a-f]{16}$/;
@@ -32,7 +38,9 @@ export type ClientFrame =
   | { type: "invite.create"; hash: string; exp: number }
   | { type: "member.add"; member: Member }
   | { type: "join.deny"; device: string }
-  | { type: "member.remove"; removal: Removal };
+  | { type: "member.remove"; removal: Removal }
+  | { type: "ack"; id: string }
+  | { type: "upload.request"; size: number };
 
 export type JoinInfo = { name: string; agree: string };
 
@@ -43,7 +51,8 @@ export type ServerFrame =
   | { v: 1; type: "members"; members: Member[] }
   | { v: 1; type: "presence"; online: string[] }
   | { v: 1; type: "msg"; env: Envelope }
-  | { v: 1; type: "sent"; id: string; delivered: string[] }
+  | { v: 1; type: "sent"; id: string; delivered: string[]; queued: string[] }
+  | { v: 1; type: "upload.ticket"; blob: string; token: string; size: number }
   | { v: 1; type: "join.request"; device: string; name: string; sign: string; agree: string; ts: number }
   | { v: 1; type: "join.closed"; device: string }
   | { v: 1; type: "removed"; removal: Removal }
@@ -112,6 +121,9 @@ export function parseClient(raw: string | ArrayBuffer): ClientFrame | null {
       if (!r || !str(r.device, DEVICE) || !int(r.ts) || !str(r.sig, B64, 128)) return null;
       return { type: "member.remove", removal: { device: r.device, ts: r.ts, sig: r.sig } };
     }
+    case "ack": return str(f.id, MSG_ID) ? { type: "ack", id: f.id } : null;
+    case "upload.request":
+      return int(f.size) && f.size > 0 && f.size <= MAX_BLOB ? { type: "upload.request", size: f.size } : null;
     default: return null;
   }
 }

@@ -12,7 +12,8 @@ const usage = () => { console.log(`dùng:
   demo-team.sh create <máy> <team>          tạo team (máy này là admin), rồi nghe
   demo-team.sh invite <máy>                 admin tạo mã mời (máy đang nghe thì gõ /invite)
   demo-team.sh join <máy> <mã mời>          xin vào team, chờ duyệt, rồi nghe
-  demo-team.sh listen <máy> [--approve]     nghe tin, gõ một dòng để gửi (\"@<mã máy> chữ\" để gửi riêng)
+  demo-team.sh listen <máy> [--approve]     nghe tin, gõ một dòng để gửi; "@<mã máy> chữ" gửi riêng,
+                                            "/file <đường dẫn>", "/knock <mã máy> chữ", "/invite"
   demo-team.sh send <máy> <chữ> [mã máy]    gửi cả team hoặc gửi riêng
   demo-team.sh who <máy>                    mã máy, vân tay, thành viên
 TEAM_URL mặc định ws://localhost:8787`); process.exit(1); };
@@ -90,10 +91,10 @@ function wrapKey(peerAgreeB64, id, from, to) {
 }
 const bodyAAD = (id, from) => Buffer.from(["roost-body-v1", cfg.team, id, from].join("\n"));
 
-function envelope(text, recipients) {
+function envelope(body, recipients) {
   const id = crypto.randomBytes(6).toString("hex");
   const msgKey = crypto.randomBytes(32);
-  const box = b64(seal(msgKey, Buffer.from(JSON.stringify({ text })), bodyAAD(id, device)));
+  const box = b64(seal(msgKey, Buffer.from(JSON.stringify(typeof body === "string" ? { text: body } : body)), bodyAAD(id, device)));
   const keys = Object.fromEntries(recipients.map((r) => [r.device, b64(seal(wrapKey(r.agree, id, device, r.device), msgKey))]));
   const e = { id, from: device, ts: Date.now(), box, keys };
   return { ...e, sig: sign(envelopeText(cfg.team, e)) };
@@ -135,13 +136,18 @@ function run({ hello = {}, onWelcome, approve = false } = {}) {
         }
         return;
       case "msg": {
+        send({ type: "ack", id: f.env.id });
         const sender = members.find((m) => m.device === f.env.from);
-        try { console.log(`[${sender?.name ?? "?"}] ${openEnvelope(f.env, sender).text}`); }
-        catch (err) { console.log(`[${f.env.from}] không mở được: ${err.message}`); }
+        try {
+          const body = openEnvelope(f.env, sender);
+          if (body.file) return void saveFile(body.file, sender);
+          console.log(`[${sender?.name ?? "?"}]${body.knock ? " 👋 gõ cửa:" : ""} ${body.text}`);
+        } catch (err) { console.log(`[${f.env.from}] không mở được: ${err.message}`); }
         return;
       }
+      case "upload.ticket": return onTicket?.(f);
       case "sent":
-        console.log("đã tới:", f.delivered.map(nameOf).join(", ") || "(không ai online)");
+        console.log("đã tới:", f.delivered.map(nameOf).join(", ") || "-", (f.queued ?? []).length ? `| chờ offline: ${f.queued.map(nameOf).join(", ")}` : "");
         if (cmd === "send") ws.close();
         return;
       case "invite.ok": return onInvite?.(f);
@@ -159,6 +165,13 @@ function run({ hello = {}, onWelcome, approve = false } = {}) {
         const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
         if (!line) continue;
         if (line === "/invite") { inviteFrom(send); continue; }
+        if (line.startsWith("/file ")) { sendFile(send, line.slice(6).trim()); continue; }
+        const k = line.match(/^\/knock\s+([0-9a-f]{16})\s*(.*)$/);
+        if (k) {
+          const to = members.filter((x) => x.device === k[1]);
+          if (to.length) send({ type: "msg", env: envelope({ text: k[2] || "Rảnh không?", knock: true }, to) });
+          continue;
+        }
         const m = line.match(/^@([0-9a-f]{16})\s+(.+)$/);
         const recipients = members.filter((x) => x.device !== device && (!m || x.device === m[1]));
         if (!recipients.length) { console.log("không có người nhận"); continue; }
@@ -171,7 +184,29 @@ function run({ hello = {}, onWelcome, approve = false } = {}) {
   setInterval(() => ws.readyState === 1 && ws.send("ping"), 5 * 60_000);
   return ws;
 }
-let onInvite;
+let onInvite, onTicket;
+const httpBase = () => cfg.server.replace(/^wss:/, "https:").replace(/^ws:/, "http:");
+
+/** Gửi file: mã hoá bằng khoá riêng, xin vé, PUT bản mã, rồi gửi khoá trong tin mã hoá. */
+function sendFile(send, file) {
+  const data = fs.readFileSync(file), key = crypto.randomBytes(32), sealed = seal(key, data);
+  onTicket = async (t) => {
+    const res = await fetch(`${httpBase()}/blob/${cfg.team}/${t.blob}?t=${t.token}`, { method: "PUT", body: sealed });
+    if (res.status !== 201) return console.log("tải lên lỗi", res.status);
+    const to = members.filter((m) => m.device !== device);
+    send({ type: "msg", env: envelope({ file: { name: path.basename(file), size: data.length, blob: t.blob, key: b64(key) } }, to) });
+  };
+  send({ type: "upload.request", size: sealed.length });
+}
+
+async function saveFile(f, sender) {
+  const res = await fetch(`${httpBase()}/blob/${cfg.team}/${f.blob}`);
+  if (res.status !== 200) return console.log("tải file lỗi", res.status);
+  const plain = open(unb64(f.key), Buffer.from(await res.arrayBuffer()));
+  const out = path.join(dir, `${who}-${path.basename(f.name)}`);
+  fs.writeFileSync(out, plain);
+  console.log(`[${sender?.name ?? "?"}] gửi file ${f.name} (${plain.length} byte) → ${out}`);
+}
 
 /** Admin: tạo mã mời qua kết nối đang có (in ra stdout). */
 function inviteFrom(send, exit = false) {

@@ -1,0 +1,76 @@
+# TeamLink
+
+Notch nói chuyện với notch qua Internet cho cả team: gõ cửa, gửi tin, gửi file, xem ai online. Tin và file được mã hoá đầu cuối; server relay chỉ chuyển gói. Máy nhận chỉ hiện thẻ và lưu file, không chạy lệnh, không duyệt quyền Claude Code.
+
+Plan và lý do thiết kế: `plans/team-link.md`.
+
+## Dùng
+
+- **Tạo team:** Cài đặt › TeamLink › Tạo team mới, nhập server (`wss://…`) và mã team. Máy này thành admin.
+- **Mời:** admin bấm Tạo mã mời, gửi chuỗi `roost-team:…` cho người cần vào. Mã dùng một lần, hết hạn sau 24 giờ.
+- **Vào team:** dán mã vào Cài đặt › TeamLink › Vào team bằng mã mời. Notch hiện vân tay của máy; đọc cho admin.
+- **Duyệt:** admin thấy thẻ "X muốn vào team" kèm vân tay, đối chiếu rồi bấm Duyệt (trên notch hoặc trong Cài đặt).
+- **Gửi:** mở màn TeamLink (nút TeamLink trong Bố cục notch, hoặc bấm vào thẻ tin). Chọn "Cả team" hoặc một người, gõ rồi Enter. Nút kẹp giấy gửi file (tối đa 90 MB). Chọn một người thì có nút gõ cửa: thẻ vàng nổi hơn, ở 20 giây, người nhận có nút trả lời nhanh.
+- **Tin dài** (trên 600 ký tự) có nút "Rái tóm tắt": gửi nội dung đã giải mã tới api.anthropic.com bằng key Rái của bạn, chỉ khi bấm.
+- **File nhận** lưu vào thư mục của Portal (mặc định Downloads), thẻ bấm vào là mở file.
+- **Gỡ:** admin bấm Gỡ cạnh thành viên. **Rời team:** xoá team khỏi máy này (khoá máy giữ nguyên).
+
+## Mô hình bảo mật
+
+- Mỗi máy có hai khoá trong Keychain: Ed25519 để ký (`io.github.letoan1.roost.team.sign`), X25519 để bọc khoá (`…team.agree`). Khoá riêng không rời máy.
+- Mã máy = 16 hex đầu của SHA-256(khoá ký công khai). Vân tay = 8 ký tự đầu của mã máy.
+- Admin là người tạo team (một admin duy nhất). Mỗi thành viên là một bản ghi do admin ký; người tạo tự ký bản ghi của mình. Máy khách ghim mã máy admin (lúc tạo, hoặc từ mã mời) và bỏ mọi bản ghi không có chữ ký hợp lệ của admin, nên server không chèn được khoá lạ để đọc tin.
+- Mỗi tin: khoá ngẫu nhiên 256 bit, nội dung mã hoá ChaChaPoly (AAD gồm team, id, người gửi). Khoá tin bọc riêng cho từng người nhận bằng X25519 + HKDF-SHA256. Cả phong bì ký Ed25519.
+- File: mã hoá ChaChaPoly bằng khoá riêng, bản mã lên R2; khoá file nằm trong tin đã mã hoá. Mã file 128 bit ngẫu nhiên.
+- Server thấy: khoá công khai, tên hiển thị, ai online, ai gửi cho ai, kích thước và thời điểm. Không thấy nội dung tin, tên file hay nội dung file.
+- Chưa có forward secrecy: lộ khoá riêng của một máy thì đọc được tin còn trong hàng đợi và file còn trên R2 (tối đa 7 ngày).
+- Mất máy admin thì không mời, duyệt hay gỡ được nữa; phải tạo team mới.
+
+## Giao thức
+
+WebSocket `wss://<server>/team/<team>`, mỗi gói là JSON có `"v": 1`. Client gửi chuỗi `"ping"` 5 phút một lần, server trả `"pong"` mà không đánh thức Durable Object.
+
+Chuỗi được ký (các trường nối bằng `\n`):
+
+| Tên | Trường |
+|---|---|
+| hello | `roost-hello-v1`, team, nonce |
+| thành viên | `roost-member-v1`, team, device, name, sign, agree, by, ts |
+| gỡ | `roost-remove-v1`, team, device, ts |
+| phong bì | `roost-msg-v1`, team, id, from, ts, box, các `device:khoá` sắp theo device nối bằng `,` |
+
+Bọc khoá: HKDF-SHA256(X25519(của mình, của người kia)), salt = id, info = `roost-wrap-v1\nteam\nfrom\nto`, 32 byte. ChaChaPoly dạng combined (nonce 12 + bản mã + tag 16), giống CryptoKit.
+
+| Gói | Chiều | Nội dung |
+|---|---|---|
+| `challenge` | S→C | `nonce` |
+| `hello` | C→S | `device`, `sign`, `sig`; tạo team thêm `create` (bản ghi tự ký); xin vào thêm `join {name, agree}` và `invite` (bí mật trong mã mời, lần đầu) |
+| `welcome` / `pending` | S→C | đã vào / đang chờ admin duyệt |
+| `members` | S→C | danh sách bản ghi thành viên |
+| `presence` | S→C | `online`: mã máy đang online |
+| `msg` | C↔S | `env {id, from, ts, box, keys, sig}`; server chuyển tới máy có trong `keys`, máy offline thì giữ lại |
+| `sent` | S→C | `delivered`, `queued` |
+| `ack` | C→S | `id` đã nhận (xoá khỏi hàng đợi) |
+| `invite.create` → `invite.ok` | admin | `hash` = SHA-256(bí mật), `exp` |
+| `join.request` | S→admin | máy xin vào, kèm khoá |
+| `member.add` / `join.deny` / `member.remove` | admin | bản ghi do admin ký / từ chối / gỡ có chữ ký |
+| `removed` | S→C | bản gỡ có chữ ký admin |
+| `upload.request` → `upload.ticket` | C↔S | xin vé tải file: `blob`, `token` (một lần, 10 phút) |
+
+Nội dung tin sau khi giải mã: `{"text": "…"}`, gõ cửa thêm `"knock": true`, file là `{"file": {"name", "size", "blob", "key"}}`.
+
+File: `PUT https://<server>/blob/<team>/<blob>?t=<token>` (body là bản mã), `GET https://<server>/blob/<team>/<blob>`.
+
+## Server
+
+`server/team-link`: Cloudflare Workers + Durable Objects (mỗi team một object) + R2.
+
+```bash
+cd server/team-link && npm install
+npm test          # vitest, chạy Durable Object thật trong miniflare
+npm run dev       # ws://localhost:8787
+```
+
+Thử bằng máy giả chạy Node (cùng mật mã): `scripts/demo-team.sh` (chạy không tham số để xem lệnh). Khoá máy giả lưu ở `~/.roost-team-demo/`.
+
+Triển khai thật (owner tự làm): tạo bucket R2 `roost-team-link-blobs`, đặt lifecycle xoá object sau 7 ngày, rồi `npx wrangler deploy`. Hàng đợi offline: 7 ngày, tối đa 500 tin mỗi máy.

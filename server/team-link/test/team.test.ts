@@ -265,3 +265,73 @@ describe("tin nhắn và thành viên", () => {
     expect(list.members.some((m: Member) => m.device === b.device)).toBe(false);
   });
 });
+
+describe("hàng đợi offline", () => {
+  async function env(team: string, from: Id, to: Id[], id: string) {
+    const keys = Object.fromEntries(to.map((t) => [t.device, b64.encode(new Uint8Array(48))]));
+    const e = { id, from: from.device, ts: Date.now(), box: b64.encode(new Uint8Array(40)), keys };
+    return { ...e, sig: await from.signText(envelopeText(team, e)) };
+  }
+
+  it("máy offline nhận tin khi vào lại, ack thì không nhận lại", async () => {
+    const a = await identity("A"), b = await identity("B");
+    const ac = await create("t-q", a);
+    const { conn: bc } = await invite("t-q", a, ac, b);
+    bc.ws.close(1000);
+    await ac.next("presence", (f) => f.online.length === 1);
+    ac.send({ type: "msg", env: await env("t-q", a, [b], "q1") });
+    const sent = await ac.next("sent", (f) => f.id === "q1");
+    expect(sent.delivered).toEqual([]);
+    expect(sent.queued).toEqual([b.device]);
+
+    const b2 = await connect("t-q");
+    await hello(b2, "t-q", b);
+    expect((await b2.next("msg")).env.id).toBe("q1");
+    b2.send({ type: "ack", id: "q1" });
+    await new Promise((r) => setTimeout(r, 50));
+    b2.ws.close(1000);
+
+    const b3 = await connect("t-q");
+    await hello(b3, "t-q", b);
+    await b3.next("welcome");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(b3.inbox.some((f) => f.type === "msg")).toBe(false);
+  });
+
+  it("không giữ tin cho máy không phải thành viên", async () => {
+    const a = await identity("A"), x = await identity("X");
+    const ac = await create("t-q2", a);
+    ac.send({ type: "msg", env: await env("t-q2", a, [x], "q2") });
+    expect((await ac.next("sent", (f) => f.id === "q2")).queued).toEqual([]);
+  });
+});
+
+describe("file", () => {
+  it("vé upload: PUT rồi GET ra đúng nội dung, vé chỉ dùng một lần", async () => {
+    const a = await identity("A");
+    const ac = await create("t-file", a);
+    const body = crypto.getRandomValues(new Uint8Array(1000));
+    ac.send({ type: "upload.request", size: body.byteLength });
+    const t = await ac.next("upload.ticket");
+    const url = `https://relay.test/blob/t-file/${t.blob}?t=${t.token}`;
+    expect((await SELF.fetch(url, { method: "PUT", body })).status).toBe(201);
+    const got = await SELF.fetch(`https://relay.test/blob/t-file/${t.blob}`);
+    expect(new Uint8Array(await got.arrayBuffer())).toEqual(body);
+    expect((await SELF.fetch(url, { method: "PUT", body })).status).toBe(403);
+  });
+
+  it("sai vé thì 403, lớn hơn kích thước đã xin thì 413", async () => {
+    const a = await identity("A");
+    const ac = await create("t-file2", a);
+    ac.send({ type: "upload.request", size: 10 });
+    const t = await ac.next("upload.ticket");
+    const bad = await SELF.fetch(`https://relay.test/blob/t-file2/${t.blob}?t=${"0".repeat(32)}`, { method: "PUT", body: new Uint8Array(5) });
+    expect(bad.status).toBe(403);
+    const big = await SELF.fetch(`https://relay.test/blob/t-file2/${t.blob}?t=${t.token}`, { method: "PUT", body: new Uint8Array(50) });
+    expect(big.status).toBe(413);
+  });
+
+  it("file không có thì 404", async () => {
+    expect((await SELF.fetch(`https://relay.test/blob/t-file3/${"a".repeat(32)}`)).status).toBe(404);
+  });
+});

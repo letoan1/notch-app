@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import Network
 import SwiftUI
 
@@ -15,17 +16,29 @@ struct TeamMessage: Identifiable, Equatable {
     let id: String
     let from: String
     let fromName: String
-    let text: String
+    var text: String
     let date: Date
     /// Mình gửi: danh sách máy đã nhận (nil = đang gửi).
     var delivered: [String]?
+    /// Mình gửi: máy đang offline, server giữ tin tới khi họ vào lại.
+    var queued: [String] = []
     var mine: Bool
+    var knock = false
+    /// Tin file: tên file, và chỗ đã lưu (nhận) hoặc trạng thái tải.
+    var fileName: String?
+    var fileURL: URL?
+    var fileState: FileState?
+
+    enum FileState: Equatable { case uploading, sent, downloading, saved, failed(String) }
 }
 
 @MainActor
 final class TeamLink: ObservableObject {
     static let shared = TeamLink()
     static let maxText = 2000
+    /// File gốc tối đa 90 MB (sau khi mã hoá vẫn dưới giới hạn 95 MB của server).
+    static let maxFile = 90 * 1024 * 1024
+    static let quickReplies = [L("Đang bận, lát nữa nhé", "Busy, later please"), L("5 phút nữa", "In 5 minutes"), L("Tới liền", "Coming")]
 
     enum State: Equatable { case off, connecting, online, waiting, offline(String) }
 
@@ -60,8 +73,18 @@ final class TeamLink: ObservableObject {
     /// nil = cả team.
     @Published var target: String?
     @Published private(set) var focusToken = 0
+    /// Hộp chọn file đang mở: notch mất bàn phím cũng không đóng màn TeamLink.
+    private(set) var pickingFile = false
+    /// Notch đã thu mà màn TeamLink chưa tắt (tắt lúc notch mở lại, để không có gì đổi trên màn hình ngay sau khi thu).
+    var parked = false
+    /// NotchController gắn vào: thu notch (cất màn TeamLink) trước khi mở hộp chọn file.
+    var collapseNotch: (() -> Void)?
+    /// NotchController gắn vào: tính lại chiều cao notch ngay (cùng lượt vẽ với việc bật/tắt màn này).
+    var syncLayout: (() -> Void)?
 
     var showInNotch: (() -> Void)?
+    /// NotchController gắn vào: Esc / bấm ra ngoài. Notch đang ghim thì thu notch trước rồi mới tắt màn này.
+    var dismissInNotch: (() -> Void)?
 
     private var identity: TeamIdentity?
     private var socket: URLSessionWebSocketTask?
@@ -76,6 +99,7 @@ final class TeamLink: ObservableObject {
     private var online: Set<String> = []
     private var pendingCreate = false
     private var pendingInvite: (hash: String, secret: String)?
+    private var uploadWaiter: CheckedContinuation<(blob: String, token: String)?, Never>?
     private var revoked = Set(UserDefaults.standard.stringArray(forKey: "team.revoked") ?? [])
     /// Đang xin vào team (đã gửi mã mời hoặc đang chờ duyệt).
     private var joining: Bool {
@@ -250,19 +274,33 @@ final class TeamLink: ObservableObject {
             online = Set(obj["online"] as? [String] ?? [])
             refreshPeers()
         case "msg":
-            guard let env = obj["env"] as? [String: Any], let from = env["from"] as? String,
+            guard let env = obj["env"] as? [String: Any], let id = env["id"] as? String else { return }
+            // Báo server đã nhận (xoá khỏi hàng đợi offline), kể cả tin không mở được, để khỏi nhận lại mãi.
+            send(["type": "ack", "id": id])
+            guard !messages.contains(where: { $0.id == id }), let from = env["from"] as? String,
                   let sender = members.first(where: { $0.device == from }),
                   let plain = try? TeamCrypto.open(env, team: teamID, me: me, sender: sender),
-                  let body = try? JSONSerialization.jsonObject(with: plain) as? [String: Any],
-                  let text = body["text"] as? String, let id = env["id"] as? String else { return }
+                  let body = try? JSONSerialization.jsonObject(with: plain) as? [String: Any] else { return }
+            let ts = (env["ts"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) } ?? Date()
+            if let file = body["file"] as? [String: Any] {
+                receiveFile(file, id: id, sender: sender, date: ts)
+                return
+            }
+            guard let text = body["text"] as? String else { return }
             let clean = String(text.prefix(Self.maxText))
             guard !clean.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-            let ts = (env["ts"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) } ?? Date()
-            append(TeamMessage(id: id, from: from, fromName: sender.name, text: clean, date: ts, delivered: nil, mine: false))
-            postAlert(key: id, title: sender.name, text: clean.replacingOccurrences(of: "\n", with: " "), duration: 8)
+            let knock = body["knock"] as? Bool == true
+            append(TeamMessage(id: id, from: from, fromName: sender.name, text: clean, date: ts, delivered: nil, mine: false, knock: knock))
+            if knock {
+                postAlert(key: id, title: L("\(sender.name) gõ cửa", "\(sender.name) is knocking"),
+                          text: clean.replacingOccurrences(of: "\n", with: " "), duration: 20, urgent: true)
+            } else {
+                postAlert(key: id, title: sender.name, text: clean.replacingOccurrences(of: "\n", with: " "), duration: 8)
+            }
         case "sent":
             guard let id = obj["id"] as? String, let i = messages.firstIndex(where: { $0.id == id }) else { return }
             messages[i].delivered = obj["delivered"] as? [String] ?? []
+            messages[i].queued = obj["queued"] as? [String] ?? []
         case "join.request":
             guard isAdmin, let d = obj["device"] as? String, let n = obj["name"] as? String,
                   let s = obj["sign"] as? String, let a = obj["agree"] as? String,
@@ -273,6 +311,10 @@ final class TeamLink: ObservableObject {
             postAlert(key: "join:" + d, title: L("\(req.name) muốn vào team", "\(req.name) wants to join"),
                       text: L("Vân tay \(TeamCrypto.fingerprint(d)). Bấm để duyệt.", "Fingerprint \(TeamCrypto.fingerprint(d)). Click to review."),
                       duration: 30)
+        case "upload.ticket":
+            guard let b = obj["blob"] as? String, let t = obj["token"] as? String else { return }
+            uploadWaiter?.resume(returning: (b, t))
+            uploadWaiter = nil
         case "join.closed":
             joinRequests.removeAll { $0.device == obj["device"] as? String }
         case "invite.ok":
@@ -442,14 +484,169 @@ final class TeamLink: ObservableObject {
     }
 
     func sendInput() {
-        guard canSend, let me = identity else { return }
+        guard canSend else { return }
         let text = String(input.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxText))
+        if post(["text": text], to: recipients, message: { TeamMessage(id: $0, from: self.device, fromName: self.cleanName, text: text, date: Date(), mine: true) }) {
+            input = ""
+        }
+    }
+
+    /// Gõ cửa người đang chọn: thẻ nổi hơn, ở lâu hơn, có nút trả lời nhanh.
+    var canKnock: Bool { state == .online && target != nil && !recipients.isEmpty }
+
+    func knock() {
+        guard canKnock else { return }
+        let t = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = String((t.isEmpty ? L("Rảnh không?", "Got a minute?") : t).prefix(Self.maxText))
+        if post(["text": text, "knock": true], to: recipients, message: { TeamMessage(id: $0, from: self.device, fromName: self.cleanName, text: text, date: Date(), mine: true, knock: true) }) {
+            input = ""
+        }
+    }
+
+    /// Trả lời nhanh cho người vừa gõ cửa.
+    func quickReply(_ text: String, to device: String) {
+        let to = members.filter { $0.device == device }
+        guard state == .online, !to.isEmpty else { return }
+        _ = post(["text": text], to: to, message: { TeamMessage(id: $0, from: self.device, fromName: self.cleanName, text: text, date: Date(), mine: true) })
+    }
+
+    @discardableResult
+    private func post(_ body: [String: Any], to: [TeamMember], message: (String) -> TeamMessage) -> Bool {
+        guard let me = identity, !to.isEmpty else { return false }
         let id = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12))
-        guard let plain = try? JSONSerialization.data(withJSONObject: ["text": text]),
-              let env = try? TeamCrypto.seal(plain, team: teamID, id: id, me: me, to: recipients) else { return }
+        guard let plain = try? JSONSerialization.data(withJSONObject: body),
+              let env = try? TeamCrypto.seal(plain, team: teamID, id: id, me: me, to: to) else { return false }
         send(["type": "msg", "env": env])
-        append(TeamMessage(id: id, from: me.device, fromName: cleanName, text: text, date: Date(), delivered: nil, mine: true))
-        input = ""
+        append(message(id))
+        return true
+    }
+
+    // MARK: File
+
+    private var httpBase: String {
+        var base = server.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if base.hasPrefix("wss://") { base = "https://" + base.dropFirst(6) }
+        else if base.hasPrefix("ws://") { base = "http://" + base.dropFirst(5) }
+        return base
+    }
+
+    var canSendFile: Bool { state == .online && !recipients.isEmpty }
+
+    func chooseFile() {
+        guard canSendFile else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.message = target.map { L("Gửi file cho \(name(of: $0))", "Send a file to \(name(of: $0))") } ?? L("Gửi file cho cả team", "Send a file to the team")
+        // Thu notch trước: cửa sổ notch mở phủ lên hộp chọn file. Hộp không chặn (begin) để thẻ khác
+        // (Claude Code hỏi quyền…) vẫn bấm được trong lúc chọn.
+        pickingFile = true
+        collapseNotch?()
+        NSApp.activate(ignoringOtherApps: true)
+        panel.begin { [weak self] response in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.pickingFile = false
+                self.showInNotch?()
+                guard response == .OK, let url = panel.url else { return }
+                self.sendFile(url)
+            }
+        }
+    }
+
+    /// Mã hoá file bằng khoá riêng, tải bản mã lên server, rồi gửi khoá file trong tin đã mã hoá.
+    func sendFile(_ url: URL) {
+        let to = recipients
+        let name = String(url.lastPathComponent.prefix(200))
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        let localID = "f" + UUID().uuidString.prefix(8)
+        var row = TeamMessage(id: localID, from: device, fromName: cleanName, text: "", date: Date(), mine: true)
+        row.fileName = name
+        guard size > 0, size <= Self.maxFile else {
+            row.fileState = .failed(L("File phải nhỏ hơn 90 MB", "Files must be under 90 MB"))
+            append(row)
+            return
+        }
+        row.fileState = .uploading
+        append(row)
+        Task { @MainActor in
+            let fail: (String) -> Void = { why in self.updateFile(localID) { $0.fileState = .failed(why) } }
+            guard let data = try? Data(contentsOf: url) else { return fail(L("Không đọc được file", "Couldn't read the file")) }
+            let key = SymmetricKey(size: .bits256)
+            guard let sealed = try? ChaChaPoly.seal(data, using: key).combined else { return fail(L("Không mã hoá được", "Couldn't encrypt")) }
+            guard let ticket = await self.requestUpload(size: sealed.count) else { return fail(L("Server không cấp vé tải lên", "The server didn't allow the upload")) }
+            guard let put = URL(string: "\(self.httpBase)/blob/\(self.teamID)/\(ticket.blob)?t=\(ticket.token)") else { return fail("URL") }
+            var req = URLRequest(url: put)
+            req.httpMethod = "PUT"
+            req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+            let status = (try? await URLSession.shared.upload(for: req, from: sealed).1 as? HTTPURLResponse)?.statusCode ?? 0
+            guard status == 201 else { return fail(L("Tải lên lỗi (\(status))", "Upload failed (\(status))")) }
+            let rawKey = key.withUnsafeBytes { Data($0) }.base64EncodedString()
+            let body: [String: Any] = ["file": ["name": name, "size": size, "blob": ticket.blob, "key": rawKey]]
+            if self.post(body, to: to, message: { id in
+                var m = TeamMessage(id: id, from: self.device, fromName: self.cleanName, text: "", date: Date(), mine: true)
+                m.fileName = name; m.fileState = .sent
+                return m
+            }) {
+                self.messages.removeAll { $0.id == localID }
+            } else {
+                fail(L("Không gửi được", "Couldn't send"))
+            }
+        }
+    }
+
+    private func requestUpload(size: Int) async -> (blob: String, token: String)? {
+        uploadWaiter?.resume(returning: nil)
+        return await withCheckedContinuation { c in
+            uploadWaiter = c
+            send(["type": "upload.request", "size": size])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, let w = self.uploadWaiter else { return }
+                    self.uploadWaiter = nil
+                    w.resume(returning: nil)
+                }
+            }
+        }
+    }
+
+    /// Tin file đến: tải bản mã, giải mã, lưu vào thư mục của Portal (mặc định Downloads).
+    private func receiveFile(_ f: [String: Any], id: String, sender: TeamMember, date: Date) {
+        guard let rawName = f["name"] as? String, let blob = f["blob"] as? String,
+              blob.range(of: "^[0-9a-f]{32}$", options: .regularExpression) != nil,
+              let keyData = (f["key"] as? String).flatMap({ Data(base64Encoded: $0) }), keyData.count == 32 else { return }
+        // Chỉ lấy tên, bỏ đường dẫn và ký tự lạ.
+        let name = String(rawName.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+            .trimmingCharacters(in: CharacterSet(charactersIn: ". ")).prefix(200))
+        var row = TeamMessage(id: id, from: sender.device, fromName: sender.name, text: "", date: date, mine: false)
+        row.fileName = name.isEmpty ? "file" : name
+        row.fileState = .downloading
+        append(row)
+        Task { @MainActor in
+            let fail: (String) -> Void = { why in self.updateFile(id) { $0.fileState = .failed(why) } }
+            guard let url = URL(string: "\(self.httpBase)/blob/\(self.teamID)/\(blob)"),
+                  let (data, resp) = try? await URLSession.shared.data(from: url),
+                  (resp as? HTTPURLResponse)?.statusCode == 200 else { return fail(L("Không tải được", "Couldn't download")) }
+            guard let plain = try? ChaChaPoly.open(ChaChaPoly.SealedBox(combined: data), using: SymmetricKey(data: keyData))
+            else { return fail(L("Không giải mã được", "Couldn't decrypt")) }
+            let dest = PortalCenter.unique(PortalSettings.shared.folder.appendingPathComponent(row.fileName!))
+            guard (try? plain.write(to: dest)) != nil else { return fail(L("Không lưu được", "Couldn't save")) }
+            self.updateFile(id) { $0.fileState = .saved; $0.fileURL = dest }
+            self.postAlert(key: id, title: L("\(sender.name) gửi file", "\(sender.name) sent a file"),
+                           text: dest.lastPathComponent, duration: 10, open: dest)
+        }
+    }
+
+    private func updateFile(_ id: String, _ change: (inout TeamMessage) -> Void) {
+        guard let i = messages.firstIndex(where: { $0.id == id }) else { return }
+        change(&messages[i])
+    }
+
+    /// Tin dài: nhờ Rái tóm tắt (gửi nội dung đã giải mã tới api.anthropic.com bằng key của người dùng, chỉ khi bấm).
+    func summarize(_ m: TeamMessage) {
+        close()
+        RaiAssistant.shared.open(selection: m.text, app: "TeamLink", pid: nil)
+        RaiAssistant.shared.send(.summarize)
     }
 
     func name(of device: String) -> String {
@@ -461,12 +658,12 @@ final class TeamLink: ObservableObject {
         if messages.count > 50 { messages.removeFirst(messages.count - 50) }
     }
 
-    private func postAlert(key: String, title: String, text: String, duration: TimeInterval) {
-        if panelOpen { return }
+    private func postAlert(key: String, title: String, text: String, duration: TimeInterval, urgent: Bool = false, open: URL? = nil) {
+        if panelOpen && !parked && open == nil { return }
         AlertCenter.shared.post(NotchAlert(
             kind: .team, title: title, highlight: nil, subtitle: text,
-            icon: .symbol("person.2.fill"), tone: .blue,
-            priority: 1, duration: duration, action: .teamMessage(key), pushID: key))
+            icon: .symbol(open != nil ? "doc.fill" : urgent ? "hand.wave.fill" : "person.2.fill"), tone: urgent ? .yellow : .blue,
+            priority: urgent ? 2 : 1, duration: duration, action: open.map { .open($0) } ?? .teamMessage(key), pushID: key))
     }
 
     // MARK: Mở / đóng
@@ -480,17 +677,26 @@ final class TeamLink: ObservableObject {
     }
 
     private func show() {
+        parked = false
         withAnimation(.easeOut(duration: 0.2)) {
             panelOpen = true
             VietQRStore.shared.panelOpen = false
             ChirpClient.shared.panelOpen = false
         }
         RaiAssistant.shared.close()
+        syncLayout?()
         focusToken += 1
     }
 
-    func close() {
+    func close(animated: Bool = true, sync: Bool = true) {
+        parked = false
         guard panelOpen else { return }
-        withAnimation(.easeOut(duration: 0.2)) { panelOpen = false }
+        if animated { withAnimation(.easeOut(duration: 0.2)) { panelOpen = false } } else { panelOpen = false }
+        if sync { syncLayout?() }
+    }
+
+    /// Esc hoặc bấm ra ngoài.
+    func dismiss() {
+        if let d = dismissInNotch { d() } else { close() }
     }
 }

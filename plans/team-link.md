@@ -264,6 +264,8 @@ Roost: repo chưa có test target. Thêm một self-test debug cho `TeamCrypto` 
 - Bước 3: không tách `TeamStore.swift`; khoá nằm trong `TeamCrypto.swift` (`TeamIdentity`), cấu hình team trong `TeamLink.swift`.
 - Bước 3: người xin vào gửi bí mật của mã mời, server chỉ lưu SHA-256 của nó. Server định tuyến tin theo các máy có khoá trong phong bì (không còn trường `to`).
 - Bước 3: thẻ có hành động có lớp chặn click trong suốt (`AlertClickShield`), áp dụng cho mọi thẻ, để cú bấm không rơi xuống app bên dưới.
+- Bước 4: file nhận được tự lưu vào thư mục của Portal. Hộp chọn file không chặn, notch thu lại trước khi mở hộp.
+- Bước 4: đóng màn TeamLink khi bấm ra ngoài thì thu notch trước, màn này chỉ được dọn lúc notch mở lại. Trả bàn phím về app đang dùng bằng một cửa sổ vô hình (`KeyHandoffPanel`) thay vì ẩn rồi hiện cửa sổ notch (áp dụng cho mọi chỗ trả bàn phím, gồm Rái và thẻ Claude Code).
 - Script thử là `scripts/demo-team.mjs` (Node, cùng mật mã), `demo-team.sh` chỉ gọi nó.
 
 ## References

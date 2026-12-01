@@ -1,10 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
 import {
-  deviceID, frame, helloText, INVITE_TTL, memberText, parseClient, removalText, sha256hex, verify,
-  type ClientFrame, type Member, type ServerFrame,
+  BLOB_ID, deviceID, frame, helloText, INVITE_TTL, MAX_BLOB, memberText, parseClient, QUEUE_MAX, QUEUE_TTL,
+  removalText, sha256hex, verify, type ClientFrame, type Envelope, type Member, type ServerFrame,
 } from "./protocol";
 
-type Env = {};
+type Env = { BLOBS: R2Bucket };
 
 /** Gắn vào từng WebSocket, sống qua lúc Durable Object ngủ. */
 type Attachment =
@@ -13,10 +13,15 @@ type Attachment =
   | { state: "member"; device: string };
 
 type JoinRequest = { device: string; name: string; sign: string; agree: string; ts: number };
+type Queued = { ts: number; env: Envelope };
+type Upload = { blob: string; size: number; exp: number };
+
+const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => x.toString(16).padStart(2, "0")).join("");
 
 /**
  * Một team = một Durable Object. Lưu: "root" (máy tạo team, admin duy nhất), "member:<id>",
- * "invite:<sha256>" (hạn dùng), "join:<id>" (yêu cầu vào team đang chờ duyệt).
+ * "invite:<sha256>" (hạn dùng), "join:<id>" (yêu cầu vào team đang chờ duyệt),
+ * "q:<id>:<msg>" (tin chờ máy offline), "up:<token>" (vé upload file một lần).
  */
 export class Team extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -25,6 +30,8 @@ export class Team extends DurableObject<Env> {
   }
 
   async fetch(req: Request): Promise<Response> {
+    const url = new URL(req.url);
+    if (req.method === "PUT" && url.pathname.startsWith("/blob/")) return this.upload(req, url);
     if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
     // Tên team lấy từ URL (Worker đã kiểm tra), lưu lần đầu để ký/kiểm chữ ký.
     const team = new URL(req.url).pathname.split("/")[2];
@@ -59,7 +66,26 @@ export class Team extends DurableObject<Env> {
           other.send(out);
           delivered.push(device);
         }
-        ws.send(frame({ v: 1, type: "sent", id: f.env.id, delivered }));
+        // Máy là thành viên nhưng đang offline: giữ tin tới khi nó vào lại và ack.
+        const queued: string[] = [];
+        for (const device of Object.keys(f.env.keys)) {
+          if (device === me.device || delivered.includes(device) || !(await this.member(device))) continue;
+          const waiting = await this.ctx.storage.list({ prefix: `q:${device}:`, limit: QUEUE_MAX });
+          if (waiting.size >= QUEUE_MAX) continue;
+          await this.ctx.storage.put(`q:${device}:${f.env.id}`, { ts: Date.now(), env: f.env } satisfies Queued);
+          queued.push(device);
+        }
+        ws.send(frame({ v: 1, type: "sent", id: f.env.id, delivered, queued }));
+        return;
+      }
+      case "ack": {
+        await this.ctx.storage.delete(`q:${me.device}:${f.id}`);
+        return;
+      }
+      case "upload.request": {
+        const blob = hex(16), token = hex(16);
+        await this.ctx.storage.put(`up:${token}`, { blob, size: f.size, exp: Date.now() + 10 * 60_000 } satisfies Upload);
+        ws.send(frame({ v: 1, type: "upload.ticket", blob, token, size: f.size }));
         return;
       }
       case "invite.create": {
@@ -111,6 +137,8 @@ export class Team extends DurableObject<Env> {
           return;
         }
         await this.ctx.storage.delete(`member:${r.device}`);
+        const left = await this.ctx.storage.list({ prefix: `q:${r.device}:` });
+        await this.ctx.storage.delete([...left.keys()]);
         const note = frame({ v: 1, type: "removed", removal: r });
         for (const p of this.sockets()) {
           if (p.a.state !== "member") continue;
@@ -170,11 +198,34 @@ export class Team extends DurableObject<Env> {
     ws.serializeAttachment({ state: "member", device } satisfies Attachment);
     ws.send(frame({ v: 1, type: "welcome", device, root }));
     ws.send(frame({ v: 1, type: "members", members: await this.allMembers() }));
+    // Tin gửi lúc máy này offline (cũ hơn 7 ngày thì bỏ).
+    const waiting = await this.ctx.storage.list<Queued>({ prefix: `q:${device}:` });
+    const expired: string[] = [];
+    const fresh = [...waiting.entries()].filter(([k, q]) => {
+      if (q.ts < Date.now() - QUEUE_TTL) { expired.push(k); return false; }
+      return true;
+    }).sort((a, b) => a[1].ts - b[1].ts);
+    if (expired.length) await this.ctx.storage.delete(expired);
+    for (const [, q] of fresh) ws.send(frame({ v: 1, type: "msg", env: q.env }));
     if (device === root) {
       const joins = await this.ctx.storage.list<JoinRequest>({ prefix: "join:" });
       for (const j of joins.values()) ws.send(frame({ v: 1, type: "join.request", ...j }));
     }
     this.broadcastPresence();
+  }
+
+  /** PUT /blob/<team>/<blob>?t=<vé>: lưu file đã mã hoá vào R2. Vé dùng một lần, hết hạn sau 10 phút. */
+  private async upload(req: Request, url: URL): Promise<Response> {
+    const blob = url.pathname.split("/")[3] ?? "";
+    const token = url.searchParams.get("t") ?? "";
+    if (!BLOB_ID.test(blob) || !/^[0-9a-f]{32}$/.test(token)) return new Response("bad request", { status: 400 });
+    const ticket = await this.ctx.storage.get<Upload>(`up:${token}`);
+    await this.ctx.storage.delete(`up:${token}`);
+    const length = Number(req.headers.get("Content-Length") ?? "-1");
+    if (!ticket || ticket.blob !== blob || ticket.exp < Date.now()) return new Response("forbidden", { status: 403 });
+    if (!(length > 0 && length <= ticket.size && length <= MAX_BLOB) || !req.body) return new Response("too large", { status: 413 });
+    await this.env.BLOBS.put(`${await this.team()}/${blob}`, req.body, { httpMetadata: { contentType: "application/octet-stream" } });
+    return new Response(null, { status: 201 });
   }
 
   async webSocketClose(ws: WebSocket, code: number) {

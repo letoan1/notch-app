@@ -9,3 +9,8 @@ class_name = "Team"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Team"]
+
+# File đã mã hoá đầu cuối. Đặt lifecycle xoá sau 7 ngày khi tạo bucket (xem docs/TEAM-LINK.md).
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "roost-team-link-blobs"

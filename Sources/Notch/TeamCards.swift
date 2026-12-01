@@ -144,24 +144,85 @@ struct TeamPanel: View {
     }
 
     private func messageRow(_ m: TeamMessage) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 5) {
+                if m.knock { Image(systemName: "hand.wave.fill").font(.system(size: 9)).foregroundStyle(AlertCard.color(.yellow)) }
                 Text(m.mine ? L("Bạn", "You") : m.fromName).font(.ui(10, weight: .semibold))
                     .foregroundStyle(.white.opacity(m.mine ? 0.4 : 0.6))
                 Text(m.date, style: .time).font(.ui(9.5)).foregroundStyle(.white.opacity(0.3))
-                if m.mine { deliveryLabel(m) }
+                if m.mine && m.fileState == nil { deliveryLabel(m) }
             }
-            Text(m.text).font(.ui(12)).foregroundStyle(.white.opacity(m.mine ? 0.7 : 0.92))
-                .textSelection(.enabled)
+            if let name = m.fileName {
+                fileRow(m, name: name)
+            } else {
+                Text(m.text).font(.ui(12)).foregroundStyle(.white.opacity(m.mine ? 0.7 : 0.92))
+                    .textSelection(.enabled)
+            }
+            if !m.mine && m.knock && m.id == lastKnockID {
+                HStack(spacing: 5) {
+                    ForEach(TeamLink.quickReplies, id: \.self) { r in
+                        smallChip(r, symbol: nil) { team.quickReply(r, to: m.from) }
+                    }
+                }
+            }
+            if !m.mine && m.fileName == nil && m.text.count > 600 {
+                smallChip(L("Rái tóm tắt", "Rái, summarize"), symbol: "text.bubble") { team.summarize(m) }
+                    .help(L("Gửi nội dung tin tới Claude bằng key của bạn để tóm tắt.", "Sends this message to Claude with your key to summarize it."))
+            }
         }
+    }
+
+    /// Lời gõ cửa mới nhất của người khác: chỉ dòng này có nút trả lời nhanh.
+    private var lastKnockID: String? { team.messages.last(where: { $0.knock && !$0.mine })?.id }
+
+    private func fileRow(_ m: TeamMessage, name: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "doc.fill").font(.system(size: 11)).foregroundStyle(.white.opacity(0.7))
+            Text(name).font(.ui(12, weight: .medium)).foregroundStyle(.white.opacity(0.9)).lineLimit(1).truncationMode(.middle)
+            Group {
+                switch m.fileState {
+                case .uploading: Text(L("đang mã hoá và tải lên…", "encrypting and uploading…"))
+                case .downloading: Text(L("đang tải về…", "downloading…"))
+                case .sent: deliveryLabel(m)
+                case .failed(let why): Text(why).foregroundStyle(AlertCard.color(.red))
+                case .saved, .none: EmptyView()
+                }
+            }
+            .font(.ui(9.5)).foregroundStyle(.white.opacity(0.35))
+            if m.fileState == .saved, let url = m.fileURL {
+                smallChip(L("Mở", "Open"), symbol: nil) { NSWorkspace.shared.open(url) }
+                smallChip(L("Hiện trong Finder", "Show in Finder"), symbol: nil) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            }
+        }
+    }
+
+    private func smallChip(_ title: String, symbol: String?, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 3) {
+                if let symbol { Image(systemName: symbol).font(.system(size: 8.5, weight: .semibold)) }
+                Text(title).font(.ui(10, weight: .semibold))
+            }
+            .foregroundStyle(.white.opacity(0.9))
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .background(Capsule().fill(.white.opacity(0.12)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder private func deliveryLabel(_ m: TeamMessage) -> some View {
         Group {
             if let d = m.delivered {
-                if d.isEmpty { Text(L("không ai online", "no one online")) }
-                else if d.count == 1 { Text(L("đã tới \(team.name(of: d[0]))", "delivered to \(team.name(of: d[0]))")) }
-                else { Text(L("đã tới \(d.count) máy", "delivered to \(d.count) Macs")) }
+                let q = m.queued
+                if d.isEmpty && q.isEmpty { Text(L("không ai nhận", "no recipients")) }
+                else if q.isEmpty {
+                    if d.count == 1 { Text(L("đã tới \(team.name(of: d[0]))", "delivered to \(team.name(of: d[0]))")) }
+                    else { Text(L("đã tới \(d.count) máy", "delivered to \(d.count) Macs")) }
+                } else if d.isEmpty {
+                    Text(L("sẽ tới khi \(q.count == 1 ? team.name(of: q[0]) : "\(q.count) máy") online", "will arrive when \(q.count == 1 ? team.name(of: q[0]) : "\(q.count) Macs") come online"))
+                } else {
+                    Text(L("đã tới \(d.count), chờ \(q.count) máy offline", "delivered to \(d.count), \(q.count) offline"))
+                }
             } else {
                 Text(L("đang gửi", "sending"))
             }
@@ -171,13 +232,29 @@ struct TeamPanel: View {
 
     private var inputRow: some View {
         HStack(spacing: 6) {
+            Button { team.chooseFile() } label: {
+                Image(systemName: "paperclip").font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(team.canSendFile ? 0.75 : 0.25))
+            }
+            .buttonStyle(.plain)
+            .disabled(!team.canSendFile)
+            .help(L("Gửi file (mã hoá đầu cuối, tối đa 90 MB)", "Send a file (end-to-end encrypted, up to 90 MB)"))
             TextField(placeholder, text: $team.input)
                 .textFieldStyle(.plain)
                 .font(.ui(12))
                 .foregroundStyle(.white)
                 .focused(focused.projectedValue)
                 .onSubmit { team.sendInput() }
-                .onExitCommand { team.close() }
+                .onExitCommand { team.dismiss() }
+            if team.target != nil {
+                Button { team.knock() } label: {
+                    Image(systemName: "hand.wave.fill").font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(team.canKnock ? AlertCard.color(.yellow) : .white.opacity(0.25))
+                }
+                .buttonStyle(.plain)
+                .disabled(!team.canKnock)
+                .help(L("Gõ cửa: thẻ nổi hơn, có nút trả lời nhanh", "Knock: a more noticeable card with quick replies"))
+            }
             Button { team.sendInput() } label: {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 10, weight: .bold)).foregroundStyle(.black)
