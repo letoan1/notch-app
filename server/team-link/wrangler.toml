@@ -1,0 +1,13 @@
+name = "roost-team-link"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[[durable_objects.bindings]]
+name = "TEAM"
+class_name = "Team"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Team"]
+
+# Bước 1 (chỉ dev): DEV_TOKEN đặt trong .dev.vars, không commit.
