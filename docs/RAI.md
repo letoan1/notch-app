@@ -10,6 +10,14 @@ Rái (linh thú của Chirp) trả lời ngay trong notch: hỏi tự do, hoặc
 - Esc, bấm phím tắt lần nữa, hoặc bấm sang app khác để đóng. Câu đang trả lời vẫn chạy tiếp: xong thì có thẻ "Rái trả lời xong", bấm vào mở lại đúng chỗ. Nút Rái trên thanh công cụ notch (Bố cục notch) cũng mở lại cuộc trò chuyện đang có.
 - Thay đoạn chọn chỉ dán khi app gốc còn ở phía trước; không thì câu trả lời nằm trong clipboard và notch báo "chưa dán".
 
+## Tra nhanh
+
+- Chọn một từ, cụm từ hay thuật ngữ rồi bấm phím tắt tra nhanh (mặc định ⌃⌥D, đổi trong Cài đặt › Trợ lý Rái). Notch không mở: một thẻ thả xuống dưới notch, hiện "Rái đang tra…" rồi nghĩa ngắn (tối đa khoảng 40 chữ), tự tắt sau 10 giây, rê chuột lên thì giữ.
+- Bấm vào thẻ: mở Rái trong notch với từ đó làm đoạn chọn để hỏi kỹ hơn.
+- Thiếu key, thiếu quyền Trợ năng hoặc chưa chọn chữ thì có thẻ vàng báo lý do.
+- `RaiLookup` (Sources/Notch/RaiLookup.swift): luôn dùng Haiku 5.5, không stream, gửi kèm tên app làm gợi ý lĩnh vực; chỉ gửi 600 ký tự đầu. Thẻ là `NotchAlert` loại `.lookup` (cao 112), chữ đọc thẳng từ `RaiLookup` nên đổi nội dung mà thẻ không thả lại; có nghĩa xong thì đăng lại cùng khoá để đếm lại thời gian. Phím tắt `HotKey(id: 5)`.
+- Notch đang mở thì thẻ chờ tới khi notch thu lại (như mọi thẻ thông báo).
+
 ## Cách chạy
 
 - `RaiAssistant` (Sources/Notch/RaiAssistant.swift): gọi `POST https://api.anthropic.com/v1/messages` có `stream: true`, đọc SSE bằng `URLSession.bytes`. Mô hình mặc định `claude-opus-5-5`, `effort: low` cho nhanh; chọn Sonnet 5.5 / Haiku 5.5 trong Cài đặt. Opus/Sonnet bật `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`).

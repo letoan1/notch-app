@@ -60,13 +60,13 @@ final class AlertSettings: ObservableObject {
 
 /// Thẻ thông báo: notch thả xuống thành một thẻ rộng có icon, tiêu đề đậm và 1-2 dòng mô tả.
 struct NotchAlert: Equatable, Identifiable {
-    enum Kind: String { case lowBattery, batteryFull, networkLost, networkBack, awakeEnding, awakeOff, device, keyboardLock, permissionLost, automationDenied, moneyReceived, push, team }
+    enum Kind: String { case lowBattery, batteryFull, networkLost, networkBack, awakeEnding, awakeOff, device, keyboardLock, permissionLost, automationDenied, moneyReceived, push, team, lookup }
     enum Tone { case red, green, yellow, blue, neutral }
     enum Icon: Equatable {
         case battery(Double)
         case symbol(String)
     }
-    enum Action: Equatable { case none, batterySettings, networkSettings, extendAwake, unlockKeyboard, grantPermission, automationSettings, open(URL), claudeSession(String), openRai, openTeam, teamMessage(String?), reveal(URL) }
+    enum Action: Equatable { case none, batterySettings, networkSettings, extendAwake, unlockKeyboard, grantPermission, automationSettings, open(URL), claudeSession(String), openRai, openTeam, teamMessage(String?), reveal(URL), raiLookupMore, raiSettings }
 
     /// Cập nhật thẻ đang hiện (cùng `key`) thì giữ id cũ để SwiftUI chỉ đổi nội dung, không thả lại.
     var id = UUID()
@@ -98,7 +98,7 @@ struct NotchAlert: Equatable, Identifiable {
 
     static let cardHeight: CGFloat = 62
     /// Thẻ thiết bị chỉ có một dòng tên + vòng pin nhỏ: thấp hơn. Có thanh tiến độ: cao hơn chút.
-    var height: CGFloat { kind == .device ? 46 : progress != nil ? 70 : Self.cardHeight }
+    var height: CGFloat { kind == .device ? 46 : kind == .lookup ? 112 : progress != nil ? 70 : Self.cardHeight }
     static let cardWidth: CGFloat = 420
 }
 
@@ -174,6 +174,10 @@ final class AlertCenter {
             TeamLink.shared.openConversation(peer)
         case let .reveal(url):
             NSWorkspace.shared.activateFileViewerSelecting([url])
+        case .raiLookupMore:
+            RaiLookup.shared.more()
+        case .raiSettings:
+            SettingsWindowController.shared.show(pane: "rai")
         }
         hovering = false
         finish()
@@ -239,7 +243,13 @@ struct AlertCard: View {
     let notchHeight: CGFloat
 
     var body: some View {
-        if alert.kind == .device { deviceBody } else { standardBody }
+        if alert.kind == .device {
+            deviceBody
+        } else if alert.kind == .lookup {
+            LookupCardBody(notchHeight: notchHeight, ink: ink, titleFont: titleFont, bodyFont: subtitleFont)
+        } else {
+            standardBody
+        }
     }
 
     /// Thiết bị vừa kết nối: icon trái, "Đã kết nối" + tên ở giữa, vòng pin phải.

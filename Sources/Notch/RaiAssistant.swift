@@ -198,13 +198,17 @@ final class RaiAssistant: ObservableObject {
 
     /// Phím tắt: hỏi về đoạn vừa chọn (cuộc trò chuyện mới nếu có đoạn chọn mới).
     func open(selection: String?, app: String?, pid: pid_t?) {
-        if let selection, selection != context {
-            resetConversation()
-            context = selection
-            contextApp = app
-            sourcePid = pid
-        }
+        prepare(selection: selection, app: app, pid: pid)
         show()
+    }
+
+    /// Đặt đoạn chọn (cuộc trò chuyện mới nếu khác đoạn cũ) mà chưa mở màn Rái.
+    func prepare(selection: String?, app: String?, pid: pid_t?) {
+        guard let selection, selection != context else { return }
+        resetConversation()
+        context = selection
+        contextApp = app
+        sourcePid = pid
     }
 
     /// Nút trên notch: mở lại cuộc trò chuyện đang có.
@@ -266,7 +270,7 @@ final class RaiAssistant: ObservableObject {
         UserDefaults.standard.set(hasKey, forKey: "rai.hasKey")
     }
 
-    private func apiKey() -> String? {
+    func apiKey() -> String? {
         if keyCache == nil { keyCache = Keychain.read(Self.keyService) ?? "" }
         return keyCache?.isEmpty == false ? keyCache : nil
     }
@@ -505,7 +509,7 @@ final class RaiAssistant: ObservableObject {
         notifyIfClosed(failed: true)
     }
 
-    private static func message(status: Int, body: String?) -> String {
+    static func message(status: Int, body: String?) -> String {
         switch status {
         case 401, 403: return L("API key không đúng hoặc đã bị thu hồi.", "The API key is wrong or was revoked.")
         case 429: return L("Đang vượt giới hạn gọi, thử lại sau ít phút.", "Rate limited, try again in a few minutes.")
@@ -741,6 +745,7 @@ struct RaiAssistantPanel: View {
 /// Cài đặt › Rái: API key, mô hình, phím tắt, quyền Trợ năng.
 struct RaiPane: View {
     @ObservedObject var rai = RaiAssistant.shared
+    @ObservedObject var lookup = RaiLookup.shared
     @ObservedObject var watch = PermissionWatch.shared
     private var key = State(initialValue: "")
     private var loaded = State(initialValue: false)
@@ -775,6 +780,11 @@ struct RaiPane: View {
                      detail: L("Mở Rái kèm đoạn văn đang chọn. Cũng có nút Rái trên notch (Bố cục notch).",
                                "Opens Rái with the selected text. There is also a Rái button on the notch (Notch layout).")) {
                     SPicker($rai.hotkey, Array(RaiHotkey.allCases), title: { $0.title })
+                }
+                SRow("character.book.closed", L("Tra nhanh", "Quick look up"),
+                     detail: L("Chọn một từ rồi bấm: nghĩa ngắn hiện dưới notch vài giây, notch không mở. Luôn dùng Haiku 5.5 cho nhanh. Bấm vào thẻ để hỏi Rái kỹ hơn.",
+                               "Select a word and press it: a short meaning drops below the notch for a few seconds without opening it. Always uses Haiku 5.5 for speed. Click the card to ask Rái for more.")) {
+                    SPicker($lookup.hotkey, Array(RaiLookupHotkey.allCases), title: { $0.title })
                 }
                 SRow("hand.raised", L("Quyền Trợ năng", "Accessibility"),
                      detail: watch.accessibilityTrusted

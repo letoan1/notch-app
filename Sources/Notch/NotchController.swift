@@ -118,6 +118,8 @@ final class NotchController {
     private let hotKey = HotKey()
     /// Phím tắt gọi Rái (trợ lý), id riêng để không lẫn với phím mở notch.
     private let raiHotKey = HotKey(id: 2)
+    /// Phím tắt tra nhanh của Rái (id 3, 4 đã dùng cho thẻ xin quyền).
+    private let lookupHotKey = HotKey(id: 5)
     private var cancellables = Set<AnyCancellable>()
     /// Menu chuột phải đang mở: giữ notch, không thu lại (thu lại sẽ đóng menu).
     private var menuTracking = false
@@ -343,6 +345,15 @@ final class NotchController {
             MainActor.assumeIsolated {
                 if let (code, mods) = key.carbon { self?.raiHotKey.register(keyCode: code, modifiers: mods) }
                 else { self?.raiHotKey.unregister() }
+            }
+        }.store(in: &cancellables)
+        lookupHotKey.onPress = {
+            Task { @MainActor in await RaiLookup.shared.trigger() }
+        }
+        RaiLookup.shared.$hotkey.receive(on: DispatchQueue.main).sink { [weak self] key in
+            MainActor.assumeIsolated {
+                if let (code, mods) = key.carbon { self?.lookupHotKey.register(keyCode: code, modifiers: mods) }
+                else { self?.lookupHotKey.unregister() }
             }
         }.store(in: &cancellables)
         // Mở: panel nhận bàn phím ngay (ô hỏi có focus). Đóng: trả bàn phím, mở bằng phím tắt thì thu notch.
