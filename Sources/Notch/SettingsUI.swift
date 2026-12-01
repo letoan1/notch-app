@@ -451,7 +451,7 @@ struct SIconTile: View {
         RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
             .fill(LinearGradient(colors: [color.opacity(0.92), color], startPoint: .top, endPoint: .bottom))
             .frame(width: size, height: size)
-            .overlay(Image(systemName: symbol).font(.system(size: size * 0.52, weight: .semibold)).foregroundStyle(.white))
+            .overlay(AppSymbol(name: symbol, dot: ChirpMark.yellow).font(.system(size: size * 0.52, weight: .semibold)).foregroundStyle(.white))
     }
 }
 

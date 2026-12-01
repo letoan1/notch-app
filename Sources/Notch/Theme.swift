@@ -154,6 +154,8 @@ extension NSImage {
 /// Icon vẽ theo lưới pixel cho theme Pixel; theme khác dùng SF Symbol.
 struct ThemedIcon: View {
     let symbol: String
+    /// Màu ô vuông của logo Chirp (nil: một màu).
+    var dot: Color? = nil
 
     static let pixelRows: [String: [String]] = [
         "music.note": ["...11", "..111", "..1.1", "..1..", "111..", "111.."],
@@ -164,6 +166,7 @@ struct ThemedIcon: View {
         "gearshape.fill": [".1.1.", "11111", "11.11", "11111", ".1.1."],
         "power": ["..1..", "1.1.1", "1...1", "1...1", ".111."],
         "ellipsis": ["11.11.11", "11.11.11"],
+        ChirpMark.symbol: ["....11", "....11", "..1111", "..1111", "111111"],
     ]
 
     var body: some View {
@@ -172,7 +175,7 @@ struct ThemedIcon: View {
         } else if Theme.isVanGogh, let kind = VGIcon.kind(for: symbol) {
             VGIcon(kind: kind)
         } else {
-            Image(systemName: symbol)
+            AppSymbol(name: symbol, dot: dot)
         }
     }
 }

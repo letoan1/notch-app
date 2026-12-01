@@ -71,7 +71,7 @@ final class SettingsWindowController {
             case .pet: return "pawprint.fill"
             case .face: return "faceid"
             case .bank: return "qrcode"
-            case .chirp: return "bird.fill"
+            case .chirp: return ChirpMark.symbol
             case .rai: return "text.bubble.fill"
             case .about: return "info"
             }
@@ -95,7 +95,7 @@ final class SettingsWindowController {
             case .pet: return Color(red: 0.36, green: 0.42, blue: 0.95)
             case .face: return Color(red: 0.14, green: 0.6, blue: 0.95)
             case .bank: return Color(red: 0.2, green: 0.7, blue: 0.45)
-            case .chirp: return Color(red: 0.98, green: 0.55, blue: 0.2)
+            case .chirp: return Color(red: 0.13, green: 0.42, blue: 0.31)
             case .rai: return Color(red: 0.66, green: 0.46, blue: 0.31)
             case .about: return Color(red: 0.55, green: 0.57, blue: 0.62)
             }
@@ -489,6 +489,33 @@ private struct TabChip: View {
     }
 }
 
+/// Bật / tắt một mục ở cạnh notch thu gọn ngay trong trang của tính năng, khỏi mò sang Giao diện.
+/// Bật thì đặt vào bên phải; mục đã ở bên nào thì tắt bên đó (về Tự động).
+struct SWingToggleRow: View {
+    @ObservedObject var settings = SettingsStore.shared
+    let item: SettingsStore.WingItem
+    var icon = "rectangle.righthalf.inset.filled"
+    let title: String
+    var detail: String?
+    var divider = true
+
+    var body: some View {
+        SToggleRow(icon: icon, title: title,
+                   detail: detail ?? L("Hiện ở cạnh phải notch. Đổi bên ở Giao diện › Hai bên notch khi thu gọn.",
+                                       "Shows right of the notch. Pick the side in Appearance › Beside the closed notch."),
+                   divider: divider, isOn: Binding(
+                    get: { settings.leftWing == item || settings.rightWing == item },
+                    set: { on in
+                        if on {
+                            settings.rightWing = item
+                        } else {
+                            if settings.leftWing == item { settings.leftWing = .auto }
+                            if settings.rightWing == item { settings.rightWing = .auto }
+                        }
+                    }))
+    }
+}
+
 /// Notch thu gọn trên nền giả desktop, hai bên hiện đúng thứ đã chọn.
 private struct WingPreview: View {
     let left: SettingsStore.WingItem
@@ -523,7 +550,7 @@ private struct WingPreview: View {
             case .battery: label("battery.75percent", "76%")
             case .clock: Text("9:41").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
             case .claude: label("gauge.with.dots.needle.67percent", "29%")
-            case .chirp: label("flame.fill", "12")
+            case .chirp: ChirpWingContent(due: 12, streak: 5)
             case .none, .auto: Color.clear
             }
         }
@@ -770,13 +797,12 @@ private struct CalendarPane: View {
 
     var body: some View {
         SPage {
-            SSection(L("Lịch", "Calendar"),
-                     note: L("Muốn thấy cuộc họp sắp tới ngay cả khi notch thu gọn: Giao diện › Hai bên notch › Cuộc họp kế tiếp.",
-                             "To see the next meeting on the closed notch: Appearance › Beside the closed notch › Next meeting.")) {
+            SSection(L("Lịch", "Calendar")) {
                 SToggleRow(icon: "calendar", title: L("Lịch và cuộc họp", "Calendar and meetings"),
                            detail: L("Tuần hiện tại, sự kiện hôm nay và nút vào Meet, nằm cạnh trình phát nhạc.",
                                      "This week, today's events and a Meet button, next to the music player."),
                            divider: false, isOn: $settings.showCalendar)
+                SWingToggleRow(item: .meeting, icon: "video", title: L("Cuộc họp kế tiếp khi notch thu gọn", "Next meeting on the closed notch"))
                 SRow("lock.shield", L("Quyền truy cập Lịch", "Calendar access"),
                      detail: L("Roost chỉ đọc lịch, không sửa hay gửi đi đâu.", "Roost only reads your calendars and never changes or sends them.")) {
                     Button(L("Mở Cài đặt hệ thống", "Open System Settings")) { openPrivacyPane("Privacy_Calendars") }
@@ -977,66 +1003,64 @@ private struct PetPane: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var rai = RaiAssistant.shared
 
-    private var pets: [(Theme, String, String)] {
-        [(.standard, "🦊", L("Cáo nhỏ", "Little fox")),
-         (.pixel, "🦖", L("Khủng long pixel", "Pixel dino")),
-         (.cassette, "📼", "Walkman"),
-         (.vangogh, "🎨", L("Hoạ sĩ tí hon", "Tiny painter"))]
+    /// Thú cưng riêng của giao diện đang dùng.
+    private var themePet: (String, String) {
+        switch settings.theme {
+        case .standard: return ("🦊", L("Cáo nhỏ", "Little fox"))
+        case .pixel: return ("🦖", L("Khủng long pixel", "Pixel dino"))
+        case .cassette: return ("📼", "Walkman")
+        case .vangogh: return ("🎨", L("Hoạ sĩ tí hon", "Tiny painter"))
+        }
     }
+
+    private var raiOn: Bool { settings.showPet && settings.petCharacter == .rai }
 
     var body: some View {
         SPage {
             SSection(L("Thú cưng", "Pet"),
                      note: L("Thú cưng nhún theo nhạc, ngủ gật khi máy rảnh, nhìn theo con trỏ và đeo tai nghe khi bạn dùng tai nghe.",
                              "The pet dances to music, dozes when the Mac is idle, follows the pointer and wears headphones when you do.")) {
-                SToggleRow(icon: "pawprint", title: L("Thú cưng trên notch", "Notch pet"),
-                           detail: L("Mỗi giao diện có một thú cưng riêng, hoặc chọn Rái cho mọi giao diện.",
-                                     "Each theme has its own pet, or pick Rái for every theme."),
-                           divider: false, isOn: $settings.showPet)
-                SBlock {
-                    HStack(spacing: 10) {
-                        ForEach(pets, id: \.0) { theme, emoji, name in
-                            let current = settings.theme == theme
-                            card(selected: current && settings.petCharacter == .theme, enabled: current,
-                                 name: name, sub: theme.title) {
-                                Text(emoji).font(.system(size: 30)).frame(height: 36)
+                SToggleRow(icon: "pawprint", title: L("Thú cưng trên notch", "Notch pet"), divider: false, isOn: $settings.showPet)
+                if settings.showPet {
+                    SBlock {
+                        HStack(spacing: 10) {
+                            card(selected: settings.petCharacter == .theme, name: themePet.1,
+                                 sub: L("Theo giao diện \(settings.theme.title)", "Matches the \(settings.theme.title) theme")) {
+                                Text(themePet.0).font(.system(size: 30)).frame(height: 36)
                             }
-                            .onTapGesture { if current { settings.petCharacter = .theme } }
-                            .help(current ? L("Dùng thú cưng của giao diện này", "Use this theme's pet")
-                                          : L("Đổi sang giao diện \(theme.title) để dùng", "Switch to the \(theme.title) theme to use it"))
+                            .onTapGesture { settings.petCharacter = .theme }
+                            card(selected: settings.petCharacter == .rai, name: "Rái",
+                                 sub: L("Nuôi như Tamagotchi", "Raise it like a Tamagotchi")) {
+                                RaiView(pose: .sit, size: 36, animated: false)
+                            }
+                            .onTapGesture { settings.petCharacter = .rai }
                         }
-                        card(selected: settings.petCharacter == .rai, enabled: true,
-                             name: "Rái", sub: L("Mọi giao diện", "Any theme")) {
-                            RaiView(pose: .sit, size: 36, animated: false)
-                        }
-                        .onTapGesture { settings.petCharacter = .rai }
-                        .help(L("Nuôi Rái trên notch: cho ăn, chơi, ru ngủ", "Raise Rái on the notch: feed, play, bedtime"))
                     }
-                    .opacity(settings.showPet ? 1 : 0.5)
-                    .disabled(!settings.showPet)
                 }
             }
-            SSection(L("Rái làm thú cưng", "Rái as your pet"),
-                     note: L("Nuôi Rái như Tamagotchi: no, vui, sức giảm dần theo thời gian. Bấm vào Rái trên notch đang mở để vào nhà của Rái: cho ăn, chơi, ru ngủ. Cá để cho ăn kiếm từ việc thật: mỗi lượt Claude Code xong được 1 con (tối đa 8 mỗi ngày), mỗi ngày mở máy được 3 con. Chăm Rái thì Rái lớn dần và mở khoá khăn quàng, mũ. Có API key thì trò chuyện được với Rái.",
-                             "Raise Rái like a Tamagotchi: fullness, happiness and energy drop over time. Click Rái on the open notch to visit its home: feed, play, bedtime. Fish come from real work: each finished Claude Code turn earns one (up to 8 a day), plus 3 each day you use your Mac. Care for Rái and it grows up, unlocking a scarf and a hat. With an API key, you can chat with Rái.")) {
-                if !rai.hasKey {
-                    SRow("key", L("Chưa có API key", "No API key yet"),
-                         detail: L("Không có key vẫn nuôi Rái được, chỉ chưa trò chuyện được với Rái.", "Without a key you can still raise Rái, just not chat with it."), divider: false) {
-                        Button(L("Thêm key", "Add key")) { SettingsWindowController.shared.show(pane: "rai") }
-                            .buttonStyle(SButtonStyle(.primary))
+            if raiOn {
+                SSection(L("Nuôi Rái", "Raising Rái"),
+                         note: L("Bấm vào Rái trên notch đang mở để cho ăn, chơi, ru ngủ. Cá kiếm từ việc thật: mỗi lượt Claude Code xong được 1 con (tối đa 8 mỗi ngày), mỗi ngày mở máy được 3 con. Chăm Rái thì Rái lớn và mở khoá khăn quàng, mũ.",
+                                 "Click Rái on the open notch to feed, play or put it to bed. Fish come from real work: each finished Claude Code turn earns one (up to 8 a day), plus 3 each day you use your Mac. Care for Rái and it grows, unlocking a scarf and a hat.")) {
+                    if !rai.hasKey {
+                        SRow("key", L("Trò chuyện với Rái", "Chat with Rái"),
+                             detail: L("Cần API key của Claude. Không có key vẫn nuôi Rái bình thường.", "Needs a Claude API key. You can raise Rái without one."), divider: false) {
+                            Button(L("Thêm key", "Add key")) { SettingsWindowController.shared.show(pane: "rai") }
+                                .buttonStyle(SButtonStyle(.primary))
+                        }
                     }
+                    SToggleRow(icon: "text.bubble", title: L("Rái kể khi Claude Code xong việc", "Rái reports when Claude Code finishes"),
+                               detail: L("Lượt chạy từ 3 phút: Haiku tóm một câu từ cuối phiên rồi Rái hiện thẻ. Gửi tới api.anthropic.com bằng key của bạn, tối đa 20 lần mỗi ngày.",
+                                         "Turns of 3 minutes or more: Haiku sums up the end of the session in one sentence and Rái shows a card. Sent to api.anthropic.com with your key, at most 20 times a day."),
+                               divider: !rai.hasKey, isOn: $settings.raiTalks)
+                        .opacity(rai.hasKey ? 1 : 0.5)
+                        .disabled(!rai.hasKey)
                 }
-                SToggleRow(icon: "text.bubble", title: L("Rái kể khi Claude Code xong việc", "Rái reports when Claude Code finishes"),
-                           detail: L("Lượt chạy từ 3 phút trở lên: Rái đọc cuối phiên, nhờ Haiku tóm một câu rồi hiện thẻ. Phần tóm tắt phiên gửi tới api.anthropic.com bằng key của bạn, tối đa 20 lần mỗi ngày.",
-                                     "Turns of 3 minutes or more: Rái reads the end of the session, has Haiku sum it up in one sentence and shows a card. The session digest goes to api.anthropic.com with your key, at most 20 times a day."),
-                           divider: !rai.hasKey, isOn: $settings.raiTalks)
-                    .opacity(settings.petCharacter == .rai && rai.hasKey ? 1 : 0.5)
-                    .disabled(settings.petCharacter != .rai || !rai.hasKey)
             }
         }
     }
 
-    private func card<Icon: View>(selected: Bool, enabled: Bool, name: String, sub: String,
+    private func card<Icon: View>(selected: Bool, name: String, sub: String,
                                   @ViewBuilder icon: () -> Icon) -> some View {
         VStack(spacing: 6) {
             icon()
@@ -1049,7 +1073,6 @@ private struct PetPane: View {
             .fill(selected ? SUI.accent.opacity(0.12) : Color.primary.opacity(0.03)))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
             .strokeBorder(selected ? SUI.accent : .clear, lineWidth: 1.5))
-        .opacity(enabled ? 1 : 0.45)
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }

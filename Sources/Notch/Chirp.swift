@@ -53,7 +53,7 @@ final class ChirpClient: ObservableObject {
     private var tokenCache: String?
     private var timer: Timer?
     private var syncing = false
-    private var lastSync: Date?
+    @Published private(set) var lastSync: Date?
 
     private init() { load() }
 
@@ -89,6 +89,21 @@ final class ChirpClient: ObservableObject {
         await sync(force: true)
         if status == .checking { status = .unknown }   // đang đồng bộ dở từ trước
     }
+
+    /// Lưu token rồi thử đồng bộ ngay. Không được thì bỏ token, giữ lời báo lỗi để hiện ra.
+    func connect(_ value: String) async {
+        setToken(value)
+        await checkConnection()
+        guard case .failed(let m) = status else { return }
+        disconnect()
+        status = .failed(m)
+    }
+
+    /// Ô vuông của logo sáng vàng khi có thẻ đến hạn.
+    var dueDot: Color? { (summary?.due ?? 0) > 0 ? ChirpMark.yellow : nil }
+
+    /// Trang lấy token trên Chirp.
+    var settingsPage: URL? { Self.endpoint(baseURL, "/settings") }
 
     // MARK: Đồng bộ
 
@@ -248,29 +263,22 @@ final class ChirpClient: ObservableObject {
 
 // MARK: - Notch
 
-/// Màn ôn thẻ trong notch: từ, phiên âm, câu ví dụ; bấm thẻ để lật xem nghĩa rồi chọn Nhớ / Quên.
+/// Màn ôn thẻ trong notch: từ, phiên âm, câu ví dụ; bấm thẻ (hoặc Xem nghĩa) để lật rồi chọn Quên / Nhớ.
 struct ChirpReviewPanel: View {
     @ObservedObject var chirp = ChirpClient.shared
     private var flipped = State(initialValue: false)
     private var shownAt = State(initialValue: Date())
+    /// Số thẻ đã trả lời từ lúc mở màn này (cho thanh tiến độ).
+    private var done = State(initialValue: 0)
     /// Rái phản ứng ngắn sau mỗi lần trả lời: .yay (Nhớ) hoặc .oops (Quên).
     private var reaction = State<RaiPose?>(initialValue: nil)
 
+    private static let forgot = Color(red: 1, green: 0.45, blue: 0.4)
+    private static let remembered = Color(red: 0.35, green: 0.85, blue: 0.5)
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                RaiView(pose: .wave, size: 18, animated: false)
-                Text(L("Ôn từ", "Review")).font(.ui(11.5, weight: .semibold)).foregroundStyle(.white)
-                if !chirp.cards.isEmpty {
-                    Text(L("còn \(chirp.cards.count) thẻ", "\(chirp.cards.count) left"))
-                        .font(.ui(10.5).monospacedDigit()).foregroundStyle(.white.opacity(0.5))
-                }
-                Spacer()
-                if let s = chirp.summary {
-                    Label(ChirpClient.streakText(s.streak), systemImage: "flame.fill")
-                        .font(.ui(10.5, weight: .medium)).foregroundStyle(.orange.opacity(0.9))
-                }
-            }
+            header
             if !chirp.hasToken {
                 empty(L("Chưa kết nối Chirp.", "Chirp isn't connected."), pose: .sleep, setup: true)
             } else if let card = chirp.cards.first {
@@ -291,51 +299,103 @@ struct ChirpReviewPanel: View {
         }
     }
 
+    private var header: some View {
+        HStack(spacing: 7) {
+            ChirpMark(dot: ChirpMark.yellow).frame(width: 15, height: 11).foregroundStyle(.white)
+            Text(L("Ôn từ", "Review")).font(.ui(12, weight: .semibold)).foregroundStyle(.white)
+            if chirp.hasToken, !chirp.cards.isEmpty {
+                progress.frame(width: 70)
+                Text(L("còn \(chirp.cards.count)", "\(chirp.cards.count) left"))
+                    .font(.ui(10.5).monospacedDigit()).foregroundStyle(.white.opacity(0.5))
+            }
+            Spacer()
+            if let s = chirp.summary, s.streak > 0 {
+                Label(ChirpClient.streakText(s.streak), systemImage: "flame.fill")
+                    .font(.ui(10.5, weight: .medium)).foregroundStyle(.orange.opacity(0.9))
+            }
+        }
+    }
+
+    private var progress: some View {
+        let total = max(1, done.wrappedValue + chirp.cards.count)
+        let f = CGFloat(done.wrappedValue) / CGFloat(total)
+        return Capsule().fill(.white.opacity(0.12)).frame(height: 4)
+            .overlay(alignment: .leading) {
+                GeometryReader { g in
+                    Capsule().fill(ChirpMark.yellow).frame(width: max(4, g.size.width * f))
+                }
+            }
+            .animation(.easeOut(duration: 0.25), value: done.wrappedValue)
+    }
+
     private func cardView(_ card: ChirpCard) -> some View {
         HStack(alignment: .top, spacing: 10) {
             RaiView(pose: reaction.wrappedValue ?? (flipped.wrappedValue ? .card : .think), size: 46, word: card.lemma)
                 .padding(.top, 4)
-            cardBody(card)
+            VStack(spacing: 8) {
+                face(card)
+                actions(card)
+            }
         }
     }
 
-    private func cardBody(_ card: ChirpCard) -> some View {
-        VStack(spacing: 8) {
-            Button { withAnimation(.easeOut(duration: 0.18)) { flipped.wrappedValue.toggle() } } label: {
-                VStack(spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(card.lemma).font(.ui(20, weight: .bold)).foregroundStyle(.white)
-                        if let ipa = card.ipa, !ipa.isEmpty {
-                            Text(ipa).font(.ui(11.5)).foregroundStyle(.white.opacity(0.55))
-                        }
-                    }
-                    if flipped.wrappedValue {
-                        Text(card.meaningVi).font(.ui(13, weight: .semibold)).foregroundStyle(.orange)
-                            .multilineTextAlignment(.center)
-                    }
-                    if let s = card.sentence, !s.isEmpty {
-                        Text(s).font(.ui(11).italic()).foregroundStyle(.white.opacity(0.7))
-                            .multilineTextAlignment(.center).lineLimit(2)
-                    }
-                    if !flipped.wrappedValue {
-                        Text(L("Bấm để xem nghĩa", "Click to see the meaning"))
-                            .font(.ui(10)).foregroundStyle(.white.opacity(0.4))
+    /// Mặt thẻ: từ + phiên âm, câu ví dụ; lật ra thì thêm nghĩa dưới đường kẻ.
+    private func face(_ card: ChirpCard) -> some View {
+        Button(action: flip) {
+            VStack(spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(card.lemma).font(.ui(20, weight: .bold)).foregroundStyle(.white)
+                    if let ipa = card.ipa, !ipa.isEmpty {
+                        Text(ipa).font(.ui(11.5)).foregroundStyle(.white.opacity(0.55))
                     }
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10).padding(.horizontal, 12)
-                .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.08)))
-                .contentShape(RoundedRectangle(cornerRadius: 12))
-            }
-            .buttonStyle(.plain)
-            if flipped.wrappedValue {
-                HStack(spacing: 8) {
-                    choice(L("Quên", "Forgot"), color: Color(red: 1, green: 0.4, blue: 0.35)) { answer(card, false) }
-                    choice(L("Nhớ", "Remembered"), color: Color(red: 0.3, green: 0.85, blue: 0.45)) { answer(card, true) }
+                if let s = card.sentence, !s.isEmpty {
+                    Text(s).font(.ui(11).italic()).foregroundStyle(.white.opacity(0.7))
+                        .multilineTextAlignment(.center).lineLimit(2)
+                }
+                if flipped.wrappedValue {
+                    Rectangle().fill(.white.opacity(0.1)).frame(height: 1).padding(.horizontal, 24)
+                    Text(card.meaningVi).font(.ui(13.5, weight: .semibold)).foregroundStyle(ChirpMark.yellow)
+                        .multilineTextAlignment(.center)
+                        .transition(.opacity)
                 }
             }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10).padding(.horizontal, 12)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.08)))
+            .overlay(alignment: .topTrailing) { tags(card).padding(7) }
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder private func tags(_ card: ChirpCard) -> some View {
+        HStack(spacing: 4) {
+            if card.hard == true { tag(L("Khó", "Hard"), Self.forgot) }
+            if let st = card.stageLabel, !st.isEmpty { tag(st, .white) }
         }
     }
+
+    private func tag(_ text: String, _ color: Color) -> some View {
+        Text(text).font(.ui(9, weight: .semibold)).foregroundStyle(color.opacity(0.8))
+            .padding(.horizontal, 5).padding(.vertical, 1.5)
+            .background(Capsule().fill(color.opacity(0.12)))
+    }
+
+    /// Hàng nút cao cố định: Xem nghĩa, lật xong thì Quên / Nhớ (thẻ không nhảy).
+    @ViewBuilder private func actions(_ card: ChirpCard) -> some View {
+        HStack(spacing: 8) {
+            if flipped.wrappedValue {
+                choice(L("Quên", "Forgot"), "arrow.counterclockwise", Self.forgot) { answer(card, false) }
+                choice(L("Nhớ", "Remembered"), "checkmark", Self.remembered) { answer(card, true) }
+            } else {
+                choice(L("Xem nghĩa", "Show meaning"), "eye", .white, action: flip)
+            }
+        }
+        .frame(height: 26)
+    }
+
+    private func flip() { withAnimation(.easeOut(duration: 0.18)) { flipped.wrappedValue.toggle() } }
 
     private func answer(_ card: ChirpCard, _ remembered: Bool) {
         let seconds = Int(Date().timeIntervalSince(shownAt.wrappedValue))
@@ -344,14 +404,18 @@ struct ChirpReviewPanel: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [reaction] in
             if reaction.wrappedValue == pose { reaction.wrappedValue = nil }
         }
+        done.wrappedValue += 1
         withAnimation(.easeOut(duration: 0.18)) { chirp.answer(card, remembered: remembered, seconds: seconds) }
     }
 
-    private func choice(_ title: String, color: Color, _ action: @escaping () -> Void) -> some View {
+    private func choice(_ title: String, _ symbol: String, _ color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.ui(12, weight: .bold)).foregroundStyle(.black)
-                .frame(maxWidth: .infinity).padding(.vertical, 6)
-                .background(Capsule().fill(color))
+            Label(title, systemImage: symbol)
+                .font(.ui(11.5, weight: .semibold)).foregroundStyle(color)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Capsule().fill(color.opacity(0.14)))
+                .overlay(Capsule().strokeBorder(color.opacity(0.25)))
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -364,7 +428,7 @@ struct ChirpReviewPanel: View {
             }
             if setup {
                 Button { SettingsWindowController.shared.show(pane: "chirp") } label: {
-                    Text(L("Thiết lập", "Set up")).font(.ui(11, weight: .bold)).foregroundStyle(.black)
+                    Text(L("Kết nối Chirp", "Connect Chirp")).font(.ui(11, weight: .bold)).foregroundStyle(.black)
                         .padding(.horizontal, 12).padding(.vertical, 5)
                         .background(Capsule().fill(.white))
                 }
@@ -381,74 +445,185 @@ struct ChirpWing: View {
 
     var body: some View {
         if let s = chirp.summary {
-            HStack(spacing: 5) {
-                HStack(spacing: 2) {
-                    Image(systemName: "rectangle.stack.fill").font(.system(size: 8, weight: .semibold))
-                    Text("\(s.due)").font(.ui(11, weight: .semibold).monospacedDigit())
-                }
-                .foregroundStyle(.white.opacity(0.85))
-                if s.streak > 0 {
-                    HStack(spacing: 2) {
-                        Image(systemName: "flame.fill").font(.system(size: 8, weight: .semibold))
-                        Text("\(s.streak)").font(.ui(11, weight: .semibold).monospacedDigit())
-                    }
-                    .foregroundStyle(.orange)
-                }
+            ChirpWingContent(due: s.due, streak: s.streak)
+                .help(L("Chirp: \(s.due) thẻ đến hạn, \(ChirpClient.streakText(s.streak).lowercased())",
+                        "Chirp: \(s.due) cards due, \(ChirpClient.streakText(s.streak).lowercased())"))
+        }
+    }
+}
+
+/// Phần vẽ của cánh (dùng chung với ô xem trước trong Cài đặt): logo + số thẻ, lửa + chuỗi ngày.
+struct ChirpWingContent: View {
+    let due: Int
+    let streak: Int
+
+    var body: some View {
+        HStack(spacing: 6) {
+            HStack(spacing: 3) {
+                ChirpMark(dot: due > 0 ? ChirpMark.yellow : nil).frame(width: 12, height: 9)
+                Text("\(due)").font(.ui(11, weight: .semibold).monospacedDigit())
             }
-            .help(L("Chirp: \(s.due) thẻ đến hạn, \(ChirpClient.streakText(s.streak))",
-                    "Chirp: \(s.due) cards due, \(ChirpClient.streakText(s.streak))"))
+            .foregroundStyle(.white.opacity(due > 0 ? 0.95 : 0.6))
+            if streak > 0 {
+                HStack(spacing: 2) {
+                    Image(systemName: "flame.fill").font(.system(size: 8.5, weight: .semibold))
+                    Text("\(streak)").font(.ui(11, weight: .semibold).monospacedDigit())
+                }
+                .foregroundStyle(.orange)
+            }
         }
     }
 }
 
 // MARK: - Cài đặt
 
-/// Cài đặt › Chirp: địa chỉ, token, kiểm tra và ngắt kết nối.
+/// Cài đặt › Chirp. Chưa kết nối: chỉ một ô dán token + nút Kết nối. Đã kết nối: trạng thái, đồng bộ, ngắt.
+/// Sau đó là chỗ hiện trên notch (nút, cánh) và địa chỉ máy chủ ẩn trong mục Nâng cao.
 struct ChirpPane: View {
     @ObservedObject var chirp = ChirpClient.shared
+    @ObservedObject var layout = NotchLayoutStore.shared
     private var url = State(initialValue: ChirpClient.shared.baseURL)
-    private var token = State(initialValue: Keychain.read(ChirpClient.tokenService) ?? "")
+    private var draft = State(initialValue: "")
 
     var body: some View {
         SPage {
-            SSection(L("Kết nối Chirp", "Chirp connection"),
-                     note: L("Roost dùng token để lấy thẻ cần ôn và gửi kết quả Nhớ/Quên về Chirp, 30 phút đồng bộ một lần. Thẻ được lưu sẵn trên máy để mất mạng vẫn ôn được. Token lưu trong Keychain, chỉ gửi tới địa chỉ Chirp ở trên.",
-                             "Roost uses the token to fetch cards to review and send Remember/Forget results back to Chirp, syncing every 30 minutes. Cards are kept on this Mac so you can review offline. The token stays in the Keychain and is only sent to the Chirp address above.")) {
-                SRow("globe", L("Địa chỉ Chirp", "Chirp address"), divider: false) {
-                    STextField(ChirpClient.defaultURL, text: url.projectedValue, width: 260)
-                        .onChange(of: url.wrappedValue) { _, v in chirp.baseURL = v }
+            SSection(L("Tài khoản", "Account"),
+                     note: L("Roost lấy thẻ đến hạn mỗi 30 phút và lưu sẵn trên máy, mất mạng vẫn ôn được; kết quả Nhớ/Quên gửi về khi có mạng. Token nằm trong Keychain, chỉ gửi tới máy chủ Chirp.",
+                             "Roost fetches due cards every 30 minutes and keeps them on this Mac, so you can review offline; Remembered/Forgot results are sent when you're back online. The token stays in the Keychain and only goes to the Chirp server.")) {
+                if chirp.hasToken { connected } else { connectForm }
+            }
+            if chirp.hasToken {
+                SSection(L("Trên notch", "On the notch"),
+                         note: L("Có thể kéo nút sang chỗ khác ở Giao diện › Bố cục notch, đổi bên ở Giao diện › Hai bên notch khi thu gọn.",
+                                 "Move the button in Appearance › Notch layout, and pick the side in Appearance › Beside the closed notch.")) {
+                    SToggleRow(icon: "rectangle.on.rectangle.angled", title: L("Nút Ôn từ", "Review button"),
+                               detail: L("Bấm để ôn thẻ ngay trong notch đang mở.", "Opens card review inside the open notch."),
+                               divider: false, isOn: buttonOn)
+                    SWingToggleRow(item: .chirp, icon: "number", title: L("Số thẻ khi notch thu gọn", "Card count on the closed notch"),
+                                   detail: L("Số thẻ đến hạn và chuỗi ngày, ở cạnh phải notch.", "Cards due and your streak, right of the notch."))
                 }
-                SRow("key", L("Token", "Token"), detail: L("Dạng chirp_…, lấy trong Cài đặt của Chirp.", "Looks like chirp_…, from Chirp's settings.")) {
-                    STextField("chirp_…", text: token.projectedValue, secure: true, width: 260)
-                        .onChange(of: token.wrappedValue) { _, v in chirp.setToken(v) }
-                }
-                SRow("antenna.radiowaves.left.and.right", L("Trạng thái", "Status"), detail: statusText) {
-                    HStack(spacing: 8) {
-                        Button(L("Ngắt kết nối", "Disconnect"), role: .destructive) {
-                            chirp.disconnect()
-                            token.wrappedValue = ""
-                        }
-                        .buttonStyle(SButtonStyle(.secondary))
-                        .disabled(!chirp.hasToken)
-                        Button(L("Kiểm tra kết nối", "Test connection")) { Task { await chirp.checkConnection() } }
-                            .buttonStyle(SButtonStyle(.primary))
-                            .disabled(!chirp.hasToken || chirp.status == .checking)
-                    }
+            }
+            SSection(nil) {
+                SBlock(divider: false) {
+                    DisclosureGroup(L("Nâng cao", "Advanced")) { advanced.padding(.top, 8) }
+                        .font(.system(size: 12.5))
+                        .tint(SUI.accent)
                 }
             }
         }
     }
 
-    private var statusText: String {
-        if !chirp.hasToken { return L("Chưa kết nối.", "Not connected.") }
+    // MARK: Chưa kết nối
+
+    private var connectForm: some View {
+        Group {
+            SRow("key", L("Dán token", "Paste token"),
+                 detail: L("Lấy ở Chirp › Cài đặt › Kết nối Roost, dạng chirp_…", "Get it in Chirp › Settings › Connect Roost, it looks like chirp_…"),
+                 divider: false) {
+                HStack(spacing: 8) {
+                    STextField("chirp_…", text: draft.projectedValue, secure: true, width: 200)
+                        .onSubmit(connect)
+                    Button(L("Kết nối", "Connect"), action: connect)
+                        .buttonStyle(SButtonStyle(.primary))
+                        .disabled(trimmed.isEmpty || chirp.status == .checking)
+                }
+            }
+            SRow("safari", L("Chưa có token?", "No token yet?"), detail: footnote) {
+                Button(L("Mở Chirp", "Open Chirp")) { if let u = chirp.settingsPage { NSWorkspace.shared.open(u) } }
+                    .buttonStyle(SButtonStyle(.secondary))
+                    .disabled(chirp.settingsPage == nil)
+            }
+        }
+    }
+
+    private var trimmed: String { draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Lỗi lần kết nối vừa rồi, hoặc lời nhắc cách lấy token.
+    private var footnote: String {
         switch chirp.status {
-        case .unknown: return L("Đã có token, chưa kiểm tra.", "Token saved, not tested yet.")
-        case .checking: return L("Đang kiểm tra…", "Testing…")
-        case .connected:
-            let s = chirp.summary.map { L(" \($0.due) thẻ đến hạn, \(ChirpClient.streakText($0.streak).lowercased()).",
-                                          " \($0.due) cards due, \(ChirpClient.streakText($0.streak).lowercased()).") } ?? ""
-            return L("Đã kết nối tới Chirp.", "Connected to Chirp.") + s
+        case .checking: return L("Đang kết nối…", "Connecting…")
         case .failed(let m): return m
+        default: return L("Đăng nhập Chirp trên web, bấm Tạo token rồi chép về đây.", "Sign in to Chirp on the web, press Create token and copy it here.")
+        }
+    }
+
+    private func connect() {
+        guard !trimmed.isEmpty, chirp.status != .checking else { return }
+        let v = trimmed
+        Task {
+            await chirp.connect(v)
+            if chirp.hasToken { draft.wrappedValue = "" }
+        }
+    }
+
+    // MARK: Đã kết nối
+
+    private var connected: some View {
+        SRow(statusIcon, statusTitle, detail: statusDetail, divider: false) {
+            HStack(spacing: 8) {
+                Button(L("Ngắt kết nối", "Disconnect"), role: .destructive) { chirp.disconnect() }
+                    .buttonStyle(SButtonStyle(.secondary))
+                Button(L("Đồng bộ ngay", "Sync now")) { Task { await chirp.checkConnection() } }
+                    .buttonStyle(SButtonStyle(.primary))
+                    .disabled(chirp.status == .checking)
+            }
+        }
+    }
+
+    private var statusIcon: String {
+        switch chirp.status {
+        case .failed: return "exclamationmark.triangle"
+        case .checking: return "arrow.triangle.2.circlepath"
+        default: return "checkmark.circle"
+        }
+    }
+
+    private var statusTitle: String {
+        switch chirp.status {
+        case .failed: return L("Chưa đồng bộ được", "Couldn't sync")
+        case .checking: return L("Đang đồng bộ…", "Syncing…")
+        default: return L("Đã kết nối", "Connected")
+        }
+    }
+
+    private var statusDetail: String {
+        if case .failed(let m) = chirp.status { return m }
+        var parts: [String] = []
+        if let s = chirp.summary {
+            parts.append(L("\(s.due) thẻ đến hạn, \(ChirpClient.streakText(s.streak).lowercased())",
+                           "\(s.due) cards due, \(ChirpClient.streakText(s.streak).lowercased())"))
+        }
+        if !chirp.queue.isEmpty {
+            parts.append(L("\(chirp.queue.count) kết quả chờ gửi", "\(chirp.queue.count) results waiting to send"))
+        }
+        if let t = chirp.lastSync {
+            parts.append(L("đồng bộ lúc ", "synced at ") + t.formatted(date: .omitted, time: .shortened))
+        }
+        guard !parts.isEmpty else { return L("Chưa đồng bộ lần nào.", "Not synced yet.") }
+        let text = parts.joined(separator: ", ")
+        return text.prefix(1).uppercased() + text.dropFirst() + "."
+    }
+
+    // MARK: Trên notch
+
+    private var buttonOn: Binding<Bool> {
+        Binding(get: { layout.layout.slot(of: .chirp) != .unused },
+                set: { layout.move(.chirp, to: $0 ? .toolbar : .unused) })
+    }
+
+    // MARK: Nâng cao
+
+    private var advanced: some View {
+        HStack(spacing: 10) {
+            Text(L("Máy chủ Chirp", "Chirp server")).font(.system(size: 12.5))
+            Spacer()
+            STextField(ChirpClient.defaultURL, text: url.projectedValue, width: 260)
+                .onSubmit { chirp.baseURL = url.wrappedValue }
+                .onChange(of: url.wrappedValue) { _, v in chirp.baseURL = v }
+            if url.wrappedValue != ChirpClient.defaultURL {
+                Button(L("Mặc định", "Default")) { url.wrappedValue = ChirpClient.defaultURL }
+                    .buttonStyle(SButtonStyle(.link))
+            }
         }
     }
 }
