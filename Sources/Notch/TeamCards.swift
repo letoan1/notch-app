@@ -57,8 +57,9 @@ struct TeamPanel: View {
                 }
                 .foregroundStyle(selected ? .black : .white.opacity(0.85))
                 .frame(width: 18, height: 18)
+                // Font Pixel to hơn: thu nhỏ chữ thay vì cắt "Cả te…".
                 Text(name).font(.ui(11, weight: selected ? .semibold : .regular))
-                    .foregroundStyle(.white.opacity(selected ? 0.95 : 0.7)).lineLimit(1)
+                    .foregroundStyle(.white.opacity(selected ? 0.95 : 0.7)).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 5).padding(.vertical, 3)

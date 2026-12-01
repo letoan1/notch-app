@@ -10,6 +10,9 @@ export const QUEUE_MAX = 500;
 /** File mã hoá tối đa 95 MB (Workers nhận body tối đa 100 MB). */
 export const MAX_BLOB = 95 * 1024 * 1024;
 export const BLOB_ID = /^[0-9a-f]{32}$/;
+/** Số máy nhận tối đa trong một phong bì (cũng là cỡ team tối đa). */
+export const MAX_RECIPIENTS = 200;
+const RID = /^[A-Za-z0-9]{1,32}$/;
 
 export const TEAM_ID = /^[a-z0-9-]{3,64}$/;
 const DEVICE = /^[0-9a-f]{16}$/;
@@ -40,7 +43,7 @@ export type ClientFrame =
   | { type: "join.deny"; device: string }
   | { type: "member.remove"; removal: Removal }
   | { type: "ack"; id: string }
-  | { type: "upload.request"; size: number };
+  | { type: "upload.request"; size: number; rid?: string };
 
 export type JoinInfo = { name: string; agree: string };
 
@@ -52,7 +55,7 @@ export type ServerFrame =
   | { v: 1; type: "presence"; online: string[] }
   | { v: 1; type: "msg"; env: Envelope }
   | { v: 1; type: "sent"; id: string; delivered: string[]; queued: string[] }
-  | { v: 1; type: "upload.ticket"; blob: string; token: string; size: number }
+  | { v: 1; type: "upload.ticket"; blob: string; token: string; size: number; rid?: string }
   | { v: 1; type: "join.request"; device: string; name: string; sign: string; agree: string; ts: number }
   | { v: 1; type: "join.closed"; device: string }
   | { v: 1; type: "removed"; removal: Removal }
@@ -89,7 +92,7 @@ function envelope(v: any): Envelope | null {
   if (!v || !str(v.id, MSG_ID) || !str(v.from, DEVICE) || !int(v.ts) || !str(v.box, B64, 48_000)
       || !str(v.sig, B64, 128) || typeof v.keys !== "object" || v.keys === null) return null;
   const devices = Object.keys(v.keys);
-  if (devices.length === 0 || devices.length > 50) return null;
+  if (devices.length === 0 || devices.length > MAX_RECIPIENTS) return null;
   if (!devices.every((d) => DEVICE.test(d) && str(v.keys[d], B64, 128))) return null;
   return { id: v.id, from: v.from, ts: v.ts, box: v.box, keys: { ...v.keys }, sig: v.sig };
 }
@@ -123,7 +126,9 @@ export function parseClient(raw: string | ArrayBuffer): ClientFrame | null {
     }
     case "ack": return str(f.id, MSG_ID) ? { type: "ack", id: f.id } : null;
     case "upload.request":
-      return int(f.size) && f.size > 0 && f.size <= MAX_BLOB ? { type: "upload.request", size: f.size } : null;
+      if (!int(f.size) || f.size <= 0 || f.size > MAX_BLOB) return null;
+      if (f.rid !== undefined && !str(f.rid, RID, 32)) return null;
+      return { type: "upload.request", size: f.size, rid: f.rid };
     default: return null;
   }
 }

@@ -266,6 +266,7 @@ Roost: repo chưa có test target. Thêm một self-test debug cho `TeamCrypto` 
 - Bước 3: thẻ có hành động có lớp chặn click trong suốt (`AlertClickShield`), áp dụng cho mọi thẻ, để cú bấm không rơi xuống app bên dưới.
 - Bước 4: file nhận được tự lưu vào thư mục của Portal. Hộp chọn file không chặn, notch thu lại trước khi mở hộp.
 - Bước 4: đóng màn TeamLink khi bấm ra ngoài thì thu notch trước, màn này chỉ được dọn lúc notch mở lại. Trả bàn phím về app đang dùng bằng một cửa sổ vô hình (`KeyHandoffPanel`) thay vì ẩn rồi hiện cửa sổ notch (áp dụng cho mọi chỗ trả bàn phím, gồm Rái và thẻ Claude Code).
+- Sau review: file nhận có cờ quarantine, thẻ file chỉ hiện trong Finder; thẻ tin gom theo người gửi; lỗi không đóng kết nối (`bad_member`, `bad_removal`) không làm client offline; người tạo team gửi lại `create` khi nối lại vẫn vào được; vé upload có `rid`; người bị gỡ rồi duyệt lại được nhận lại nếu bản ghi mới hơn lần gỡ; team tối đa 200 máy; tên hiển thị giới hạn theo UTF-16.
 - Script thử là `scripts/demo-team.mjs` (Node, cùng mật mã), `demo-team.sh` chỉ gọi nó.
 
 ## References

@@ -85,7 +85,7 @@ export class Team extends DurableObject<Env> {
       case "upload.request": {
         const blob = hex(16), token = hex(16);
         await this.ctx.storage.put(`up:${token}`, { blob, size: f.size, exp: Date.now() + 10 * 60_000 } satisfies Upload);
-        ws.send(frame({ v: 1, type: "upload.ticket", blob, token, size: f.size }));
+        ws.send(frame({ v: 1, type: "upload.ticket", blob, token, size: f.size, ...(f.rid ? { rid: f.rid } : {}) }));
         return;
       }
       case "invite.create": {
@@ -159,7 +159,8 @@ export class Team extends DurableObject<Env> {
     }
     let root = await this.root();
 
-    if (f.create) {
+    // Người tạo team nối lại mà chưa kịp nhận welcome (vẫn gửi create): coi như vào bình thường.
+    if (f.create && !(root && root === f.device)) {
       const c = f.create;
       if (root) return this.reject(ws, "team_exists");
       if (c.device !== f.device || c.by !== f.device || c.sign !== f.sign

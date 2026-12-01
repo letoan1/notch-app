@@ -12,7 +12,8 @@ Plan và lý do thiết kế: `plans/team-link.md`.
 - **Duyệt:** admin thấy thẻ "X muốn vào team" kèm vân tay, đối chiếu rồi bấm Duyệt (trên notch hoặc trong Cài đặt).
 - **Gửi:** mở màn TeamLink (nút TeamLink trong Bố cục notch, hoặc bấm vào thẻ tin). Chọn "Cả team" hoặc một người, gõ rồi Enter. Nút kẹp giấy gửi file (tối đa 90 MB). Chọn một người thì có nút gõ cửa: thẻ vàng nổi hơn, ở 20 giây, người nhận có nút trả lời nhanh.
 - **Tin dài** (trên 600 ký tự) có nút "Rái tóm tắt": gửi nội dung đã giải mã tới api.anthropic.com bằng key Rái của bạn, chỉ khi bấm.
-- **File nhận** lưu vào thư mục của Portal (mặc định Downloads), thẻ bấm vào là mở file.
+- **File nhận** lưu vào thư mục của Portal (mặc định Downloads), có cờ quarantine như file tải từ trình duyệt (mở file chạy được thì macOS hỏi trước). Thẻ bấm vào chỉ hiện file trong Finder, không tự mở.
+- **Thẻ tin** gom theo người gửi: tin mới của cùng một người thay thẻ cũ, nên vào lại sau thời gian offline không bị hàng loạt thẻ.
 - **Gỡ:** admin bấm Gỡ cạnh thành viên. **Rời team:** xoá team khỏi máy này (khoá máy giữ nguyên).
 
 ## Mô hình bảo mật
@@ -25,6 +26,8 @@ Plan và lý do thiết kế: `plans/team-link.md`.
 - Server thấy: khoá công khai, tên hiển thị, ai online, ai gửi cho ai, kích thước và thời điểm. Không thấy nội dung tin, tên file hay nội dung file.
 - Chưa có forward secrecy: lộ khoá riêng của một máy thì đọc được tin còn trong hàng đợi và file còn trên R2 (tối đa 7 ngày).
 - Mất máy admin thì không mời, duyệt hay gỡ được nữa; phải tạo team mới.
+- Một team tối đa 200 máy (giới hạn người nhận trong một phong bì).
+- Server không kiểm soát ai được tạo team: ai biết URL server đều tạo được team mới (không đọc được team của người khác). Server riêng của bạn thì giữ URL kín, hoặc thêm kiểm soát ở phía Cloudflare nếu cần.
 
 ## Giao thức
 
@@ -73,4 +76,34 @@ npm run dev       # ws://localhost:8787
 
 Thử bằng máy giả chạy Node (cùng mật mã): `scripts/demo-team.sh` (chạy không tham số để xem lệnh). Khoá máy giả lưu ở `~/.roost-team-demo/`.
 
-Triển khai thật (owner tự làm): tạo bucket R2 `roost-team-link-blobs`, đặt lifecycle xoá object sau 7 ngày, rồi `npx wrangler deploy`. Hàng đợi offline: 7 ngày, tối đa 500 tin mỗi máy.
+## Dựng server riêng trên Cloudflare
+
+Một server dùng được cho nhiều team. Cần tài khoản Cloudflare (gói Free đủ cho team nhỏ: Workers, Durable Objects lưu bằng SQLite, R2 có 10 GB miễn phí). Cloudflare có thể yêu cầu thêm phương thức thanh toán khi bật R2 lần đầu, dù dùng trong hạn mức miễn phí.
+
+1. Cài và đăng nhập (mở trình duyệt để cấp quyền cho wrangler):
+   ```bash
+   cd server/team-link && npm install
+   npx wrangler login
+   ```
+2. Tạo bucket chứa file đã mã hoá, và quy tắc tự xoá sau 7 ngày:
+   ```bash
+   npx wrangler r2 bucket create roost-team-link-blobs
+   npx wrangler r2 bucket lifecycle add roost-team-link-blobs expire-7d --expire-days 7
+   ```
+   Đổi tên bucket thì sửa `bucket_name` trong `wrangler.toml` cho khớp.
+3. Chạy test rồi deploy:
+   ```bash
+   npm test
+   npx wrangler deploy
+   ```
+   Lệnh in ra địa chỉ dạng `https://roost-team-link.<tên-tài-khoản>.workers.dev`.
+4. Kiểm tra: `curl https://roost-team-link.<tên-tài-khoản>.workers.dev/health` trả `ok`.
+5. Trong Roost: Cài đặt › TeamLink › Tạo team mới, Server là `wss://roost-team-link.<tên-tài-khoản>.workers.dev` (đổi `https` thành `wss`), đặt mã team, bấm Tạo. Rồi Tạo mã mời gửi cho đồng đội.
+
+Tuỳ chọn:
+- **Tên miền riêng** (ví dụ `wss://team.example.com`): Cloudflare dashboard › Workers & Pages › roost-team-link › Settings › Domains & Routes › Add Custom Domain (tên miền phải đang dùng DNS của Cloudflare).
+- **Xem log:** `npx wrangler tail`. Chỉ có các request (đường dẫn, mã trạng thái); nội dung tin và file đã mã hoá, server không đọc được.
+- **Cập nhật server:** kéo code mới, `npm test`, `npx wrangler deploy`. Durable Object giữ nguyên dữ liệu team.
+- **Xoá hết:** `npx wrangler delete` rồi xoá bucket R2 trong dashboard.
+
+Hàng đợi offline: 7 ngày, tối đa 500 tin mỗi máy.

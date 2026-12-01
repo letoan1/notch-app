@@ -107,6 +107,8 @@ final class NotchController {
     private var lastHot = NSRect.zero
     /// App đang dùng gần nhất (không phải Roost): trả bàn phím về đây khi Roost tự thành app đang dùng (sau hộp chọn file).
     private var keyReturnPending = false
+    /// showInNotch đang mở lại màn TeamLink (đang cất): bỏ qua lần panelOpen=false khi dọn màn cũ.
+    private var teamReopening = false
     // Theo dõi kéo file toàn hệ thống: cửa sổ đang ignoresMouseEvents nên không tự nhận drag.
     private var wasLeftDown = false
     private var dragCountAtMouseDown = 0
@@ -395,8 +397,9 @@ final class NotchController {
                 if TeamLink.shared.panelOpen {
                     self.updateKeyFocus()
                     if self.model.expanded { self.panel.makeKey() }
-                } else if self.model.expanded, self.pinned {
+                } else if self.model.expanded, self.pinned, !self.teamReopening {
                     // Mở bằng thẻ (notch đang ghim): đóng màn TeamLink thì thu notch, giống Rái.
+                    // Đang mở lại từ trạng thái cất thì không: lần tắt đó chỉ là dọn màn cũ.
                     self.setExpanded(false)
                 }
                 self.tick()
@@ -406,6 +409,7 @@ final class NotchController {
         // giành bàn phím ngay sau cú bấm; đợi nó xong rồi mới mở màn TeamLink, không thì màn này tự đóng.
         team.showInNotch = { [weak self] in
             guard let self else { return }
+            self.teamReopening = true
             if !self.model.expanded {
                 self.activateSlotUnderMouse()
                 self.pinned = true
@@ -413,7 +417,9 @@ final class NotchController {
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
                 MainActor.assumeIsolated {
-                    guard let self, self.model.expanded else { return }
+                    guard let self else { return }
+                    self.teamReopening = false
+                    guard self.model.expanded else { return }
                     TeamLink.shared.present()
                     self.updateKeyFocus()
                     self.panel.makeKey()

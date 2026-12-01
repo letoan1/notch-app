@@ -335,3 +335,21 @@ describe("file", () => {
     expect((await SELF.fetch(`https://relay.test/blob/t-file3/${"a".repeat(32)}`)).status).toBe(404);
   });
 });
+
+describe("sửa sau review", () => {
+  it("người tạo team gửi lại create khi nối lại thì vẫn vào được", async () => {
+    const a = await identity("A");
+    const first = await create("t-recreate", a);
+    first.ws.close(1000);
+    const again = await connect("t-recreate");
+    await hello(again, "t-recreate", a, { create: await memberRecord("t-recreate", a, a) });
+    expect((await again.next("welcome")).root).toBe(a.device);
+  });
+
+  it("vé upload trả lại đúng rid", async () => {
+    const a = await identity("A");
+    const ac = await create("t-rid", a);
+    ac.send({ type: "upload.request", size: 10, rid: "abc123" });
+    expect((await ac.next("upload.ticket")).rid).toBe("abc123");
+  });
+});

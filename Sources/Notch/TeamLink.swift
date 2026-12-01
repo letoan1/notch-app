@@ -99,8 +99,11 @@ final class TeamLink: ObservableObject {
     private var online: Set<String> = []
     private var pendingCreate = false
     private var pendingInvite: (hash: String, secret: String)?
-    private var uploadWaiter: CheckedContinuation<(blob: String, token: String)?, Never>?
-    private var revoked = Set(UserDefaults.standard.stringArray(forKey: "team.revoked") ?? [])
+    /// Vé upload đang chờ, theo mã yêu cầu (server trả lại mã này trong vé).
+    private var uploadWaiters: [String: CheckedContinuation<(blob: String, token: String)?, Never>] = [:]
+    static let maxRecipients = 200
+    /// Máy đã bị gỡ → thời điểm gỡ (ms). Bản ghi thành viên mới hơn thời điểm này (được duyệt lại) thì vẫn nhận.
+    private var revoked: [String: Int64] = (UserDefaults.standard.dictionary(forKey: "team.revoked") as? [String: Int64]) ?? [:]
     /// Đang xin vào team (đã gửi mã mời hoặc đang chờ duyệt).
     private var joining: Bool {
         get { UserDefaults.standard.bool(forKey: "team.joining") }
@@ -171,7 +174,7 @@ final class TeamLink: ObservableObject {
         disconnect()
         teamID = ""; root = ""
         joining = false; inviteSecret = nil; pendingCreate = false; pendingInvite = nil
-        revoked = []; UserDefaults.standard.removeObject(forKey: "team.revoked")
+        revoked = [:]; UserDefaults.standard.removeObject(forKey: "team.revoked")
         members = []; messages = []; joinRequests = []; lastInvite = nil; target = nil
         state = .off
     }
@@ -292,10 +295,11 @@ final class TeamLink: ObservableObject {
             let knock = body["knock"] as? Bool == true
             append(TeamMessage(id: id, from: from, fromName: sender.name, text: clean, date: ts, delivered: nil, mine: false, knock: knock))
             if knock {
-                postAlert(key: id, title: L("\(sender.name) gõ cửa", "\(sender.name) is knocking"),
+                postAlert(key: "knock:" + from, title: L("\(sender.name) gõ cửa", "\(sender.name) is knocking"),
                           text: clean.replacingOccurrences(of: "\n", with: " "), duration: 20, urgent: true)
             } else {
-                postAlert(key: id, title: sender.name, text: clean.replacingOccurrences(of: "\n", with: " "), duration: 8)
+                // Một thẻ cho mỗi người gửi: tin mới thay tin cũ (vào lại sau khi offline lâu không bị cả trăm thẻ).
+                postAlert(key: "msg:" + from, title: sender.name, text: clean.replacingOccurrences(of: "\n", with: " "), duration: 8)
             }
         case "sent":
             guard let id = obj["id"] as? String, let i = messages.firstIndex(where: { $0.id == id }) else { return }
@@ -312,9 +316,9 @@ final class TeamLink: ObservableObject {
                       text: L("Vân tay \(TeamCrypto.fingerprint(d)). Bấm để duyệt.", "Fingerprint \(TeamCrypto.fingerprint(d)). Click to review."),
                       duration: 30)
         case "upload.ticket":
-            guard let b = obj["blob"] as? String, let t = obj["token"] as? String else { return }
-            uploadWaiter?.resume(returning: (b, t))
-            uploadWaiter = nil
+            guard let b = obj["blob"] as? String, let t = obj["token"] as? String,
+                  let rid = obj["rid"] as? String, let w = uploadWaiters.removeValue(forKey: rid) else { return }
+            w.resume(returning: (b, t))
         case "join.closed":
             joinRequests.removeAll { $0.device == obj["device"] as? String }
         case "invite.ok":
@@ -327,8 +331,8 @@ final class TeamLink: ObservableObject {
                   let admin = members.first(where: { $0.device == root }),
                   TeamCrypto.verify(signPub: admin.sign, text: TeamCrypto.removalText(team: teamID, device: d, ts: ts), sig: sig)
             else { return }
-            revoked.insert(d)
-            UserDefaults.standard.set(Array(revoked), forKey: "team.revoked")
+            revoked[d] = max(revoked[d] ?? 0, ts)
+            UserDefaults.standard.set(revoked, forKey: "team.revoked")
             members.removeAll { $0.device == d }
             refreshPeers()
             if d == me.device {
@@ -336,8 +340,11 @@ final class TeamLink: ObservableObject {
                 state = .offline(L("Bạn đã bị gỡ khỏi team", "You were removed from the team"))
             }
         case "error":
+            let code = obj["code"] as? String ?? "?"
+            // Lỗi không đóng kết nối (duyệt trùng, bản gỡ hỏng…): bỏ qua, vẫn online.
+            if ["bad_member", "bad_removal"].contains(code) { return }
             refused = true
-            state = .offline(Self.errorText(obj["code"] as? String ?? "?"))
+            state = .offline(Self.errorText(code))
         default:
             break
         }
@@ -354,9 +361,13 @@ final class TeamLink: ObservableObject {
         }
     }
 
+    /// Server đếm độ dài theo UTF-16 (tối đa 40) và không nhận xuống dòng.
     private var cleanName: String {
-        let n = displayName.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
-        return String((n.isEmpty ? "Mac" : n).prefix(40))
+        var n = displayName.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ")
+            .trimmingCharacters(in: .whitespaces)
+        if n.isEmpty { n = "Mac" }
+        while n.utf16.count > 40 { n.removeLast() }
+        return n
     }
 
     private func refreshPeers() {
@@ -480,7 +491,8 @@ final class TeamLink: ObservableObject {
     }
 
     var canSend: Bool {
-        state == .online && !recipients.isEmpty && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        state == .online && !recipients.isEmpty && recipients.count <= Self.maxRecipients
+            && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     func sendInput() {
@@ -512,7 +524,8 @@ final class TeamLink: ObservableObject {
 
     @discardableResult
     private func post(_ body: [String: Any], to: [TeamMember], message: (String) -> TeamMessage) -> Bool {
-        guard let me = identity, !to.isEmpty else { return false }
+        // Mất kết nối giữa chừng (ví dụ lúc đang tải file lên): báo lỗi thay vì hiện như đã gửi.
+        guard let me = identity, !to.isEmpty, to.count <= Self.maxRecipients, state == .online, socket != nil else { return false }
         let id = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12))
         guard let plain = try? JSONSerialization.data(withJSONObject: body),
               let env = try? TeamCrypto.seal(plain, team: teamID, id: id, me: me, to: to) else { return false }
@@ -530,7 +543,7 @@ final class TeamLink: ObservableObject {
         return base
     }
 
-    var canSendFile: Bool { state == .online && !recipients.isEmpty }
+    var canSendFile: Bool { state == .online && !recipients.isEmpty && recipients.count <= Self.maxRecipients }
 
     func chooseFile() {
         guard canSendFile else { return }
@@ -596,15 +609,13 @@ final class TeamLink: ObservableObject {
     }
 
     private func requestUpload(size: Int) async -> (blob: String, token: String)? {
-        uploadWaiter?.resume(returning: nil)
+        let rid = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(16))
         return await withCheckedContinuation { c in
-            uploadWaiter = c
-            send(["type": "upload.request", "size": size])
+            uploadWaiters[rid] = c
+            send(["type": "upload.request", "size": size, "rid": rid])
             DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
                 MainActor.assumeIsolated {
-                    guard let self, let w = self.uploadWaiter else { return }
-                    self.uploadWaiter = nil
-                    w.resume(returning: nil)
+                    self?.uploadWaiters.removeValue(forKey: rid)?.resume(returning: nil)
                 }
             }
         }
@@ -631,9 +642,16 @@ final class TeamLink: ObservableObject {
             else { return fail(L("Không giải mã được", "Couldn't decrypt")) }
             let dest = PortalCenter.unique(PortalSettings.shared.folder.appendingPathComponent(row.fileName!))
             guard (try? plain.write(to: dest)) != nil else { return fail(L("Không lưu được", "Couldn't save")) }
+            // Gắn cờ tải về như trình duyệt: mở file chạy được (.command, .app…) thì Gatekeeper hỏi trước.
+            var q = URLResourceValues()
+            q.quarantineProperties = [kLSQuarantineAgentNameKey as String: "Roost TeamLink",
+                                      kLSQuarantineTypeKey as String: kLSQuarantineTypeOtherDownload as String]
+            var marked = dest
+            try? marked.setResourceValues(q)
             self.updateFile(id) { $0.fileState = .saved; $0.fileURL = dest }
-            self.postAlert(key: id, title: L("\(sender.name) gửi file", "\(sender.name) sent a file"),
-                           text: dest.lastPathComponent, duration: 10, open: dest)
+            // Thẻ chỉ hiện file trong Finder, không tự mở.
+            self.postAlert(key: "file:" + sender.device, title: L("\(sender.name) gửi file", "\(sender.name) sent a file"),
+                           text: dest.lastPathComponent, duration: 10, reveal: dest)
         }
     }
 
@@ -658,12 +676,12 @@ final class TeamLink: ObservableObject {
         if messages.count > 50 { messages.removeFirst(messages.count - 50) }
     }
 
-    private func postAlert(key: String, title: String, text: String, duration: TimeInterval, urgent: Bool = false, open: URL? = nil) {
-        if panelOpen && !parked && open == nil { return }
+    private func postAlert(key: String, title: String, text: String, duration: TimeInterval, urgent: Bool = false, reveal: URL? = nil) {
+        if panelOpen && !parked && reveal == nil { return }
         AlertCenter.shared.post(NotchAlert(
             kind: .team, title: title, highlight: nil, subtitle: text,
-            icon: .symbol(open != nil ? "doc.fill" : urgent ? "hand.wave.fill" : "person.2.fill"), tone: urgent ? .yellow : .blue,
-            priority: urgent ? 2 : 1, duration: duration, action: open.map { .open($0) } ?? .teamMessage(key), pushID: key))
+            icon: .symbol(reveal != nil ? "doc.fill" : urgent ? "hand.wave.fill" : "person.2.fill"), tone: urgent ? .yellow : .blue,
+            priority: urgent ? 2 : 1, duration: duration, action: reveal.map { .reveal($0) } ?? .teamMessage(key), pushID: key))
     }
 
     // MARK: Mở / đóng

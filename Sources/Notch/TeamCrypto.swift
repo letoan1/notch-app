@@ -102,12 +102,13 @@ enum TeamCrypto {
     }
 
     /// Chỉ giữ các thành viên có chữ ký hợp lệ của admin (root đã ghim). Root tự ký bản ghi của mình.
-    static func verifiedMembers(_ list: [TeamMember], team: String, root: String, revoked: Set<String>) -> [TeamMember] {
+    static func verifiedMembers(_ list: [TeamMember], team: String, root: String, revoked: [String: Int64]) -> [TeamMember] {
         guard let r = list.first(where: { $0.device == root }),
               r.by == root, deviceID(Data(base64Encoded: r.sign) ?? Data()) == root,
               verify(signPub: r.sign, text: memberText(team: team, r), sig: r.sig) else { return [] }
         return list.filter { m in
-            guard !revoked.contains(m.device), m.by == root,
+            // Bị gỡ rồi được duyệt lại: bản ghi mới hơn lần gỡ thì nhận.
+            guard m.ts > (revoked[m.device] ?? -1), m.by == root,
                   deviceID(Data(base64Encoded: m.sign) ?? Data()) == m.device,
                   m.name.count <= 40, !m.name.contains("\n") else { return false }
             return m.device == root || verify(signPub: r.sign, text: memberText(team: team, m), sig: m.sig)
