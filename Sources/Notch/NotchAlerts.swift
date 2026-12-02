@@ -17,7 +17,9 @@ final class AlertSettings: ObservableObject {
     /// Thẻ từ lệnh `roost push` (script, cron, n8n trên máy này).
     @Published var push: Bool { didSet { save(push, "alerts.push") } }
     /// Live Activity từ `roost live` (giao hàng, tỷ số, build…) trên cánh notch.
-    @Published var live: Bool { didSet { save(live, "alerts.live"); if !live { LiveActivityCenter.shared.clearAll() } } }
+    @Published var live: Bool { didSet { save(live, "alerts.live"); if !live { LiveActivityCenter.shared.clearAll() }; PhoneLiveActivities.shared.sync() } }
+    /// Live Activity của iPhone (Grab, Shopee…) macOS nhận qua Continuity, đọc từ log hệ thống.
+    @Published var iphoneLive: Bool { didSet { save(iphoneLive, "alerts.iphoneLive"); PhoneLiveActivities.shared.sync() } }
     /// Thay HUD âm lượng / độ sáng / đèn bàn phím của macOS (cần quyền Trợ năng).
     @Published var hud: Bool { didSet { save(hud, "alerts.hud"); SystemHUD.shared.sync() } }
     /// Giờ hết làm, tính bằng phút từ 0:00 (mặc định 18:00).
@@ -36,6 +38,7 @@ final class AlertSettings: ObservableObject {
         downloadsToTray = d.object(forKey: "alerts.downloadsToTray") as? Bool ?? true
         push = d.object(forKey: "alerts.push") as? Bool ?? true
         live = d.object(forKey: "alerts.live") as? Bool ?? true
+        iphoneLive = d.object(forKey: "alerts.iphoneLive") as? Bool ?? true
         hud = d.object(forKey: "alerts.hud") as? Bool ?? true
         workEndMinutes = d.object(forKey: "awake.workEnd") as? Int ?? 18 * 60
         awakeStopOnLowBattery = d.object(forKey: "awake.stopLowBattery") as? Bool ?? true
