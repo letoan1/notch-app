@@ -853,8 +853,8 @@ struct RaiPane: View {
     @ObservedObject var lookup = RaiLookup.shared
     @ObservedObject var settings = SettingsStore.shared
     @ObservedObject var watch = PermissionWatch.shared
+    /// Chỉ chứa key mới đang gõ; key đã lưu không đọc ra để hiện.
     private var key = State(initialValue: "")
-    private var loaded = State(initialValue: false)
     private var status = State<String?>(initialValue: nil)
 
     var body: some View {
@@ -867,12 +867,21 @@ struct RaiPane: View {
                                                      : L("Dạng sk-ant-…, tạo ở platform.claude.com.", "Looks like sk-ant-…, created at platform.claude.com.")),
                      divider: false) {
                     HStack(spacing: 8) {
-                        STextField("sk-ant-…", text: key.projectedValue, secure: true, width: 220)
+                        STextField(rai.hasKey ? L("Dán key mới để thay", "Paste a new key to replace") : "sk-ant-…",
+                                   text: key.projectedValue, secure: true, width: 220)
                             .onChange(of: key.wrappedValue) { _, v in
-                                guard loaded.wrappedValue else { return }
+                                guard !v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
                                 rai.setKey(v)
                                 status.wrappedValue = nil
                             }
+                        if rai.hasKey {
+                            Button(L("Xoá", "Remove")) {
+                                key.wrappedValue = ""
+                                rai.setKey("")
+                                status.wrappedValue = nil
+                            }
+                            .buttonStyle(SButtonStyle(.secondary))
+                        }
                         Button(L("Kiểm tra", "Test")) {
                             status.wrappedValue = L("Đang kiểm tra…", "Testing…")
                             Task { status.wrappedValue = await rai.testKey() }
@@ -926,13 +935,6 @@ struct RaiPane: View {
             RaiSkillsSection()
             RaiMemorySection()
             RaiNudgesSection()
-        }
-        .onAppear {
-            // Đọc Keychain khi mở trang này, không lúc khởi động.
-            if !loaded.wrappedValue {
-                key.wrappedValue = rai.hasKey ? (Keychain.read(RaiAssistant.keyService) ?? "") : ""
-                DispatchQueue.main.async { loaded.wrappedValue = true }
-            }
         }
     }
 }

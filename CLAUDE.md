@@ -21,6 +21,7 @@ Roost: app notch cho macOS (SwiftUI + AppKit), build không cần Xcode. Đọc 
 - CPU khi notch thu gọn phải ~0%: không timer chạy liên tục, dùng sự kiện (IOKit, CoreAudio listener, FSEvents, NWPathMonitor), animation bằng Core Animation. Đo bằng `top -pid` lúc máy rảnh.
 - View ẩn mà còn sống vẫn layout liên tục: cửa sổ phụ (màn hình khoá, toàn màn hình) phải huỷ `contentView` khi đóng.
 - Mỗi giao diện kiểm tra bằng `Theme.isPixel / isCassette / isVanGogh`; sửa cho một theme không được làm lệch theme khác.
+- Bí mật: dùng `Keychain.read/write` (một mục kho chung, đọc một lần mỗi lần chạy), không tạo mục SecItem riêng, không đọc lúc mở app hay để hiện trong Cài đặt (dùng cờ `hasKey` trong UserDefaults). Xem `docs/KEYCHAIN.md`.
 - Menu / ô chọn: dùng `RoostMenu` (`RoostMenuButton`, `.roostContextMenu`, `style: .window` trong Cài đặt), không dùng `NSMenu`, `Menu`, `.contextMenu` hay `Picker` dạng menu của macOS.
 
 ## Cấu trúc chính
