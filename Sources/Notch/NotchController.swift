@@ -915,6 +915,9 @@ final class NotchController {
             MainActor.assumeIsolated { self?.downloads.setEnabled(on && tray) }
         }.store(in: &cancellables)
         KeepAwake.shared.start()
+        FocusTimer.shared.$session.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }.store(in: &cancellables)
         SystemMonitor.shared.$batteryPercent.combineLatest(SystemMonitor.shared.$batteryCharging)
             .receive(on: DispatchQueue.main).sink { percent, onAC in
                 MainActor.assumeIsolated { KeepAwake.shared.batteryChanged(percent: percent, onAC: onAC) }
@@ -1104,6 +1107,7 @@ final class NotchController {
                 } else {
                     NSLog("[welcome] bỏ qua: minimal=\(self.model.minimal) claude=\(self.permissions.current != nil)")
                     for slot in self.slots { slot.model.welcomePending = false }
+                    AlertCenter.shared.notchCollapsed()
                     OnboardingWindowController.shared.showIfNeeded()
                 }
             }

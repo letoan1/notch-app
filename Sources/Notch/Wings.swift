@@ -4,6 +4,7 @@ import SwiftUI
 enum WingContent: Equatable {
     case artwork, equalizer, battery, clock, coffee, claudeUsage, chirp
     case meeting(start: Date, end: Date, video: Bool)
+    case focusTimer(FocusTimer.Session)
     /// Live Activity: icon trong vòng tiến độ / chữ ngắn / cả hai gói vào một bên.
     case liveIcon, liveValue, liveBoth
 
@@ -16,6 +17,7 @@ enum WingContent: Equatable {
         case .coffee: return 26
         case .battery: return 58
         case .meeting: return 64
+        case .focusTimer: return 58
         case .liveIcon: return height
         case .liveValue: return 56
         case .liveBoth: return 76
@@ -60,6 +62,9 @@ struct WingLayout: Equatable {
         // Đang giữ máy thức: ly cà phê nhỏ ở bên còn trống (hết chỗ thì thay bên phải).
         if KeepAwake.shared.active {
             if left == nil { left = .coffee } else { right = .coffee }
+        }
+        if let session = FocusTimer.shared.session {
+            if left == nil, right != nil { left = .focusTimer(session) } else { right = .focusTimer(session) }
         }
         // Live Activity (roost live): bên trái trống thì chia đôi kiểu Dynamic Island, không thì gói vào bên phải.
         if AlertSettings.shared.live, LiveActivityCenter.shared.primary != nil {
@@ -156,6 +161,8 @@ struct CollapsedWings: View {
             ClaudeUsageWing()
         case .chirp?:
             ChirpWing()
+        case let .focusTimer(session)?:
+            FocusTimerWing(session: session)
         case .liveIcon?:
             LiveWing(part: .icon, height: height)
         case .liveValue?:

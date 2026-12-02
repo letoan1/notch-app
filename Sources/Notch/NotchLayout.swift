@@ -5,7 +5,7 @@ import AppKit
 // hoặc không dùng (ẩn hẳn). Nút Cài đặt luôn có ở cuối thanh công cụ. Mỗi cột tối đa 3 nút.
 
 enum NotchAction: String, CaseIterable, Codable, Identifiable {
-    case rai, team, keepAwake, usage, vietQR, chirp, lyrics, headphones, cleanKeyboard, quit
+    case rai, team, keepAwake, focusTimer, usage, vietQR, chirp, lyrics, headphones, cleanKeyboard, quit
     var id: String { rawValue }
 
     var title: String {
@@ -13,6 +13,7 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
         case .rai: return L("Hỏi Rái", "Ask Rái")
         case .team: return "TeamLink"
         case .keepAwake: return L("Giữ máy thức", "Keep awake")
+        case .focusTimer: return L("Đồng hồ tập trung", "Focus timer")
         case .usage: return L("Mức dùng Claude", "Claude usage")
         case .vietQR: return L("Mã QR nhận tiền", "Bank QR")
         case .chirp: return L("Ôn từ Chirp", "Chirp review")
@@ -28,6 +29,7 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
         case .rai: return "text.bubble"
         case .team: return "person.2"
         case .keepAwake: return "cup.and.saucer"
+        case .focusTimer: return "timer"
         case .usage: return "gauge.with.dots.needle.33percent"
         case .vietQR: return "qrcode"
         case .chirp: return ChirpMark.symbol
@@ -55,6 +57,7 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
         case .rai: RaiAssistant.shared.toggle()
         case .team: TeamLink.shared.toggle()
         case .keepAwake: KeepAwakeMenu.pop()
+        case .focusTimer: FocusTimerMenu.pop()
         case .usage:
             if ClaudeUsageAPI.shared.enabled || ClaudeUsage.shared.hasData {
                 withAnimation(.easeOut(duration: 0.18)) { ClaudeUsageAPI.shared.panelOpen.toggle() }
@@ -79,7 +82,7 @@ struct NotchLayout: Codable, Equatable {
     static let maxOrbs = 3
 
     var left: [NotchAction] = []
-    var right: [NotchAction] = []
+    var right: [NotchAction] = [.focusTimer]
     var toolbar: [NotchAction] = [.rai, .usage, .keepAwake, .chirp]
 
     static let standard = NotchLayout()
@@ -276,6 +279,8 @@ struct NotchOrb: View {
             ThemedIcon(symbol: awake.active ? "cup.and.saucer.fill" : "cup.and.saucer")
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(awake.active ? KeepAwakeButton.activeColor : p.text)
+        case .focusTimer:
+            FocusTimerGlyph(size: 12.5)
         default:
             icon(p)
         }
@@ -307,8 +312,12 @@ struct HeaderToolbarButton: View {
     var body: some View {
         Button { action.perform(model: model) } label: {
             HStack(spacing: 3) {
-                ThemedIcon(symbol: symbol, dot: action == .chirp ? chirp.dueDot : nil)
-                    .font(.ui(12, weight: .semibold))
+                if action == .focusTimer {
+                    FocusTimerGlyph(size: 12)
+                } else {
+                    ThemedIcon(symbol: symbol, dot: action == .chirp ? chirp.dueDot : nil)
+                        .font(.ui(12, weight: .semibold))
+                }
                 if action == .headphones, let level = audio.level {
                     Text("\(level)%").font(.ui(11, weight: .semibold).monospacedDigit())
                 }
