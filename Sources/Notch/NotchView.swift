@@ -13,6 +13,7 @@ struct NotchRootView: View {
     @ObservedObject var usage = ClaudeUsage.shared
     @ObservedObject var chirp = ChirpClient.shared   // cánh Chirp đổi số thẻ / chuỗi ngày
     @ObservedObject var live = LiveActivityCenter.shared   // có / hết hoạt động thì đổi cánh
+    @ObservedObject var focusTimer = FocusTimer.shared
 
     private let spring = Animation.spring(response: 0.42, dampingFraction: 0.82)
     // Không dùng macro @Namespace/@State (plugin chỉ có trong Xcode).

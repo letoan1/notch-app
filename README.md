@@ -156,6 +156,7 @@ Mỗi giao diện có một thú cưng ngồi ở cánh notch: nhảy theo nhạ
 - **Mức dùng Claude**: hạn mức 5 giờ và 7 ngày trên hàng tab, bấm để xem chi tiết. Bạn tự bật; Roost đọc access token Claude Code trong Keychain và chỉ gửi tới `api.anthropic.com`.
 - **HUD âm lượng và độ sáng**: bấm phím âm lượng, độ sáng hay đèn bàn phím thì giá trị hiện ở hai cánh notch thay cho HUD của macOS (cần quyền Trợ năng).
 - **Giữ máy thức**: giữ Mac và màn hình thức theo giờ, tự tắt khi pin còn 10%, khi gập máy hoặc khi app bạn chọn thoát.
+- **Đồng hồ tập trung** có phiên 15, 25 hoặc 50 phút và giờ nghỉ 5 phút. Mở notch rồi bấm nút đồng hồ bên phải để bắt đầu, tạm dừng hoặc tiếp tục. Khi notch thu gọn, số phút còn lại hiện ở một bên cánh. Roost báo khi hết giờ và nhớ phiên đang chạy hoặc đang tạm dừng qua lần mở app tiếp theo. Nếu dùng bố cục riêng, kéo **Đồng hồ tập trung** từ mục **Chưa dùng** trong **Cài đặt › Giao diện › Bố cục notch**.
 - **Lau phím**: khoá bàn phím để lau. Bấm Esc 5 lần hoặc bấm thẻ trên notch để mở, tự mở sau 3 phút.
 - **Thông báo nhanh**: cắm sạc, kết nối tai nghe, bật Caps Lock, đổi bộ gõ tiếng Việt (V/E), Claude đang chờ bạn đều hiện vài giây ở hai cánh notch.
 
