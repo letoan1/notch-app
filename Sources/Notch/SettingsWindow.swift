@@ -926,7 +926,76 @@ struct AlertsPane: View {
                                if on, !FaceUnlockService.isAccessibilityTrusted { _ = FaceUnlockService.promptForAccessibility() }
                            }))
             }
+            PRBaseSection()
         }
+    }
+}
+
+/// Canh PR GitHub mở vào nhầm nhánh nền (dùng gh đã đăng nhập trên máy).
+private struct PRBaseSection: View {
+    @ObservedObject var watch = PRBaseWatch.shared
+
+    var body: some View {
+        SSection(L("PR GitHub vào nhầm nhánh", "GitHub PRs on the wrong base"),
+                 note: L("Roost hỏi GitHub bằng lệnh gh đã đăng nhập trên máy, khoảng 5 phút một lần và khi máy thức dậy. Mỗi PR chỉ báo một lần; bấm thẻ để mở PR, bấm nút bên phải để đổi base.",
+                         "Roost asks GitHub through the gh command signed in on this Mac, about every 5 minutes and on wake. Each PR is flagged once; click the card to open the PR, or the button on the right to change its base."),
+                 reset: { watch.org = "AntBuddy-Jsc"; watch.base = "saas-k8s"; watch.enabled = true }) {
+            SToggleRow(icon: "arrow.triangle.branch", title: L("Báo PR vào nhầm nhánh", "Flag PRs on the wrong base"),
+                       detail: L("Chỉ xét PR đang mở do bạn tạo trong org bên dưới.", "Only open PRs you created in the organization below."),
+                       divider: false, isOn: $watch.enabled)
+            if watch.enabled {
+                SRow("building.2", L("Org GitHub", "GitHub organization")) {
+                    STextField("AntBuddy-Jsc", text: $watch.org, width: 180)
+                }
+                SRow("arrow.triangle.merge", L("Nhánh nền đúng", "Expected base branch")) {
+                    STextField("saas-k8s", text: $watch.base, width: 180)
+                }
+                SBlock {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 8) {
+                            Image(systemName: watch.problem != nil ? "exclamationmark.triangle.fill"
+                                  : watch.wrong.isEmpty ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                                .foregroundStyle(watch.problem != nil || !watch.wrong.isEmpty ? Color.orange : Color.green)
+                            Text(statusText).font(.system(size: 12)).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 8)
+                            Button { watch.check() } label: {
+                                Label(L("Kiểm tra ngay", "Check now"), systemImage: "arrow.clockwise")
+                            }
+                            .buttonStyle(SButtonStyle(.secondary))
+                            .disabled(watch.checking)
+                        }
+                        ForEach(watch.wrong) { pr in
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(pr.shortRepo) #\(pr.number)").font(.system(size: 12.5, weight: .semibold))
+                                    Text(pr.title).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                                .onTapGesture { NSWorkspace.shared.open(pr.url) }
+                                Text(pr.base).font(.system(size: 11.5, weight: .medium).monospaced()).foregroundStyle(.orange)
+                                Button(L("Đổi sang \(watch.base)", "Move to \(watch.base)")) {
+                                    watch.retarget(repo: pr.repo, number: pr.number, to: watch.base.trimmingCharacters(in: .whitespaces))
+                                }
+                                .buttonStyle(SButtonStyle(.primary))
+                                .disabled(watch.retargeting.contains(pr.id))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var statusText: String {
+        if watch.checking { return L("Đang hỏi GitHub…", "Asking GitHub…") }
+        if let problem = watch.problem { return problem }
+        guard watch.lastCheck != nil else { return L("Chưa kiểm tra lần nào.", "Not checked yet.") }
+        if watch.wrong.isEmpty {
+            return L("\(watch.openCount) PR đang mở, tất cả vào \(watch.base).", "\(watch.openCount) open PRs, all on \(watch.base).")
+        }
+        return L("\(watch.wrong.count) PR vào nhầm nhánh.", "\(watch.wrong.count) PRs on the wrong base.")
     }
 }
 

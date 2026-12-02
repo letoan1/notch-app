@@ -643,7 +643,10 @@ final class NotchController {
             let inside = hot.contains(mouse)
             AlertCenter.shared.setHovering(inside)
             if inside { lastInside = Date() }
-            if inside, pressBegan { AlertCenter.shared.activate() }
+            if inside, pressBegan {
+                // Nút phụ nằm ở mép phải thẻ (đệm 26 + bề rộng nút).
+                AlertCenter.shared.activate(onButton: alert.button != nil && mouse.x > hot.maxX - 26 - AlertButtonZone.width)
+            }
             scheduleHover(Self.fastPoll)
             return
         }
@@ -897,6 +900,7 @@ final class NotchController {
         }
         SystemHUD.shared.start()
         PermissionWatch.shared.start()
+        PRBaseWatch.shared.start()
         capsLock.start()
         inputSource.start()
         startPortal()
