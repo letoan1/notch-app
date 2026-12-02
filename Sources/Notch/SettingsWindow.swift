@@ -748,7 +748,7 @@ private struct MusicPane: View {
     private func subtitle(_ style: LockScreenMusic.Style) -> String {
         switch style {
         case .off: return L("Không hiện gì", "Nothing shown")
-        case .compact: return L("Ảnh bìa lớn giữa màn hình", "Big artwork in the middle")
+        case .compact: return L("Ảnh bìa phủ kín, đồng hồ lớn", "Artwork fills the screen")
         case .full: return L("Ảnh bìa và lời chạy theo nhạc", "Artwork and synced lyrics")
         }
     }
@@ -760,17 +760,23 @@ private struct LockStylePreview: View {
 
     var body: some View {
         ZStack {
-            SWallpaper()
+            if style == .compact {
+                // Ảnh bìa: nền là chính ảnh bìa làm mờ.
+                LinearGradient(colors: [Color(red: 0.42, green: 0.2, blue: 0.1), .orange.opacity(0.8), Color(red: 0.35, green: 0.15, blue: 0.08)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            } else {
+                SWallpaper()
+            }
             VStack(spacing: 5) {
-                Text("9:41").font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.95))
+                Text("9:41").font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(style == .compact ? Color(red: 1, green: 0.86, blue: 0.72) : .white.opacity(0.95))
                 switch style {
                 case .off:
                     Spacer().frame(height: 22)
                 case .compact:
                     VStack(spacing: 3) {
-                        RoundedRectangle(cornerRadius: 3).fill(Color.orange).frame(width: 24, height: 24)
+                        RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.95, green: 0.6, blue: 0.3)).frame(width: 26, height: 26)
                             .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
-                        Capsule().fill(.white.opacity(0.9)).frame(width: 26, height: 3)
+                        RoundedRectangle(cornerRadius: 3).fill(.white.opacity(0.25)).frame(width: 32, height: 8)
                     }
                 case .full:
                     HStack(spacing: 6) {
