@@ -4,7 +4,7 @@ import AppKit
 /// macOS không cho app ngoài đọc nội dung (ETA, tài xế): chỉ biết app nào, lúc bắt đầu, cập nhật,
 /// kết thúc, đọc từ log của `liveactivitiesd` bằng `/usr/bin/log stream` (không cần sudo).
 /// `log stream` chặn chờ sự kiện nên CPU khi rảnh ~0%. Xem docs/LIVE-ACTIVITY.md.
-final class PhoneLiveActivities {
+final class PhoneLiveActivities: @unchecked Sendable {   // trạng thái chỉ đổi trên `queue`
     static let shared = PhoneLiveActivities()
 
     /// Chuỗi đánh dấu trong predicate để dọn tiến trình `log` mồ côi (app bị kill -9).
