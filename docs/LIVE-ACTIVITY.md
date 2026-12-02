@@ -103,7 +103,7 @@ Giới hạn: macOS không cho app ngoài đọc nội dung (ETA, tài xế, tr�
 
 - Bắt đầu: `Starting activity: id: <UUID>; … deviceID: remote(…); contentSources: [push(… topic: com.grabtaxi.iphone) …]`
 - Cập nhật: `Updating activity: <UUID>`
-- Kết thúc: chưa có mẫu thật, bắt theo động từ (`end`, `dismiss`, `remove`, `delete`) kèm UUID. Lỡ mất thì tự gỡ sau 3 giờ không cập nhật.
+- Kết thúc: `Stopping activity: <UUID>`, `Activity discarded: <UUID>`, `Ephemeral activity ended <UUID>` (bắt thêm vài động từ dự phòng). Lỡ mất thì tự gỡ sau 3 giờ không cập nhật.
 
 `log stream` chặn chờ sự kiện, CPU ~0%, không cần sudo (tài khoản admin). Lúc mở app, Roost đọc lại `log show --last 4h` để bắt đơn đang chạy. Apple đổi câu chữ log ở bản macOS sau thì phần này hỏng (không ảnh hưởng phần khác).
 

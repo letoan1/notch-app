@@ -160,9 +160,10 @@ final class PhoneLiveActivities: @unchecked Sendable {   // trạng thái chỉ 
     private static let uuid = try! NSRegularExpression(pattern: "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}")
     private static let topic = try! NSRegularExpression(pattern: "(?:topic: |process\\()([A-Za-z0-9._-]+)")
     private static let startedAt = try! NSRegularExpression(pattern: "started: (\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d [+-]\\d{4})")
-    /// Chưa có mẫu dòng kết thúc thật: bắt các động từ kết thúc thường gặp kèm UUID.
+    /// Kết thúc thật (đơn Grab): `Stopping activity: <UUID>`, `Activity discarded: <UUID>`,
+    /// `Ephemeral activity ended <UUID>`. Thêm vài động từ dự phòng cho bản macOS khác.
     private static let ending = try! NSRegularExpression(
-        pattern: "\\b(ending activity|ended|did end|end(ing)? activity|dismiss(ed|ing)?|remov(e|ed|ing)|delet(e|ed|ing))\\b",
+        pattern: "\\b(stopping activity|discarded|ended|did end|end(ing)? activity|dismiss(ed|ing)?|remov(e|ed|ing)|delet(e|ed|ing))\\b",
         options: .caseInsensitive)
 
     static func parse(_ msg: String) -> Event? {
