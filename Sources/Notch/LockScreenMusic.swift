@@ -437,7 +437,9 @@ private struct LockArtBackdrop: View {
                 Color.black
                 if let image {
                     ZStack {
-                        layer(image, geo.size, blur: 1.5)
+                        // Ảnh bìa nhỏ (thường vài trăm px) phóng ra cả màn hình sẽ lộ ô vuông và vết nén:
+                        // mờ theo đúng độ phóng (mỗi px ảnh thành bao nhiêu điểm) để mịn mà vẫn nét nhất có thể.
+                        layer(image, geo.size, blur: Self.smoothing(image, geo.size))
                         // Mép trên và dưới mờ đậm, chuyển dần vào giữa vẫn nét.
                         layer(image, geo.size, blur: 22)
                             .mask(LinearGradient(stops: [
@@ -465,6 +467,15 @@ private struct LockArtBackdrop: View {
             }
             .animation(.easeInOut(duration: 0.8), value: image.map(ObjectIdentifier.init))
         }
+    }
+
+    static func smoothing(_ image: NSImage, _ size: CGSize) -> CGFloat {
+        let px = image.representations.map(\.pixelsWide).max() ?? 0
+        let width = CGFloat(px > 0 ? px : Int(image.size.width))
+        guard width > 0 else { return 4 }
+        // aspectFill ảnh vuông: cạnh ảnh bằng cạnh dài màn hình.
+        let pointsPerPixel = max(size.width, size.height) / width
+        return min(max(pointsPerPixel * 1.6, 1.5), 12)
     }
 
     private func layer(_ image: NSImage, _ size: CGSize, blur: CGFloat) -> some View {
