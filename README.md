@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/letoan1/notch-app/releases/latest/download/Roost-1.2.0.dmg"><b>Tải Roost cho Mac (.dmg)</b></a>
+  <a href="https://github.com/letoan1/notch-app/releases/download/v1.3.1/Roost-1.3.1.dmg"><b>Tải Roost cho Mac (.dmg)</b></a>
   &nbsp;·&nbsp;
   <a href="site/index.html">Trang giới thiệu</a>
   &nbsp;·&nbsp;
@@ -98,6 +98,10 @@ Nền notch là tranh sơn dầu kiểu "Đêm đầy sao". Thanh tiến độ l
 </table>
 
 Khi Claude Code xin chạy lệnh, sửa file hay hỏi một câu, notch tự mở và hiện thẻ: project, phiên, app đang chạy Claude (VS Code, Terminal, iTerm) và đồng hồ đếm ngược. Nhiều phiên cùng hỏi thì xếp hàng kiểu "1/3", trả lời thẻ này không ảnh hưởng thẻ khác. Một nút đưa bạn về đúng cửa sổ của phiên đó. Cài đặt ở mục [Nối với Claude Code](#nối-với-claude-code).
+
+### TeamLink: gõ cửa notch của đồng đội
+
+Nhắn một dòng, gửi file (tối đa 90 MB) hay gõ cửa người ở thành phố khác: tin hiện ngay trên notch của họ. Thẻ gõ cửa màu vàng có nút trả lời nhanh, máy đang tắt thì server giữ tin 7 ngày. Mọi tin và file được mã hoá đầu cuối (Ed25519, X25519, ChaChaPoly); server relay chỉ chuyển gói. Bạn tự dựng server trên Cloudflare trong vài phút, gửi chung một mã mời cho nhiều đồng đội và duyệt từng yêu cầu sau khi đối chiếu vân tay. Hướng dẫn và giao thức: [docs/TEAM-LINK.md](docs/TEAM-LINK.md).
 
 ### Nhạc, lịch và mọi thứ liếc là thấy
 
@@ -258,10 +262,15 @@ Toàn bộ tuỳ chọn, giao thức socket cho app khác và ví dụ (giao hà
 
 ## Quyền riêng tư
 
-Roost không có analytics hay theo dõi. App chỉ kết nối Internet cho hai việc bạn chủ động dùng:
+Roost không có analytics hay theo dõi. App chỉ kết nối Internet khi bạn dùng tính năng tương ứng:
 
 - **Lời bài hát**: tải từ `lrclib.net` khi bạn mở lời, lưu đệm trên máy.
 - **Mức dùng Claude** (tự bật): gọi `api.anthropic.com` bằng access token Claude Code của bạn. Roost không đụng refresh token, không ghi vào Keychain, không lưu hay in token.
+- **Rái**: gửi câu hỏi và đoạn bạn chọn tới `api.anthropic.com` bằng API key của bạn (key trong Keychain).
+- **TeamLink** (tự bật): tin và file được mã hoá đầu cuối qua relay bạn chọn. Lịch sử trên Mac cũng được mã hoá. Khi bật chia sẻ lịch sử, Mac admin có thể gửi một phần tin chữ trong **Cả team** cho thành viên mới lúc duyệt.
+- **Chirp** (tự kết nối), **SePay** (tự bật), **cập nhật** từ GitHub mỗi ngày, **model Karaoke** từ huggingface.co khi bạn bấm tải.
+
+Portal nhận file từ iPhone qua mạng nội bộ, không qua server nào.
 
 Mỗi quyền chỉ được xin khi bạn dùng tới tính năng cần nó.
 
@@ -272,7 +281,8 @@ Mỗi quyền chỉ được xin khi bạn dùng tới tính năng cần nó.
 | Tự động hoá (Apple Events) | Đọc bài và điều khiển Spotify, Music khi cách chính không dùng được | Không |
 | Ghi âm thanh hệ thống | Sóng nhạc theo âm thanh thật và âm lượng từng app. Không ghi hay lưu âm thanh | Không |
 | Trợ năng | HUD âm lượng và độ sáng, chế độ lau phím, gõ mật khẩu khi mở khoá bằng khuôn mặt | Chỉ cho các tính năng đó |
-| Keychain | Khoá mã hoá của mở khoá bằng khuôn mặt; đọc token Claude Code khi bật mức dùng | Chỉ cho các tính năng đó |
+| Keychain | Khoá mã hoá của mở khoá bằng khuôn mặt; đọc token Claude Code khi bật mức dùng; API key của Rái, khoá TeamLink, token Chirp, SePay | Chỉ cho các tính năng đó |
+| Mạng cục bộ | Portal nhận file từ iPhone | Chỉ khi bật Portal |
 
 Roost nhận biết toàn màn hình qua khung cửa sổ, không cần quyền ghi màn hình. Ảnh chụp màn hình được nhận qua Spotlight và clipboard, chỉ khi công cụ chụp của macOS vừa chạy.
 

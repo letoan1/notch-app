@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 
 enum PermissionDecision {
     case allow, allowAlways, deny
@@ -99,9 +100,12 @@ struct PermissionRequest: Identifiable {
     let deadline: Date
     let timeout: TimeInterval
     var state: RequestState = .waiting
+    /// Lý do yêu cầu này đáng xem kỹ (lệnh xoá đệ quy, sudo, ghi ra ngoài project…); nil = bình thường.
+    let risk: String?
     fileprivate let connection: HookConnection
 
-    var canAlwaysAllow: Bool { allowScope != nil }
+    /// Yêu cầu rủi ro thì không cho "Luôn cho phép" (dễ cấp luật rộng do bấm nhầm).
+    var canAlwaysAllow: Bool { allowScope != nil && risk == nil }
 
     /// "phiên 1a2b3c4d" khi chưa đọc được tiêu đề.
     var sessionLabel: String {
@@ -267,9 +271,11 @@ final class HookConnection: @unchecked Sendable {
 @MainActor
 final class PermissionCenter: ObservableObject {
     /// Mọi thẻ, cũ trước mới sau; mỗi thẻ có kết nối riêng, không có trạng thái "trả lời hiện tại" dùng chung.
-    @Published private(set) var requests: [PermissionRequest] = []
+    @Published private(set) var requests: [PermissionRequest] = [] { didSet { updateHotKeys() } }
     /// Thẻ người dùng đang xem. Không tự chuyển khỏi một thẻ còn chờ (tránh bấm nhầm thẻ vừa thay).
-    @Published private(set) var selectedID: String?
+    @Published private(set) var selectedID: String? { didSet { updateHotKeys() } }
+    /// Thẻ đang mở rộng thành màn chi tiết (diff, cả kế hoạch, ô nhắn Claude).
+    @Published private(set) var detailID: String?
 
     /// Instance đang chạy (QueueStrip cần để chọn thẻ).
     private(set) static weak var active: PermissionCenter?
@@ -281,6 +287,9 @@ final class PermissionCenter: ObservableObject {
         requests.first { $0.id == selectedID } ?? requests.first
     }
 
+    /// Màn chi tiết đang mở cho thẻ đang xem.
+    var detailOpen: Bool { detailID != nil && current?.id == detailID }
+
     var waitingCount: Int { requests.filter(\.state.isWaiting).count }
 
     static let socketPath = NSHomeDirectory() + "/Library/Application Support/Roost/claude.sock"
@@ -290,8 +299,16 @@ final class PermissionCenter: ObservableObject {
     private var selectionChanged = Date.distantPast
     private var titles: [String: String] = [:]
     private let activity = ClaudeActivity.shared
+    /// ⌃⌥Y / ⌃⌥N: chỉ đăng ký khi có thẻ xin quyền đang chờ, không giữ tổ hợp phím lúc khác.
+    private let allowKey = HotKey(id: 3)
+    private let denyKey = HotKey(id: 4)
+    private var hotKeysOn = false
 
-    init() { Self.active = self }
+    init() {
+        Self.active = self
+        allowKey.onPress = { [weak self] in MainActor.assumeIsolated { self?.answerFromKey(.allow) } }
+        denyKey.onPress = { [weak self] in MainActor.assumeIsolated { self?.answerFromKey(.deny) } }
+    }
 
     func start() {
         Self.active = self
@@ -360,9 +377,40 @@ final class PermissionCenter: ObservableObject {
         select(requests[j].id)
     }
 
+    // MARK: - Chi tiết
+
+    func showDetail(_ request: PermissionRequest) {
+        guard request.state.isWaiting, requests.contains(where: { $0.id == request.id }) else { return }
+        select(request.id)
+        detailID = request.id
+    }
+
+    func hideDetail() { detailID = nil }
+
+    // MARK: - Phím tắt
+
+    func updateHotKeys() {
+        let want = ClaudeExtras.shared.keys && current.map { $0.state.isWaiting && $0.kind != .question } == true
+        guard want != hotKeysOn else { return }
+        hotKeysOn = want
+        if want {
+            allowKey.register(keyCode: UInt32(kVK_ANSI_Y), modifiers: UInt32(controlKey | optionKey))
+            denyKey.register(keyCode: UInt32(kVK_ANSI_N), modifiers: UInt32(controlKey | optionKey))
+        } else {
+            allowKey.unregister()
+            denyKey.unregister()
+        }
+    }
+
+    private func answerFromKey(_ decision: PermissionDecision) {
+        guard let request = current, request.kind != .question else { return }
+        resolve(request, decision)
+    }
+
     // MARK: - Trả lời
 
-    func resolve(_ request: PermissionRequest, _ decision: PermissionDecision) {
+    /// `message`: lời nhắn khi từ chối (Claude đọc được và làm theo), rỗng thì dùng câu mặc định.
+    func resolve(_ request: PermissionRequest, _ decision: PermissionDecision, message note: String = "") {
         guard let live = waiting(request.id) else { return }
         var body: [String: Any]
         var outcome: RequestState
@@ -383,9 +431,17 @@ final class PermissionCenter: ObservableObject {
             if live.kind == .plan { body["updatedInput"] = live.toolInput }
             outcome = .allowedAlways
         case .deny:
-            let message = live.kind == .plan
-                ? L("Người dùng chưa duyệt kế hoạch này trên notch.", "The user did not approve this plan on the notch.")
-                : L("Người dùng từ chối trên notch.", "The user denied this on the notch.")
+            let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
+            let message: String
+            if text.isEmpty {
+                message = live.kind == .plan
+                    ? L("Người dùng chưa duyệt kế hoạch này trên notch.", "The user did not approve this plan on the notch.")
+                    : L("Người dùng từ chối trên notch.", "The user denied this on the notch.")
+            } else {
+                message = live.kind == .plan
+                    ? L("Người dùng chưa duyệt kế hoạch, góp ý: ", "The user did not approve the plan. Feedback: ") + text
+                    : L("Người dùng từ chối, lời nhắn: ", "The user denied this. Their note: ") + text
+            }
             body = ["behavior": "deny", "message": message]
             outcome = .denied
         }
@@ -421,7 +477,7 @@ final class PermissionCenter: ObservableObject {
         guard let live = requests.first(where: { $0.id == id }), live.state.isWaiting else { return nil }
         if id == selectedID, Date().timeIntervalSince(selectionChanged) < 0.3 { return nil }
         // Sát hạn chót thì hook có thể đã thoát trước khi nhận được: coi như hết giờ.
-        if Date() >= live.deadline.addingTimeInterval(-0.3) { finish(id, .expired, linger: 1.4); return nil }
+        if Date() >= live.deadline.addingTimeInterval(-0.3) { expire(live, linger: 1.4); return nil }
         return live
     }
 
@@ -460,6 +516,7 @@ final class PermissionCenter: ObservableObject {
             case "Live":
                 LiveActivityCenter.shared.handle(obj)
             default:
+                RaiPetTalk.shared.hookEvent(event, obj)
                 clear(after: event, obj)
             }
             return
@@ -482,6 +539,7 @@ final class PermissionCenter: ObservableObject {
         let host = HostApp.resolve(claudePid: (meta["claude_pid"] as? Int).map { pid_t($0) },
                                    bundleID: meta["host_bundle_id"] as? String)
 
+        unstall(session)
         let request = PermissionRequest(
             id: id,
             kind: kind,
@@ -506,6 +564,7 @@ final class PermissionCenter: ObservableObject {
             received: Date(),
             deadline: deadline,
             timeout: timeout,
+            risk: ClaudeRisk.check(tool: tool, input: input, projectDir: projectDir),
             connection: conn
         )
         requests.append(request)
@@ -518,7 +577,7 @@ final class PermissionCenter: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + deadline.timeIntervalSinceNow) { [weak self] in
             guard let self, let live = self.requests.first(where: { $0.id == id }), live.state.isWaiting else { return }
             live.connection.cancel()
-            self.finish(id, .expired, linger: 1.6)
+            self.expire(live, linger: 1.6)
         }
 
         if titles[session] == nil, let transcript = obj["transcript_path"] as? String {
@@ -549,14 +608,19 @@ final class PermissionCenter: ObservableObject {
     /// Kết nối đóng khi thẻ còn chờ: hook hết giờ (đúng hạn) hoặc Claude Code dừng / hook bị kill.
     private func closed(_ conn: HookConnection) {
         guard let live = requests.first(where: { $0.connection === conn }), live.state.isWaiting else { return }
-        let expired = live.deadline.timeIntervalSinceNow < 1.5
-        finish(live.id, expired ? .expired : .cancelled, linger: 1.4)
+        if live.deadline.timeIntervalSinceNow < 1.5 {
+            expire(live, linger: 1.4)
+        } else {
+            finish(live.id, .cancelled, linger: 1.4)
+        }
     }
 
     /// Hộp thoại ở terminal chạy song song với hook: trả lời ở đó thì hook vẫn treo tới hết giờ.
     /// Event sau đó của cùng session cho biết yêu cầu đã xong → đóng kết nối (không quyết định), báo trên thẻ.
     private func clear(after event: String, _ obj: [String: Any]) {
         guard let session = obj["session_id"] as? String, !session.isEmpty else { return }
+        // Phiên đã chạy tiếp (trả lời ở terminal xong): bỏ nhắc "đang chờ ở terminal".
+        if ["PostToolUse", "PostToolUseFailure", "Stop", "SessionEnd", "UserPromptSubmit"].contains(event) { unstall(session) }
         let open = requests.filter { $0.session == session && $0.state.isWaiting }
         let stale: [PermissionRequest]
         switch event {
@@ -582,6 +646,49 @@ final class PermissionCenter: ObservableObject {
         }
     }
 
+    // MARK: - Hết giờ: Claude hỏi lại ở terminal
+
+    /// Thẻ hết giờ thì Claude Code vẫn chờ ở terminal. Để lại một hoạt động trên notch (cánh Live Activity,
+    /// chip trong notch mở) tới khi phiên đó chạy tiếp, kèm thẻ báo ngắn; bấm vào thì mở đúng app.
+    private func expire(_ request: PermissionRequest, linger: TimeInterval) {
+        finish(request.id, .expired, linger: linger)
+        let session = request.session.isEmpty ? request.id : request.session
+        let liveID = Self.stallPrefix + session
+        let center = LiveActivityCenter.shared
+        let place = request.host?.name ?? "terminal"
+        let state = L("Đang chờ bạn ở \(place): ", "Waiting for you in \(place): ") + String(request.summary.prefix(80))
+        center.handle([
+            "action": "start", "id": liveID, "quiet": true,
+            "title": request.project.isEmpty ? request.kindTitle : request.project,
+            "state": state,
+            "icon": "hourglass", "tone": "yellow", "since": Date().timeIntervalSince1970,
+            "app": request.codex ? "Codex" : "Claude", "stale": 3600.0,
+        ])
+        center.setAction(liveID) { [weak self] in self?.openStalled(session) }
+        stalled[session] = request
+        AlertCenter.shared.post(NotchAlert(
+            kind: .push, title: request.project.isEmpty ? "Claude" : request.project,
+            highlight: L("đang chờ", "waiting"),
+            subtitle: L("Hết giờ trên notch, trả lời ở \(place)", "Timed out on the notch, answer in \(place)"),
+            icon: .symbol("hourglass"), tone: .yellow, priority: 1, duration: 8,
+            action: .claudeSession(session), pushID: liveID))
+    }
+
+    private static let stallPrefix = "claude-wait:"
+    private var stalled: [String: PermissionRequest] = [:]
+
+    /// Bấm hoạt động / thẻ báo: đưa app chứa phiên lên trước. Hoạt động tự gỡ khi phiên chạy tiếp.
+    func openStalled(_ session: String) {
+        guard let r = stalled[session] else { return }
+        r.host?.bringToFront(cwd: r.cwd, projectDir: r.projectDir)
+    }
+
+    private func unstall(_ session: String) {
+        guard !session.isEmpty, stalled.removeValue(forKey: session) != nil else { return }
+        LiveActivityCenter.shared.remove(Self.stallPrefix + session)
+        AlertCenter.shared.dismiss(key: "push:" + Self.stallPrefix + session)
+    }
+
     // MARK: - Trạng thái
 
     private func setState(_ id: String, _ state: RequestState) {
@@ -602,6 +709,7 @@ final class PermissionCenter: ObservableObject {
     }
 
     private func remove(_ id: String) {
+        if detailID == id { detailID = nil }
         requests.removeAll { $0.id == id }
         if selectedID == id || !requests.contains(where: { $0.id == selectedID }) {
             let next = requests.first(where: \.state.isWaiting) ?? requests.first
@@ -626,7 +734,12 @@ final class PermissionCenter: ObservableObject {
         switch tool {
         case "Bash":
             return (str("command") ?? "", str("description"))
-        case "Edit", "Write", "Read", "MultiEdit", "NotebookEdit":
+        case "Edit", "MultiEdit", "Write":
+            // Dòng phụ: số dòng thêm / bớt (xem diff đầy đủ ở màn chi tiết).
+            let (added, removed) = ClaudeDiff.counts(tool: tool, input: input)
+            let stat = added + removed == 0 ? nil : L("+\(added) −\(removed) dòng", "+\(added) −\(removed) lines")
+            return (ClaudePaths.short(str("file_path") ?? ""), stat)
+        case "Read", "NotebookEdit":
             return (ClaudePaths.short(str("file_path") ?? str("notebook_path") ?? ""), nil)
         case "apply_patch":
             // Codex: "*** Update File: <path>" / Add / Delete trong patch; dòng phụ đếm dòng thêm/bớt.

@@ -11,7 +11,6 @@ import UniformTypeIdentifiers
 struct VGTrayView: View {
     @ObservedObject var tray: TrayStore
     let targeted: Bool
-    private var menu = State<TrayMenuTarget?>(initialValue: nil)
 
     init(tray: TrayStore, targeted: Bool) {
         self.tray = tray
@@ -27,8 +26,7 @@ struct VGTrayView: View {
                         HStack(spacing: 14) {
                             ForEach(tray.visibleFiles, id: \.self) { url in
                                 VGTile(url: url, tray: tray, selected: tray.selection.contains(url),
-                                       remove: { tray.remove(url) },
-                                       onMenu: { menu.wrappedValue = .init(url: url, point: $0) })
+                                       remove: { tray.remove(url) })
                                     .modifier(VGPaintIn(url: url, tray: tray))
                                     .modifier(TrayRemovalEffect(tray: tray, url: url))
                             }
@@ -41,7 +39,7 @@ struct VGTrayView: View {
             }
             VGDropZone(targeted: targeted, wide: tray.files.isEmpty)
                 .frame(width: tray.files.isEmpty ? nil : 150)
-                .trayDropMenu(tray: tray) { menu.wrappedValue = .init(url: nil, point: $0) }
+                .trayDropMenu(tray: tray)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, 20)
@@ -49,7 +47,6 @@ struct VGTrayView: View {
         .padding(.bottom, 16)
         .onAppear { tray.prune() }
         .animation(.easeOut(duration: 0.15), value: targeted)
-        .trayMenu(menu.binding, tray: tray)
     }
 }
 
@@ -191,15 +188,13 @@ private struct VGTile: View {
     @ObservedObject var tray: TrayStore
     let selected: Bool
     let remove: () -> Void
-    let onMenu: (CGPoint) -> Void
     private var hover = State(initialValue: false)
 
-    init(url: URL, tray: TrayStore, selected: Bool, remove: @escaping () -> Void, onMenu: @escaping (CGPoint) -> Void) {
+    init(url: URL, tray: TrayStore, selected: Bool, remove: @escaping () -> Void) {
         self.url = url
         self.tray = tray
         self.selected = selected
         self.remove = remove
-        self.onMenu = onMenu
     }
 
     var body: some View {
@@ -240,8 +235,7 @@ private struct VGTile: View {
         }
         .contentShape(Rectangle())
         .onHover { hover.wrappedValue = $0 }
-        .fileMenu(url: url, remove: remove, quickLook: { TrayQuickLook.shared.show(tray.targets(for: url)) },
-                  onThemed: onMenu)
+        .fileMenu(url: url, remove: remove, quickLook: { TrayQuickLook.shared.show(tray.targets(for: url)) })
     }
 }
 
@@ -864,7 +858,7 @@ struct VGLetterCard: View {
                 .background(RoundedRectangle(cornerRadius: 6).fill(Color(red: 0.91, green: 0.85, blue: 0.7)))
                 .overlay(alignment: .leading) { Capsule().fill(VG.yellow2).frame(width: 3).padding(.vertical, 4) }
                 .opacity(waiting ? 1 : 0.55)
-                ScopeLine(request: request, paper: true)
+                if request.risk != nil { RiskLine(request: request, paper: true) } else { ScopeLine(request: request, paper: true) }
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
                     Text(L("Thân, Claude", "Yours, Claude"))
@@ -881,6 +875,7 @@ struct VGLetterCard: View {
                         .buttonStyle(.plain)
                         .help(L("Đưa app đang chạy phiên này lên trước", "Bring the app running this session to the front"))
                     }
+                    DetailLink(request: request, font: .ui(11), color: VG.paperInk.opacity(0.6))
                     Spacer()
                     if waiting {
                         Button(request.kind == .plan ? L("Chưa duyệt", "Keep planning") : L("Từ chối", "Deny")) { decide(.deny) }

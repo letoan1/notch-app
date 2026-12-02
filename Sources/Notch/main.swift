@@ -18,6 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { MainActor.assumeIsolated { CrashReport.checkOnLaunch() } }
         // Chirp: đồng bộ thẻ + hẹn 30 phút một lần (không làm gì nếu chưa có token).
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { MainActor.assumeIsolated { Task { await ChirpClient.shared.sync(force: true) } } }
+        // TeamLink: mở WebSocket nếu đã bật (tắt thì không làm gì, không đọc Keychain).
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { MainActor.assumeIsolated { if TeamLink.shared.enabled { TeamLink.shared.sync() } } }
     }
 
     private static func editMenu() -> NSMenu {

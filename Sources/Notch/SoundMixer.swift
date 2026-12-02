@@ -242,7 +242,25 @@ final class SoundCenter: ObservableObject {
     }
 
     func toggleMute(_ app: String) {
+        sourceMuted.remove(app)
         if mutedApps.contains(app) { mutedApps.remove(app) } else { mutedApps.insert(app) }
+        permissionDenied = false
+        persist()
+        apply(app)
+    }
+
+    /// Tắt tiếng một nguồn phát từ notch (tab YouTube khi đang nghe Spotify). Không nhớ qua lần mở app sau.
+    @Published private(set) var sourceMuted: Set<String> = []
+    func setSourceMuted(_ app: String, _ on: Bool) {
+        if on {
+            guard !mutedApps.contains(app) else { return }
+            sourceMuted.insert(app)
+            mutedApps.insert(app)
+        } else {
+            guard sourceMuted.contains(app) else { return }
+            sourceMuted.remove(app)
+            mutedApps.remove(app)
+        }
         permissionDenied = false
         persist()
         apply(app)
@@ -311,7 +329,7 @@ final class SoundCenter: ObservableObject {
         let d = UserDefaults.standard
         if remember {
             d.set(gains.mapValues { Double($0) }, forKey: Self.gainsKey)
-            d.set(Array(mutedApps), forKey: Self.mutedKey)
+            d.set(Array(mutedApps.subtracting(sourceMuted)), forKey: Self.mutedKey)
         } else {
             d.removeObject(forKey: Self.gainsKey)
             d.removeObject(forKey: Self.mutedKey)

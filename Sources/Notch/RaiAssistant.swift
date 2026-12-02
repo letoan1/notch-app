@@ -137,6 +137,13 @@ enum SelectionGrabber {
 
 // MARK: - Trợ lý
 
+/// Một lượt hỏi đáp đã xong (hiện lại phía trên khi hỏi tiếp).
+struct RaiTurn: Identifiable {
+    let id = UUID()
+    let asked: String
+    let answer: String
+}
+
 @MainActor
 final class RaiAssistant: ObservableObject {
     static let shared = RaiAssistant()
@@ -153,10 +160,18 @@ final class RaiAssistant: ObservableObject {
     @Published private(set) var contextApp: String?
     /// Câu hỏi vừa gửi (hiện phía trên câu trả lời).
     @Published private(set) var asked = ""
+    /// Các lượt hỏi trước trong cùng cuộc trò chuyện (hiện thu gọn phía trên lượt đang hỏi).
+    @Published private(set) var earlier: [RaiTurn] = []
     @Published private(set) var answer = ""
+    /// Điều Rái vừa ghi nhớ trong lượt này (hiện một dòng dưới câu trả lời).
+    @Published private(set) var remembered: [String] = []
+    /// Câu trả lời thô (còn thẻ <remember>); `answer` là phần hiện ra.
+    private var raw = ""
     @Published private(set) var phase: Phase = .idle
     /// Tăng mỗi lần mở: ô nhập lấy lại focus.
     @Published private(set) var focusToken = 0
+    /// Màn Rái đang là nhà của Rái (thú cưng: chỉ số, cho ăn, chơi) thay vì ô hỏi.
+    @Published var home = false
 
     @Published var model: RaiModel = RaiModel(rawValue: UserDefaults.standard.string(forKey: "rai.model") ?? "") ?? .opus {
         didSet { UserDefaults.standard.set(model.rawValue, forKey: "rai.model"); resetConversation() }
@@ -174,8 +189,13 @@ final class RaiAssistant: ObservableObject {
     /// Lịch sử gửi API, chỉ nối thêm (giữ nguyên khối thinking để hỏi tiếp hợp lệ).
     private var messages: [[String: Any]] = []
     private var system = ""
+    /// Mô hình riêng của kỹ năng đang dùng cho cuộc trò chuyện này (nil = mô hình chung).
+    private var turnModel: RaiModel?
+    private var activeModel: RaiModel { turnModel ?? model }
     /// NotchController gắn vào: thu notch để app cũ lấy lại bàn phím.
     var collapseNotch: (() -> Void)?
+    /// NotchController gắn vào: mở notch và hiện Rái (bấm thẻ "Rái trả lời xong").
+    var showInNotch: (() -> Void)?
 
     private init() {}
 
@@ -187,18 +207,36 @@ final class RaiAssistant: ObservableObject {
 
     /// Phím tắt: hỏi về đoạn vừa chọn (cuộc trò chuyện mới nếu có đoạn chọn mới).
     func open(selection: String?, app: String?, pid: pid_t?) {
-        if let selection, selection != context {
-            resetConversation()
-            context = selection
-            contextApp = app
-            sourcePid = pid
-        }
+        home = false
+        prepare(selection: selection, app: app, pid: pid)
         show()
+    }
+
+    /// Đặt đoạn chọn (cuộc trò chuyện mới nếu khác đoạn cũ) mà chưa mở màn Rái.
+    func prepare(selection: String?, app: String?, pid: pid_t?) {
+        home = false
+        guard let selection, selection != context else { return }
+        resetConversation()
+        context = selection
+        contextApp = app
+        sourcePid = pid
     }
 
     /// Nút trên notch: mở lại cuộc trò chuyện đang có.
     func toggle() {
-        if panelOpen { close() } else { show() }
+        if panelOpen { close() } else { home = false; show() }
+    }
+
+    /// Bấm vào Rái (thú cưng): mở nhà của Rái trong notch.
+    func openHome() {
+        home = true
+        if panelOpen { focusToken += 1 } else { showInNotch?() }
+    }
+
+    /// Mở lại cuộc trò chuyện đang có (không đổi gì).
+    func present() {
+        if !panelOpen { show() }
+        AlertCenter.shared.dismiss(key: "push:" + Self.alertID)
     }
 
     private func show() {
@@ -210,9 +248,9 @@ final class RaiAssistant: ObservableObject {
         focusToken += 1
     }
 
+    /// Đóng màn Rái. Câu đang trả lời vẫn chạy tiếp; xong thì có thẻ báo, mở lại là thấy.
     func close() {
         guard panelOpen else { return }
-        request?.cancel()
         withAnimation(.easeOut(duration: 0.2)) { panelOpen = false }
     }
 
@@ -225,8 +263,12 @@ final class RaiAssistant: ObservableObject {
     func resetConversation() {
         request?.cancel()
         messages = []
+        turnModel = nil
+        earlier = []
         asked = ""
         answer = ""
+        raw = ""
+        remembered = []
         phase = .idle
         input = ""
     }
@@ -248,7 +290,7 @@ final class RaiAssistant: ObservableObject {
         UserDefaults.standard.set(hasKey, forKey: "rai.hasKey")
     }
 
-    private func apiKey() -> String? {
+    func apiKey() -> String? {
         if keyCache == nil { keyCache = Keychain.read(Self.keyService) ?? "" }
         return keyCache?.isEmpty == false ? keyCache : nil
     }
@@ -281,6 +323,7 @@ final class RaiAssistant: ObservableObject {
         switch task {
         case .ask:
             guard !typed.isEmpty else { return }
+            if let cmd = RaiMemory.command(typed) { runMemory(cmd, label: typed); return }
             label = typed
             if let source, messages.isEmpty {
                 prompt = "\(typed)\n\n<selected_text>\n\(source)\n</selected_text>"
@@ -293,10 +336,77 @@ final class RaiAssistant: ObservableObject {
             prompt = Self.instruction(task, extra: source != nil ? typed : "") + "\n\n<text>\n\(text)\n</text>"
             if !messages.isEmpty, source == nil { messages = [] }
         }
-        if messages.isEmpty { system = Self.systemPrompt() }
+        submit(label: label, prompt: prompt)
+    }
+
+    /// Đặt sẵn một lượt đã trả lời (tóm tắt đầu ngày): mở Rái là thấy, hỏi tiếp vẫn có ngữ cảnh.
+    func seed(label: String, prompt: String, answer text: String) {
+        // Đang hỏi dở thì không đè cuộc trò chuyện của người dùng.
+        guard !busy, !panelOpen else { return }
+        resetConversation()
+        dropContext()
+        system = Self.systemPrompt() + "\n\n" + RaiMemory.shared.instructions(for: prompt)
+        messages = [["role": "user", "content": prompt], ["role": "assistant", "content": text]]
+        asked = label
+        raw = text
+        answer = text
+        phase = .done
+    }
+
+    /// "nhớ: …" / "quên: …": làm ngay trên máy, không gọi API, không vào lịch sử trò chuyện.
+    private func runMemory(_ cmd: RaiMemory.Command, label: String) {
+        if phase == .done, !asked.isEmpty { earlier.append(RaiTurn(asked: asked, answer: answer)) }
+        asked = label
+        input = ""
+        raw = ""
+        remembered = []
+        switch cmd {
+        case .remember(let fact):
+            if let note = RaiMemory.shared.add(fact) {
+                answer = L("Rái nhớ rồi: \(note.text)", "Got it, Rái will remember: \(note.text)")
+            } else {
+                answer = L("Nhớ gì nào? Gõ \"nhớ: \" rồi điều cần nhớ.", "Remember what? Type \"remember: \" followed by the fact.")
+            }
+        case .forget(let phrase):
+            let n = RaiMemory.shared.forget(matching: phrase)
+            answer = n == 0 ? L("Rái không nhớ gì khớp với \"\(phrase)\".", "Rái has nothing matching \"\(phrase)\".")
+                : L("Rái đã quên \(n) điều.", "Rái forgot \(n) note(s).")
+        }
+        phase = .done
+    }
+
+    /// Chạy một kỹ năng lên đoạn chọn (không có thì lên chữ vừa gõ; có cả hai thì chữ gõ là lời dặn thêm).
+    func send(skill: RaiSkill) {
+        let typed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !busy, hasKey else { return }
+        let source = context.map { String($0.prefix(Self.contextLimit)) }
+        guard let text = source ?? (typed.isEmpty ? nil : typed) else { return }
+        let extra = source != nil ? typed : ""
+        // Lượt mới không nối vào cuộc cũ khi không có đoạn chọn, hoặc khi kỹ năng dùng mô hình khác.
+        if !messages.isEmpty, source == nil || (skill.raiModel ?? model) != activeModel {
+            messages = []
+        }
+        if messages.isEmpty { turnModel = skill.raiModel }
+        var prompt = skill.prompt
+        if !extra.isEmpty { prompt += "\nExtra request from the user: \(extra)" }
+        prompt += "\n\n<text>\n\(text)\n</text>"
+        submit(label: extra.isEmpty ? skill.name : "\(skill.name): \(extra)", prompt: prompt)
+    }
+
+    /// Gửi một lượt hỏi (chữ đã ghép sẵn).
+    private func submit(label: String, prompt: String) {
+        // Lượt vừa xong lên danh sách cũ; cuộc trò chuyện mới (lịch sử rỗng) thì bỏ danh sách.
+        if messages.isEmpty {
+            earlier = []
+        } else if phase == .done, !asked.isEmpty {
+            earlier.append(RaiTurn(asked: asked, answer: answer))
+        }
+        if messages.isEmpty { system = Self.systemPrompt() + "\n\n" + RaiMemory.shared.instructions(for: prompt) }
         messages.append(["role": "user", "content": prompt])
         asked = label
         answer = ""
+        raw = ""
+        remembered = []
         input = ""
         phase = .waiting
         request = Task { await run() }
@@ -309,14 +419,40 @@ final class RaiAssistant: ObservableObject {
     }
 
     /// Dán câu trả lời đè lên đoạn đã chọn: chép, đóng notch (app cũ lấy lại bàn phím) rồi ⌘V.
+    /// Chỉ dán khi app gốc vẫn ở phía trước; app khác đang ở trước thì chỉ để trong clipboard và báo.
     func replaceSelection() {
-        guard canReplace else { return }
+        guard canReplace, let pid = sourcePid else { return }
         copyAnswer()
         close()
         collapseNotch?()
+        let app = contextApp
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-            SelectionGrabber.postKey(kVK_ANSI_V, command: true)
+            MainActor.assumeIsolated {
+                guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
+                    AlertCenter.shared.post(NotchAlert(
+                        kind: .push, title: "Rái", highlight: L("chưa dán", "not pasted"),
+                        subtitle: L("\(app ?? "App gốc") không còn ở phía trước. Câu trả lời đã nằm trong clipboard.",
+                                    "\(app ?? "The original app") is no longer in front. The answer is on the clipboard."),
+                        icon: .symbol("doc.on.clipboard"), tone: .yellow, priority: 1, duration: 5,
+                        action: .none, pushID: Self.alertID))
+                    return
+                }
+                SelectionGrabber.postKey(kVK_ANSI_V, command: true)
+            }
         }
+    }
+
+    static let alertID = "rai"
+
+    /// Trả lời xong (hoặc lỗi) lúc màn Rái đang đóng: thẻ báo, bấm vào mở lại.
+    private func notifyIfClosed(failed: Bool) {
+        guard !panelOpen else { return }
+        AlertCenter.shared.post(NotchAlert(
+            kind: .push, title: "Rái",
+            highlight: failed ? L("lỗi", "failed") : L("trả lời xong", "answered"),
+            subtitle: asked,
+            icon: .symbol(failed ? "exclamationmark.bubble" : "text.bubble"), tone: failed ? .red : .blue,
+            priority: 1, duration: 6, action: .openRai, pushID: Self.alertID))
     }
 
     // MARK: Claude API
@@ -356,7 +492,7 @@ final class RaiAssistant: ObservableObject {
     private func run() async {
         guard let key = apiKey() else { phase = .failed(L("Chưa có API key.", "No API key yet.")); return }
         var body: [String: Any] = [
-            "model": model.rawValue,
+            "model": activeModel.rawValue,
             "max_tokens": 16000,
             "stream": true,
             "system": system,
@@ -368,7 +504,7 @@ final class RaiAssistant: ObservableObject {
         req.setValue(key, forHTTPHeaderField: "x-api-key")
         req.setValue(Self.apiVersion, forHTTPHeaderField: "anthropic-version")
         req.setValue("application/json", forHTTPHeaderField: "content-type")
-        if model.serverFallback {
+        if activeModel.serverFallback {
             body["fallbacks"] = "default"
             req.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
         }
@@ -399,7 +535,8 @@ final class RaiAssistant: ObservableObject {
                     case "text_delta":
                         let t = d["text"] as? String ?? ""
                         blocks[i]["text"] = (blocks[i]["text"] as? String ?? "") + t
-                        answer += t
+                        raw += t
+                        answer = RaiMemory.visible(raw)
                         if phase != .streaming { phase = .streaming }
                     case "thinking_delta":
                         blocks[i]["thinking"] = (blocks[i]["thinking"] as? String ?? "") + (d["thinking"] as? String ?? "")
@@ -430,8 +567,12 @@ final class RaiAssistant: ObservableObject {
             return
         }
         messages.append(["role": "assistant", "content": Self.replayable(blocks)])
+        if RaiMemory.shared.autoRemember {
+            remembered = RaiMemory.extract(raw).compactMap { RaiMemory.shared.add($0, auto: true)?.text }
+        }
         if stop == "max_tokens" { answer += L("\n\n(Câu trả lời bị cắt vì quá dài.)", "\n\n(The answer was cut off for length.)") }
         phase = .done
+        notifyIfClosed(failed: false)
     }
 
     /// Sau fallback giữa chừng: bỏ khối thinking nằm trước khối fallback cuối, giữ nguyên phần còn lại.
@@ -451,9 +592,10 @@ final class RaiAssistant: ObservableObject {
     private func fail(_ message: String) {
         rollback()
         phase = .failed(message)
+        notifyIfClosed(failed: true)
     }
 
-    private static func message(status: Int, body: String?) -> String {
+    static func message(status: Int, body: String?) -> String {
         switch status {
         case 401, 403: return L("API key không đúng hoặc đã bị thu hồi.", "The API key is wrong or was revoked.")
         case 429: return L("Đang vượt giới hạn gọi, thử lại sau ít phút.", "Rate limited, try again in a few minutes.")
@@ -474,10 +616,15 @@ final class RaiAssistant: ObservableObject {
 /// Màn trợ lý trong notch: Rái bên trái, câu trả lời + ô hỏi + nút nhanh bên phải.
 struct RaiAssistantPanel: View {
     @ObservedObject var rai = RaiAssistant.shared
+    @ObservedObject var skills = RaiSkills.shared
     private var focused = FocusState<Bool>()
     private var copied = State(initialValue: false)
 
     var body: some View {
+        if rai.home { RaiHomeView() } else { assistant }
+    }
+
+    private var assistant: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 4) {
                 RaiView(pose: pose, size: 58)
@@ -546,21 +693,27 @@ struct RaiAssistantPanel: View {
         switch rai.phase {
         case .idle:
             Text(rai.context == nil
-                 ? L("Hỏi Rái bất cứ điều gì, hoặc chọn một đoạn văn rồi bấm \(rai.hotkey == .off ? L("nút Rái", "the Rái button") : rai.hotkey.title) để tóm tắt, dịch, viết lại.",
-                     "Ask Rái anything, or select some text and press \(rai.hotkey == .off ? "the Rái button" : rai.hotkey.title) to summarize, translate or rewrite it.")
+                 ? L("Hỏi Rái bất cứ điều gì, hoặc chọn một đoạn văn rồi bấm \(rai.hotkey == .off ? L("nút Rái", "the Rái button") : rai.hotkey.title) rồi chọn một kỹ năng (tóm tắt, dịch, soạn trả lời…).",
+                     "Ask Rái anything, or select some text and press \(rai.hotkey == .off ? "the Rái button" : rai.hotkey.title) then pick a skill (summarize, translate, draft a reply…).")
                  : L("Rái nên làm gì với đoạn này?", "What should Rái do with this?"))
                 .font(.ui(11.5)).foregroundStyle(.white.opacity(0.6))
                 .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
         case .failed(let m):
-            VStack(alignment: .leading, spacing: 4) {
-                if !rai.asked.isEmpty { askedLine }
-                Text(m).font(.ui(11.5)).foregroundStyle(Color(red: 1, green: 0.55, blue: 0.5))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    earlierTurns
+                    if !rai.asked.isEmpty { askedLine }
+                    Text(m).font(.ui(11.5)).foregroundStyle(Color(red: 1, green: 0.55, blue: 0.5))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
+            .defaultScrollAnchor(.bottom)
+            .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity, alignment: .topLeading)
         default:
-            VStack(alignment: .leading, spacing: 4) {
-                askedLine
-                ScrollView {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    earlierTurns
+                    askedLine
                     Group {
                         if rai.phase == .waiting {
                             Text(L("Rái đang nghĩ…", "Rái is thinking…")).foregroundStyle(.white.opacity(0.5))
@@ -570,10 +723,29 @@ struct RaiAssistantPanel: View {
                     }
                     .font(.ui(12))
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    if !rai.remembered.isEmpty {
+                        Label(L("Rái đã nhớ: ", "Rái remembered: ") + rai.remembered.joined(separator: "; "), systemImage: "brain")
+                            .font(.ui(10.5, weight: .medium)).foregroundStyle(Color(red: 1, green: 0.78, blue: 0.25).opacity(0.85))
+                            .help(L("Xem hoặc xoá ở Cài đặt › Trợ lý Rái › Rái nhớ.", "Review or delete in Settings › Rái assistant › Rái remembers."))
+                    }
                 }
-                .frame(maxHeight: .infinity)
             }
+            // Hỏi tiếp: cuộn sẵn tới lượt mới nhất, kéo lên để xem các lượt trước.
+            .defaultScrollAnchor(.bottom)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+
+    /// Các lượt trước: câu hỏi + câu trả lời mờ hơn, ngăn bằng một vạch mảnh.
+    @ViewBuilder private var earlierTurns: some View {
+        ForEach(rai.earlier) { turn in
+            VStack(alignment: .leading, spacing: 3) {
+                Text(turn.asked).font(.ui(10.5, weight: .semibold)).foregroundStyle(.white.opacity(0.4)).lineLimit(1)
+                Text(Self.rich(turn.answer)).font(.ui(11.5)).foregroundStyle(.white.opacity(0.62)).textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 6)
+            .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.08)).frame(height: 1) }
         }
     }
 
@@ -621,12 +793,21 @@ struct RaiAssistantPanel: View {
                 Spacer()
                 chip(L("Mới", "New"), "plus") { rai.startOver() }
             } else if rai.context != nil || !rai.input.isEmpty {
-                ForEach([RaiTask.summarize, .translate, .rewrite], id: \.self) { t in
-                    chip(t.title, t.symbol) { rai.send(t) }.disabled(rai.busy)
+                // Kỹ năng của người dùng (Cài đặt › Trợ lý Rái); nhiều thì cuộn ngang.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5) {
+                        ForEach(skills.usable) { s in
+                            chip(s.name, s.symbol) { rai.send(skill: s) }.disabled(rai.busy)
+                        }
+                    }
                 }
-                Spacer()
-                Text(L("Enter để hỏi, Esc để đóng", "Enter to ask, Esc to close"))
-                    .font(.ui(9.5)).foregroundStyle(.white.opacity(0.35))
+                Button { SettingsWindowController.shared.show(pane: "rai") } label: {
+                    Image(systemName: "slider.horizontal.3").font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.45))
+                        .frame(width: 22, height: 22).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(L("Sửa kỹ năng của Rái", "Edit Rái's skills"))
             }
         }
     }
@@ -669,9 +850,11 @@ struct RaiAssistantPanel: View {
 /// Cài đặt › Rái: API key, mô hình, phím tắt, quyền Trợ năng.
 struct RaiPane: View {
     @ObservedObject var rai = RaiAssistant.shared
+    @ObservedObject var lookup = RaiLookup.shared
+    @ObservedObject var settings = SettingsStore.shared
     @ObservedObject var watch = PermissionWatch.shared
+    /// Chỉ chứa key mới đang gõ; key đã lưu không đọc ra để hiện.
     private var key = State(initialValue: "")
-    private var loaded = State(initialValue: false)
     private var status = State<String?>(initialValue: nil)
 
     var body: some View {
@@ -680,29 +863,61 @@ struct RaiPane: View {
                      note: L("Bấm phím tắt khi đang chọn một đoạn văn ở app bất kỳ: notch mở ra, Rái tóm tắt, dịch Anh Việt, viết lại hoặc trả lời câu hỏi về đoạn đó. Câu hỏi và đoạn chọn chỉ gửi tới api.anthropic.com bằng key của bạn (tính phí theo tài khoản API), Roost không lưu lại.",
                              "Press the shortcut with text selected in any app: the notch opens and Rái summarizes, translates between English and Vietnamese, rewrites, or answers questions about it. Your question and selection go only to api.anthropic.com with your key (billed to your API account); Roost keeps no copy.")) {
                 SRow("key", L("API key của Claude", "Claude API key"),
-                     detail: L("Dạng sk-ant-…, tạo ở platform.claude.com.", "Looks like sk-ant-…, created at platform.claude.com."), divider: false) {
-                    STextField("sk-ant-…", text: key.projectedValue, secure: true, width: 260)
-                        .onChange(of: key.wrappedValue) { _, v in
-                            guard loaded.wrappedValue else { return }
-                            rai.setKey(v)
-                            status.wrappedValue = nil
+                     detail: status.wrappedValue ?? (rai.hasKey ? L("Đã lưu key.", "Key saved.")
+                                                     : L("Dạng sk-ant-…, tạo ở platform.claude.com.", "Looks like sk-ant-…, created at platform.claude.com.")),
+                     divider: false) {
+                    HStack(spacing: 8) {
+                        STextField(rai.hasKey ? L("Dán key mới để thay", "Paste a new key to replace") : "sk-ant-…",
+                                   text: key.projectedValue, secure: true, width: 220)
+                            .onChange(of: key.wrappedValue) { _, v in
+                                guard !v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                                rai.setKey(v)
+                                status.wrappedValue = nil
+                            }
+                        if rai.hasKey {
+                            Button(L("Xoá", "Remove")) {
+                                key.wrappedValue = ""
+                                rai.setKey("")
+                                status.wrappedValue = nil
+                            }
+                            .buttonStyle(SButtonStyle(.secondary))
                         }
-                }
-                SRow("checkmark.seal", L("Kiểm tra", "Test"), detail: status.wrappedValue ?? (rai.hasKey ? L("Đã có key.", "Key saved.") : L("Chưa có key.", "No key yet."))) {
-                    Button(L("Kiểm tra key", "Test key")) {
-                        Task { status.wrappedValue = await rai.testKey() }
+                        Button(L("Kiểm tra", "Test")) {
+                            status.wrappedValue = L("Đang kiểm tra…", "Testing…")
+                            Task { status.wrappedValue = await rai.testKey() }
+                        }
+                        .buttonStyle(SButtonStyle(.secondary))
+                        .disabled(!rai.hasKey)
                     }
-                    .buttonStyle(SButtonStyle(.primary))
-                    .disabled(!rai.hasKey)
                 }
+                if rai.hasKey, !(settings.showPet && settings.petCharacter == .rai) {
+                    SRow("pawprint", L("Cho Rái ngồi trên notch", "Put Rái on the notch"),
+                         detail: L("Rái thay thú cưng của giao diện: nuôi Rái (cho ăn, chơi, ru ngủ), trò chuyện với Rái, Claude Code chạy lâu xong thì Rái kể lại.",
+                                   "Rái replaces the theme's pet: raise it (feed, play, bedtime), chat with it, and it tells you when a long Claude Code turn finishes.")) {
+                        Button(L("Bật", "Turn on")) {
+                            settings.showPet = true
+                            settings.petCharacter = .rai
+                        }
+                        .buttonStyle(SButtonStyle(.primary))
+                    }
+                }
+            }
+            SSection(L("Cách dùng", "How to use"),
+                     note: L("Cũng có nút Rái trên notch, bật ở Giao diện › Bố cục notch.",
+                             "There is also a Rái button on the notch, set in Appearance › Notch layout.")) {
                 SRow("cpu", L("Mô hình", "Model"),
-                     detail: L("Opus trả lời hay nhất; Haiku nhanh và rẻ nhất.", "Opus answers best; Haiku is the fastest and cheapest.")) {
+                     detail: L("Opus trả lời hay nhất; Haiku nhanh và rẻ nhất.", "Opus answers best; Haiku is the fastest and cheapest."),
+                     divider: false) {
                     SPicker($rai.model, Array(RaiModel.allCases), title: { $0.title })
                 }
                 SRow("keyboard", L("Phím tắt", "Shortcut"),
-                     detail: L("Mở Rái kèm đoạn văn đang chọn. Cũng có nút Rái trên notch (Bố cục notch).",
-                               "Opens Rái with the selected text. There is also a Rái button on the notch (Notch layout).")) {
+                     detail: L("Mở Rái kèm đoạn văn đang chọn.", "Opens Rái with the selected text.")) {
                     SPicker($rai.hotkey, Array(RaiHotkey.allCases), title: { $0.title })
+                }
+                SRow("character.book.closed", L("Tra nhanh", "Quick look up"),
+                     detail: L("Chọn một từ rồi bấm: nghĩa ngắn hiện dưới notch vài giây, notch không mở. Luôn dùng Haiku 5.5 cho nhanh. Bấm vào thẻ để hỏi Rái kỹ hơn.",
+                               "Select a word and press it: a short meaning drops below the notch for a few seconds without opening it. Always uses Haiku 5.5 for speed. Click the card to ask Rái for more.")) {
+                    SPicker($lookup.hotkey, Array(RaiLookupHotkey.allCases), title: { $0.title })
                 }
                 SRow("hand.raised", L("Quyền Trợ năng", "Accessibility"),
                      detail: watch.accessibilityTrusted
@@ -717,13 +932,9 @@ struct RaiPane: View {
                     .disabled(watch.accessibilityTrusted)
                 }
             }
-        }
-        .onAppear {
-            // Đọc Keychain khi mở trang này, không lúc khởi động.
-            if !loaded.wrappedValue {
-                key.wrappedValue = rai.hasKey ? (Keychain.read(RaiAssistant.keyService) ?? "") : ""
-                DispatchQueue.main.async { loaded.wrappedValue = true }
-            }
+            RaiSkillsSection()
+            RaiMemorySection()
+            RaiNudgesSection()
         }
     }
 }

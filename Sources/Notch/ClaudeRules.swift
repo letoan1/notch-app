@@ -303,3 +303,105 @@ enum CodexHooks {
     }
     """
 }
+
+/// Gộp hook của Roost vào ~/.claude/settings.json khi người dùng bấm "Cài hook" (Terminal lẫn tab Code của
+/// app Claude desktop đều nạp file này). Chỉ thêm event còn thiếu, không xoá hay sửa hook khác. Sao lưu trước khi ghi.
+enum ClaudeHookInstaller {
+    static let path = "/Applications/Roost.app/Contents/MacOS/roost-hook"
+    static var file: URL { URL(fileURLWithPath: NSHomeDirectory() + "/.claude/settings.json") }
+
+    /// Event → (matcher, timeout). PermissionRequest chờ thẻ; các event khác chỉ báo app gỡ thẻ / âm báo.
+    static let events: [(String, String?, Int)] = [
+        ("PermissionRequest", "*", 110),
+        ("PostToolUse", "*", 5),
+        ("PostToolUseFailure", "*", 5),
+        ("Stop", nil, 5),
+        ("SessionEnd", nil, 5),
+        ("Notification", nil, 5),
+    ]
+
+    enum Outcome: Equatable { case installed(backup: String?), alreadyThere, failed(String) }
+
+    static func group(_ matcher: String?, _ timeout: Int) -> [String: Any] {
+        var g: [String: Any] = ["hooks": [["type": "command", "command": path, "timeout": timeout]]]
+        if let matcher { g["matcher"] = matcher }
+        return g
+    }
+
+    private static func isOurs(_ group: Any) -> Bool {
+        ((group as? [String: Any])?["hooks"] as? [[String: Any]] ?? []).contains {
+            let cmd = $0["command"] as? String ?? ""
+            return cmd.contains("roost-hook") || cmd.contains("notch-hook")
+        }
+    }
+
+    static func install() -> Outcome {
+        let fm = FileManager.default
+        let url = file
+        let original = fm.contents(atPath: url.path)
+        var root: [String: Any] = [:]
+        if let original, !original.isEmpty {
+            guard let parsed = try? JSONSerialization.jsonObject(with: original) as? [String: Any] else {
+                return .failed(L("~/.claude/settings.json không phải JSON hợp lệ, Roost không sửa.", "~/.claude/settings.json isn't valid JSON, so Roost left it alone."))
+            }
+            root = parsed
+        }
+        var hooks = root["hooks"] as? [String: Any] ?? [:]
+        if root["hooks"] != nil, root["hooks"] as? [String: Any] == nil {
+            return .failed(L("Khối \"hooks\" trong settings.json có dạng lạ, Roost không sửa.", "The \"hooks\" entry in settings.json looks unusual, so Roost left it alone."))
+        }
+        var added = false
+        for (event, matcher, timeout) in events {
+            var groups = hooks[event] as? [Any] ?? []
+            guard !groups.contains(where: isOurs) else { continue }
+            groups.append(group(matcher, timeout))
+            hooks[event] = groups
+            added = true
+        }
+        guard added else { return .alreadyThere }
+        root["hooks"] = hooks
+
+        let output: Data
+        if let original, let text = String(data: original, encoding: .utf8), (try? JSONSerialization.jsonObject(with: original) as? [String: Any])?["hooks"] == nil,
+           let inserted = textualInsert(hooks: hooks, into: text, expected: root as NSDictionary) {
+            // Chưa có khối hooks: chèn ngay sau "{" để giữ nguyên thứ tự và thụt lề phần còn lại.
+            output = Data(inserted.utf8)
+        } else {
+            guard let data = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .withoutEscapingSlashes, .sortedKeys]) else {
+                return .failed(L("Không tạo được nội dung mới.", "Couldn't build the new settings."))
+            }
+            output = data
+        }
+
+        var backupPath: String?
+        do {
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if let original {
+                let stamp = DateFormatter()
+                stamp.dateFormat = "yyyyMMdd-HHmmss"
+                let backup = url.path + ".bak-roost-" + stamp.string(from: Date())
+                try original.write(to: URL(fileURLWithPath: backup), options: .withoutOverwriting)
+                backupPath = backup
+            }
+            try output.write(to: url, options: .atomic)
+        } catch {
+            return .failed(L("Không ghi được file: \(error.localizedDescription)", "Couldn't write the file: \(error.localizedDescription)"))
+        }
+        return .installed(backup: backupPath)
+    }
+
+    private static func textualInsert(hooks: [String: Any], into text: String, expected: NSDictionary) -> String? {
+        guard let brace = text.firstIndex(of: "{"),
+              let data = try? JSONSerialization.data(withJSONObject: ["hooks": hooks], options: [.prettyPrinted, .withoutEscapingSlashes, .sortedKeys]),
+              let block = String(data: data, encoding: .utf8) else { return nil }
+        // Bỏ "{" và "}" ngoài cùng, giữ phần "  \"hooks\" : {...}".
+        var inner = block.trimmingCharacters(in: .whitespacesAndNewlines)
+        inner = String(inner.dropFirst().dropLast()).trimmingCharacters(in: .newlines)
+        let rest = text[text.index(after: brace)...]
+        let empty = rest.trimmingCharacters(in: .whitespacesAndNewlines) == "}"
+        let candidate = String(text[...brace]) + "\n" + inner + (empty ? "\n" : ",") + rest
+        guard let parsed = try? JSONSerialization.jsonObject(with: Data(candidate.utf8)) as? NSDictionary,
+              parsed.isEqual(expected) else { return nil }
+        return candidate
+    }
+}

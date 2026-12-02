@@ -26,7 +26,7 @@ final class SettingsWindowController {
 
     /// id dạng chuỗi để thêm / bớt mục không làm lệch mục đã nhớ.
     enum PaneID: String, CaseIterable, Identifiable {
-        case general, appearance, music, sound, calendar, tray, portal, mirror, bank, chirp, rai, claude, usage, alerts, awake, pet, face, about
+        case general, appearance, music, sound, calendar, tray, portal, team, mirror, bank, chirp, rai, claude, usage, alerts, awake, pet, face, about
         var id: String { rawValue }
 
         var title: String {
@@ -38,6 +38,7 @@ final class SettingsWindowController {
             case .calendar: return L("Lịch", "Calendar")
             case .tray: return L("Khay file", "File tray")
             case .portal: return "Portal"
+            case .team: return "TeamLink"
             case .mirror: return L("Gương", "Mirror")
             case .claude: return "Claude Code"
             case .usage: return L("Mức dùng Claude", "Claude usage")
@@ -61,6 +62,7 @@ final class SettingsWindowController {
             case .calendar: return "calendar"
             case .tray: return "tray.full.fill"
             case .portal: return "paperplane.fill"
+            case .team: return "person.2.fill"
             case .mirror: return "camera.fill"
             case .claude: return "sparkle"
             case .usage: return "gauge.with.dots.needle.67percent"
@@ -69,7 +71,7 @@ final class SettingsWindowController {
             case .pet: return "pawprint.fill"
             case .face: return "faceid"
             case .bank: return "qrcode"
-            case .chirp: return "bird.fill"
+            case .chirp: return ChirpMark.symbol
             case .rai: return "text.bubble.fill"
             case .about: return "info"
             }
@@ -84,6 +86,7 @@ final class SettingsWindowController {
             case .calendar: return Color(red: 0.95, green: 0.3, blue: 0.27)
             case .tray: return Color(red: 0.2, green: 0.74, blue: 0.4)
             case .portal: return Color(red: 0.15, green: 0.62, blue: 0.95)
+            case .team: return Color(red: 0.3, green: 0.55, blue: 0.95)
             case .mirror: return Color(red: 0.16, green: 0.68, blue: 0.78)
             case .claude: return Color(red: 0.85, green: 0.47, blue: 0.34)
             case .usage: return Color(red: 0.6, green: 0.42, blue: 0.95)
@@ -92,7 +95,7 @@ final class SettingsWindowController {
             case .pet: return Color(red: 0.36, green: 0.42, blue: 0.95)
             case .face: return Color(red: 0.14, green: 0.6, blue: 0.95)
             case .bank: return Color(red: 0.2, green: 0.7, blue: 0.45)
-            case .chirp: return Color(red: 0.98, green: 0.55, blue: 0.2)
+            case .chirp: return Color(red: 0.13, green: 0.42, blue: 0.31)
             case .rai: return Color(red: 0.66, green: 0.46, blue: 0.31)
             case .about: return Color(red: 0.55, green: 0.57, blue: 0.62)
             }
@@ -108,6 +111,7 @@ final class SettingsWindowController {
             case .calendar: CalendarPane(settings: s)
             case .tray: TrayPane(settings: s)
             case .portal: PortalPane(settings: s)
+            case .team: TeamSettingsPane()
             case .mirror: MirrorPane(settings: s)
             case .claude: ClaudePane()
             case .usage: ClaudeUsagePane()
@@ -125,7 +129,7 @@ final class SettingsWindowController {
         /// Các nhóm trên thanh bên (nhóm đầu không có tiêu đề).
         static var groups: [(String?, [PaneID])] {
             [(nil, [.general, .appearance]),
-             (L("Tính năng", "Features"), [.music, .sound, .calendar, .tray, .portal, .mirror, .bank, .chirp, .rai, .claude, .usage]),
+             (L("Tính năng", "Features"), [.music, .sound, .calendar, .tray, .portal, .team, .mirror, .bank, .chirp, .rai, .claude, .usage]),
              (L("Trải nghiệm", "Experiences"), [.alerts, .awake, .pet, .face]),
              (L("Khác", "Other"), [.about])]
         }
@@ -451,6 +455,7 @@ private struct AppearancePane: View {
         case .mirror: return $settings.showMirror
         case .sound: return $settings.showSound
         case .system: return $settings.showSystem
+        case .ai: return $settings.showAI
         }
     }
 }
@@ -481,6 +486,33 @@ private struct TabChip: View {
         .background(Capsule().fill(Color(nsColor: .controlBackgroundColor)))
         .overlay(Capsule().strokeBorder(dragging ? SUI.accent : Color.primary.opacity(0.1), lineWidth: dragging ? 1.5 : 1))
         .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
+    }
+}
+
+/// Bật / tắt một mục ở cạnh notch thu gọn ngay trong trang của tính năng, khỏi mò sang Giao diện.
+/// Bật thì đặt vào bên phải; mục đã ở bên nào thì tắt bên đó (về Tự động).
+struct SWingToggleRow: View {
+    @ObservedObject var settings = SettingsStore.shared
+    let item: SettingsStore.WingItem
+    var icon = "rectangle.righthalf.inset.filled"
+    let title: String
+    var detail: String?
+    var divider = true
+
+    var body: some View {
+        SToggleRow(icon: icon, title: title,
+                   detail: detail ?? L("Hiện ở cạnh phải notch. Đổi bên ở Giao diện › Hai bên notch khi thu gọn.",
+                                       "Shows right of the notch. Pick the side in Appearance › Beside the closed notch."),
+                   divider: divider, isOn: Binding(
+                    get: { settings.leftWing == item || settings.rightWing == item },
+                    set: { on in
+                        if on {
+                            settings.rightWing = item
+                        } else {
+                            if settings.leftWing == item { settings.leftWing = .auto }
+                            if settings.rightWing == item { settings.rightWing = .auto }
+                        }
+                    }))
     }
 }
 
@@ -518,7 +550,7 @@ private struct WingPreview: View {
             case .battery: label("battery.75percent", "76%")
             case .clock: Text("9:41").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
             case .claude: label("gauge.with.dots.needle.67percent", "29%")
-            case .chirp: label("flame.fill", "12")
+            case .chirp: ChirpWingContent(due: 12, streak: 5)
             case .none, .auto: Color.clear
             }
         }
@@ -716,7 +748,7 @@ private struct MusicPane: View {
     private func subtitle(_ style: LockScreenMusic.Style) -> String {
         switch style {
         case .off: return L("Không hiện gì", "Nothing shown")
-        case .compact: return L("Ảnh bìa lớn giữa màn hình", "Big artwork in the middle")
+        case .compact: return L("Ảnh bìa phủ kín, đồng hồ lớn", "Artwork fills the screen")
         case .full: return L("Ảnh bìa và lời chạy theo nhạc", "Artwork and synced lyrics")
         }
     }
@@ -728,17 +760,23 @@ private struct LockStylePreview: View {
 
     var body: some View {
         ZStack {
-            SWallpaper()
+            if style == .compact {
+                // Ảnh bìa: nền là chính ảnh bìa làm mờ.
+                LinearGradient(colors: [Color(red: 0.42, green: 0.2, blue: 0.1), .orange.opacity(0.8), Color(red: 0.35, green: 0.15, blue: 0.08)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            } else {
+                SWallpaper()
+            }
             VStack(spacing: 5) {
-                Text("9:41").font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.95))
+                Text("9:41").font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(style == .compact ? Color(red: 1, green: 0.86, blue: 0.72) : .white.opacity(0.95))
                 switch style {
                 case .off:
                     Spacer().frame(height: 22)
                 case .compact:
                     VStack(spacing: 3) {
-                        RoundedRectangle(cornerRadius: 3).fill(Color.orange).frame(width: 24, height: 24)
+                        RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.95, green: 0.6, blue: 0.3)).frame(width: 26, height: 26)
                             .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
-                        Capsule().fill(.white.opacity(0.9)).frame(width: 26, height: 3)
+                        RoundedRectangle(cornerRadius: 3).fill(.white.opacity(0.25)).frame(width: 32, height: 8)
                     }
                 case .full:
                     HStack(spacing: 6) {
@@ -765,13 +803,12 @@ private struct CalendarPane: View {
 
     var body: some View {
         SPage {
-            SSection(L("Lịch", "Calendar"),
-                     note: L("Muốn thấy cuộc họp sắp tới ngay cả khi notch thu gọn: Giao diện › Hai bên notch › Cuộc họp kế tiếp.",
-                             "To see the next meeting on the closed notch: Appearance › Beside the closed notch › Next meeting.")) {
+            SSection(L("Lịch", "Calendar")) {
                 SToggleRow(icon: "calendar", title: L("Lịch và cuộc họp", "Calendar and meetings"),
                            detail: L("Tuần hiện tại, sự kiện hôm nay và nút vào Meet, nằm cạnh trình phát nhạc.",
                                      "This week, today's events and a Meet button, next to the music player."),
                            divider: false, isOn: $settings.showCalendar)
+                SWingToggleRow(item: .meeting, icon: "video", title: L("Cuộc họp kế tiếp khi notch thu gọn", "Next meeting on the closed notch"))
                 SRow("lock.shield", L("Quyền truy cập Lịch", "Calendar access"),
                      detail: L("Roost chỉ đọc lịch, không sửa hay gửi đi đâu.", "Roost only reads your calendars and never changes or sends them.")) {
                     Button(L("Mở Cài đặt hệ thống", "Open System Settings")) { openPrivacyPane("Privacy_Calendars") }
@@ -900,7 +937,76 @@ struct AlertsPane: View {
                                if on, !FaceUnlockService.isAccessibilityTrusted { _ = FaceUnlockService.promptForAccessibility() }
                            }))
             }
+            PRBaseSection()
         }
+    }
+}
+
+/// Canh PR GitHub mở vào nhầm nhánh nền (dùng gh đã đăng nhập trên máy).
+private struct PRBaseSection: View {
+    @ObservedObject var watch = PRBaseWatch.shared
+
+    var body: some View {
+        SSection(L("PR GitHub vào nhầm nhánh", "GitHub PRs on the wrong base"),
+                 note: L("Roost hỏi GitHub bằng lệnh gh đã đăng nhập trên máy, khoảng 5 phút một lần và khi máy thức dậy. Mỗi PR chỉ báo một lần; bấm thẻ để mở PR, bấm nút bên phải để đổi base.",
+                         "Roost asks GitHub through the gh command signed in on this Mac, about every 5 minutes and on wake. Each PR is flagged once; click the card to open the PR, or the button on the right to change its base."),
+                 reset: { watch.org = "AntBuddy-Jsc"; watch.base = "saas-k8s"; watch.enabled = true }) {
+            SToggleRow(icon: "arrow.triangle.branch", title: L("Báo PR vào nhầm nhánh", "Flag PRs on the wrong base"),
+                       detail: L("Chỉ xét PR đang mở do bạn tạo trong org bên dưới.", "Only open PRs you created in the organization below."),
+                       divider: false, isOn: $watch.enabled)
+            if watch.enabled {
+                SRow("building.2", L("Org GitHub", "GitHub organization")) {
+                    STextField("AntBuddy-Jsc", text: $watch.org, width: 180)
+                }
+                SRow("arrow.triangle.merge", L("Nhánh nền đúng", "Expected base branch")) {
+                    STextField("saas-k8s", text: $watch.base, width: 180)
+                }
+                SBlock {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 8) {
+                            Image(systemName: watch.problem != nil ? "exclamationmark.triangle.fill"
+                                  : watch.wrong.isEmpty ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                                .foregroundStyle(watch.problem != nil || !watch.wrong.isEmpty ? Color.orange : Color.green)
+                            Text(statusText).font(.system(size: 12)).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 8)
+                            Button { watch.check() } label: {
+                                Label(L("Kiểm tra ngay", "Check now"), systemImage: "arrow.clockwise")
+                            }
+                            .buttonStyle(SButtonStyle(.secondary))
+                            .disabled(watch.checking)
+                        }
+                        ForEach(watch.wrong) { pr in
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(pr.shortRepo) #\(pr.number)").font(.system(size: 12.5, weight: .semibold))
+                                    Text(pr.title).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                                .onTapGesture { NSWorkspace.shared.open(pr.url) }
+                                Text(pr.base).font(.system(size: 11.5, weight: .medium).monospaced()).foregroundStyle(.orange)
+                                Button(L("Đổi sang \(watch.base)", "Move to \(watch.base)")) {
+                                    watch.retarget(repo: pr.repo, number: pr.number, to: watch.base.trimmingCharacters(in: .whitespaces))
+                                }
+                                .buttonStyle(SButtonStyle(.primary))
+                                .disabled(watch.retargeting.contains(pr.id))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var statusText: String {
+        if watch.checking { return L("Đang hỏi GitHub…", "Asking GitHub…") }
+        if let problem = watch.problem { return problem }
+        guard watch.lastCheck != nil else { return L("Chưa kiểm tra lần nào.", "Not checked yet.") }
+        if watch.wrong.isEmpty {
+            return L("\(watch.openCount) PR đang mở, tất cả vào \(watch.base).", "\(watch.openCount) open PRs, all on \(watch.base).")
+        }
+        return L("\(watch.wrong.count) PR vào nhầm nhánh.", "\(watch.wrong.count) PRs on the wrong base.")
     }
 }
 
@@ -975,42 +1081,79 @@ private struct KeepAwakePane: View {
 
 private struct PetPane: View {
     @ObservedObject var settings: SettingsStore
+    @ObservedObject var rai = RaiAssistant.shared
 
-    private var pets: [(Theme, String, String)] {
-        [(.standard, "🦊", L("Cáo nhỏ", "Little fox")),
-         (.pixel, "🦖", L("Khủng long pixel", "Pixel dino")),
-         (.cassette, "📼", "Walkman"),
-         (.vangogh, "🎨", L("Hoạ sĩ tí hon", "Tiny painter"))]
+    /// Thú cưng riêng của giao diện đang dùng.
+    private var themePet: (String, String) {
+        switch settings.theme {
+        case .standard: return ("🦊", L("Cáo nhỏ", "Little fox"))
+        case .pixel: return ("🦖", L("Khủng long pixel", "Pixel dino"))
+        case .cassette: return ("📼", "Walkman")
+        case .vangogh: return ("🎨", L("Hoạ sĩ tí hon", "Tiny painter"))
+        }
     }
+
+    private var raiOn: Bool { settings.showPet && settings.petCharacter == .rai }
 
     var body: some View {
         SPage {
             SSection(L("Thú cưng", "Pet"),
                      note: L("Thú cưng nhún theo nhạc, ngủ gật khi máy rảnh, nhìn theo con trỏ và đeo tai nghe khi bạn dùng tai nghe.",
                              "The pet dances to music, dozes when the Mac is idle, follows the pointer and wears headphones when you do.")) {
-                SToggleRow(icon: "pawprint", title: L("Thú cưng trên notch", "Notch pet"),
-                           detail: L("Mỗi giao diện có một thú cưng riêng.", "Each theme has its own pet."),
-                           divider: false, isOn: $settings.showPet)
-                SBlock {
-                    HStack(spacing: 12) {
-                        ForEach(pets, id: \.0) { theme, emoji, name in
-                            VStack(spacing: 6) {
-                                Text(emoji).font(.system(size: 30))
-                                Text(name).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                                Text(theme.title).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
+                SToggleRow(icon: "pawprint", title: L("Thú cưng trên notch", "Notch pet"), divider: false, isOn: $settings.showPet)
+                if settings.showPet {
+                    SBlock {
+                        HStack(spacing: 10) {
+                            card(selected: settings.petCharacter == .theme, name: themePet.1,
+                                 sub: L("Theo giao diện \(settings.theme.title)", "Matches the \(settings.theme.title) theme")) {
+                                Text(themePet.0).font(.system(size: 30)).frame(height: 36)
                             }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(settings.theme == theme ? SUI.accent.opacity(0.12) : Color.primary.opacity(0.03)))
-                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(settings.theme == theme ? SUI.accent : .clear, lineWidth: 1.5))
+                            .onTapGesture { settings.petCharacter = .theme }
+                            card(selected: settings.petCharacter == .rai, name: "Rái",
+                                 sub: L("Nuôi như Tamagotchi", "Raise it like a Tamagotchi")) {
+                                RaiView(pose: .sit, size: 36, animated: false)
+                            }
+                            .onTapGesture { settings.petCharacter = .rai }
                         }
                     }
-                    .opacity(settings.showPet ? 1 : 0.5)
+                }
+            }
+            if raiOn {
+                SSection(L("Nuôi Rái", "Raising Rái"),
+                         note: L("Bấm vào Rái trên notch đang mở để cho ăn, chơi, ru ngủ. Cá kiếm từ việc thật: mỗi lượt Claude Code xong được 1 con (tối đa 8 mỗi ngày), mỗi ngày mở máy được 3 con. Chăm Rái thì Rái lớn và mở khoá khăn quàng, mũ.",
+                                 "Click Rái on the open notch to feed, play or put it to bed. Fish come from real work: each finished Claude Code turn earns one (up to 8 a day), plus 3 each day you use your Mac. Care for Rái and it grows, unlocking a scarf and a hat.")) {
+                    if !rai.hasKey {
+                        SRow("key", L("Trò chuyện với Rái", "Chat with Rái"),
+                             detail: L("Cần API key của Claude. Không có key vẫn nuôi Rái bình thường.", "Needs a Claude API key. You can raise Rái without one."), divider: false) {
+                            Button(L("Thêm key", "Add key")) { SettingsWindowController.shared.show(pane: "rai") }
+                                .buttonStyle(SButtonStyle(.primary))
+                        }
+                    }
+                    SToggleRow(icon: "text.bubble", title: L("Rái kể khi Claude Code xong việc", "Rái reports when Claude Code finishes"),
+                               detail: L("Lượt chạy từ 3 phút: Haiku tóm một câu từ cuối phiên rồi Rái hiện thẻ. Gửi tới api.anthropic.com bằng key của bạn, tối đa 20 lần mỗi ngày.",
+                                         "Turns of 3 minutes or more: Haiku sums up the end of the session in one sentence and Rái shows a card. Sent to api.anthropic.com with your key, at most 20 times a day."),
+                               divider: !rai.hasKey, isOn: $settings.raiTalks)
+                        .opacity(rai.hasKey ? 1 : 0.5)
+                        .disabled(!rai.hasKey)
                 }
             }
         }
+    }
+
+    private func card<Icon: View>(selected: Bool, name: String, sub: String,
+                                  @ViewBuilder icon: () -> Icon) -> some View {
+        VStack(spacing: 6) {
+            icon()
+            Text(name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+            Text(sub).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(selected ? SUI.accent.opacity(0.12) : Color.primary.opacity(0.03)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .strokeBorder(selected ? SUI.accent : .clear, lineWidth: 1.5))
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 

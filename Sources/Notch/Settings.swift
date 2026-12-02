@@ -87,6 +87,18 @@ final class SettingsStore: ObservableObject {
     }
 
     /// Kích thước notch khi mở: phóng cả nội dung quanh mép trên.
+    /// Thú cưng trên notch: theo giao diện, hoặc Rái (có API key thì biết nói).
+    enum PetCharacter: String, CaseIterable, Identifiable {
+        case theme, rai
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .theme: return L("Theo giao diện", "Match the theme")
+            case .rai: return L("Rái", "Rái")
+            }
+        }
+    }
+
     enum ExpandedSize: String, CaseIterable, Identifiable {
         case compact, regular, large
         var id: String { rawValue }
@@ -138,12 +150,12 @@ final class SettingsStore: ObservableObject {
 
     /// Tab hiện ra khi mở notch.
     enum OpenTab: String, CaseIterable, Identifiable {
-        case last, media, sound, tray, mirror, system
+        case last, media, sound, tray, mirror, system, ai
         var id: String { rawValue }
         var title: String {
             switch self {
             case .last: return L("Tab dùng lần trước", "Last used tab")
-            case .media, .sound, .tray, .mirror, .system: return NotchModel.Tab(rawValue: rawValue)!.title
+            case .media, .sound, .tray, .mirror, .system, .ai: return NotchModel.Tab(rawValue: rawValue)!.title
             }
         }
         var tab: NotchModel.Tab? { NotchModel.Tab(rawValue: rawValue) }
@@ -163,6 +175,8 @@ final class SettingsStore: ObservableObject {
     @Published var showMirror: Bool { didSet { save(showMirror, "tab.mirror") } }
     @Published var showSound: Bool { didSet { save(showSound, "tab.sound") } }
     @Published var showSystem: Bool { didSet { save(showSystem, "tab.system") } }
+    /// Tab mức dùng Claude + Codex (bấm chip mức dùng cũng mở tab này).
+    @Published var showAI: Bool { didSet { save(showAI, "tab.ai") } }
     /// Tự gỡ file khỏi khay sau N ngày kể từ lúc thả vào; 0 = không bao giờ.
     @Published var trayExpiryDays: Int { didSet { save(trayExpiryDays, "trayExpiryDays") } }
     static let trayExpiryOptions = [0, 1, 7, 30]
@@ -170,6 +184,9 @@ final class SettingsStore: ObservableObject {
     /// Mặc định tắt (key mới): bật lên macOS hiện chấm tím "đang ghi âm thanh hệ thống".
     @Published var realVisualizer: Bool { didSet { save(realVisualizer, "realVisualizer2") } }
     @Published var showPet: Bool { didSet { save(showPet, "showPet") } }
+    @Published var petCharacter: PetCharacter { didSet { save(petCharacter.rawValue, "petCharacter") } }
+    /// Rái (thú cưng) kể lại lượt Claude Code dài vừa xong (cần API key).
+    @Published var raiTalks: Bool { didSet { save(raiTalks, "rai.pet.talks") } }
     @Published var expandedSize: ExpandedSize { didSet { save(expandedSize.rawValue, "expandedSize") } }
     @Published var haptics: Bool { didSet { save(haptics, "haptics") } }
     @Published var ambientGlow: Bool { didSet { save(ambientGlow, "ambientGlow") } }
@@ -210,10 +227,13 @@ final class SettingsStore: ObservableObject {
         showMirror = d.object(forKey: "tab.mirror") as? Bool ?? true
         showSound = d.object(forKey: "tab.sound") as? Bool ?? true
         showSystem = d.object(forKey: "tab.system") as? Bool ?? true
+        showAI = d.object(forKey: "tab.ai") as? Bool ?? true
         trayExpiryDays = d.object(forKey: "trayExpiryDays") as? Int ?? 0
         screenshotsToTray = d.object(forKey: "screenshotsToTray") as? Bool ?? true
         realVisualizer = d.object(forKey: "realVisualizer2") as? Bool ?? false
         showPet = d.object(forKey: "showPet") as? Bool ?? true
+        petCharacter = PetCharacter(rawValue: d.string(forKey: "petCharacter") ?? "") ?? .theme
+        raiTalks = d.object(forKey: "rai.pet.talks") as? Bool ?? true
         expandedSize = ExpandedSize(rawValue: d.string(forKey: "expandedSize") ?? "") ?? .regular
         haptics = d.object(forKey: "haptics") as? Bool ?? true
         ambientGlow = d.object(forKey: "ambientGlow") as? Bool ?? true
@@ -247,6 +267,7 @@ final class SettingsStore: ObservableObject {
         case .mirror: return showMirror
         case .sound: return showSound
         case .system: return showSystem
+        case .ai: return showAI
         }
     }
 

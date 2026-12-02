@@ -1,0 +1,30 @@
+name = "roost-team-link"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[[durable_objects.bindings]]
+name = "TEAM"
+class_name = "Team"
+
+[[durable_objects.bindings]]
+name = "QUOTA"
+class_name = "Quota"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Team"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Quota"]
+
+# Hạn mức tải file mỗi ngày (UTC). Vượt thì Roost báo hết hạn mức, tin nhắn chữ vẫn chạy.
+[vars]
+TEAM_DAILY_UPLOAD_MB = "1024"
+TEAM_DAILY_UPLOADS = "200"
+GLOBAL_DAILY_UPLOAD_MB = "5120"
+
+# File đã mã hoá đầu cuối. Đặt lifecycle xoá sau 7 ngày khi tạo bucket (xem docs/TEAM-LINK.md).
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "roost-team-link-blobs"

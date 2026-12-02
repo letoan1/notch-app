@@ -20,36 +20,18 @@ struct PortalDevice: Codable, Identifiable, Equatable {
     var kind: String
 }
 
-/// Danh sách thiết bị nằm trong Keychain (một mục, dạng JSON).
+/// Danh sách thiết bị nằm trong Keychain (dạng JSON, trong kho chung của Roost).
 enum PortalKeychain {
-    private static let service = "io.github.letoan1.roost.portal"
-    private static let account = "devices"
-
-    private static var base: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: service,
-         kSecAttrAccount as String: account]
-    }
+    static let service = "io.github.letoan1.roost.portal"
 
     static func load() -> [PortalDevice] {
-        var q = base
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return [] }
-        return (try? JSONDecoder().decode([PortalDevice].self, from: data)) ?? []
+        guard let s = Keychain.read(service) else { return [] }
+        return (try? JSONDecoder().decode([PortalDevice].self, from: Data(s.utf8))) ?? []
     }
 
     static func save(_ devices: [PortalDevice]) {
         guard let data = try? JSONEncoder().encode(devices) else { return }
-        let status = SecItemUpdate(base as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-        if status == errSecItemNotFound {
-            var add = base
-            add[kSecValueData as String] = data
-            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-            add[kSecAttrLabel as String] = "Roost Portal"
-            SecItemAdd(add as CFDictionary, nil)
-        }
+        Keychain.write(service, devices.isEmpty ? "" : String(decoding: data, as: UTF8.self))
     }
 
     static func hash(_ token: String) -> String {

@@ -7,7 +7,7 @@ import SwiftUI
 // chỉ gửi tới api.anthropic.com. Không đụng refresh token, không ghi Keychain, không lưu hay in token.
 
 private enum UsageFetch: Sendable {
-    case success(five: ClaudeUsage.Limit?, seven: ClaudeUsage.Limit?, scoped: [ClaudeUsage.Scoped])
+    case success(five: ClaudeUsage.Limit?, seven: ClaudeUsage.Limit?, scoped: [ClaudeUsage.Scoped], account: ClaudeUsage.Account?)
     case needsLogin
     case denied
     case failed(String)
@@ -97,7 +97,8 @@ final class ClaudeUsageAPI: ObservableObject {
         lastFetch = Date()
         guard enabled else { return }
         switch result {
-        case let .success(five, seven, scoped):
+        case let .success(five, seven, scoped, account):
+            ClaudeUsage.shared.apply(account: account)
             ClaudeUsage.shared.ingestAPI(fiveHour: five, sevenDay: seven, scoped: scoped)
             status = .ok
             interval = Self.base
@@ -190,7 +191,16 @@ final class ClaudeUsageAPI: ObservableObject {
 
     nonisolated private static func forgetToken() { cacheLock.lock(); cached = nil; cacheLock.unlock() }
 
+    nonisolated(unsafe) private static var lastAccount: String?
+
     nonisolated private static func load(_ done: @escaping @Sendable (UsageFetch) -> Void) {
+        // /login sang tài khoản khác: token trong bộ nhớ còn hạn nhưng là của tài khoản cũ, phải đọc lại Keychain.
+        let account = ClaudeUsage.readAccount()
+        cacheLock.lock()
+        let switched = account != nil && lastAccount != nil && account?.uuid != lastAccount
+        if account != nil { lastAccount = account?.uuid }
+        if switched { cached = nil }
+        cacheLock.unlock()
         let (tok, denied) = token()
         if denied { done(.denied); return }
         guard let token = tok else { done(.needsLogin); return }
@@ -221,7 +231,11 @@ final class ClaudeUsageAPI: ObservableObject {
             guard let body, let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
                 done(.failed(L("Số liệu không đọc được", "Unreadable response"))); return
             }
-            done(parse(json))
+            if case let .success(five, seven, scoped, _) = parse(json) {
+                done(.success(five: five, seven: seven, scoped: scoped, account: account))
+            } else {
+                done(parse(json))
+            }
         }.resume()
     }
 
@@ -241,7 +255,7 @@ final class ClaudeUsageAPI: ObservableObject {
         }
         let five = window(json["five_hour"]), seven = window(json["seven_day"])
         guard five != nil || seven != nil else { return .failed(L("Không có số liệu mức dùng", "No usage data")) }
-        return .success(five: five, seven: seven, scoped: scoped)
+        return .success(five: five, seven: seven, scoped: scoped, account: nil)
     }
 
     /// "2026-11-15T11:09:59.645831+00:00": bỏ phần lẻ của giây rồi đọc ISO 8601.
@@ -276,105 +290,204 @@ private struct UsageStyleSet {
     }
 }
 
-/// Bảng mức dùng thả xuống dưới hàng tab: hai vòng lớn (5 giờ, tuần) có % ở giữa, thời gian tới lúc đặt lại,
-/// hạn mức riêng từng model bên dưới, tuổi số liệu + nút làm mới ở góc.
+/// Chỉ dựng bảng khi đang mở (để retain/release đúng lúc).
+struct ClaudeUsagePanelHost: View {
+    @ObservedObject var api = ClaudeUsageAPI.shared
+
+    var body: some View {
+        if api.panelOpen {
+            ClaudeUsagePanel()
+                .padding(.bottom, 8)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
+        }
+    }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}
+
+/// Bảng mức dùng thả xuống dưới hàng tab: Claude và Codex đặt cạnh nhau, ba tab Hạn mức / Token / Chi phí.
 struct ClaudeUsagePanel: View {
+    enum Tab: String, CaseIterable { case quota, tokens, cost
+        var title: String {
+            switch self {
+            case .quota: return L("Hạn mức", "Quota")
+            case .tokens: return "Tokens"
+            case .cost: return L("Chi phí", "Cost")
+            }
+        }
+    }
+
     @ObservedObject var api = ClaudeUsageAPI.shared
     @ObservedObject var usage = ClaudeUsage.shared
     @ObservedObject var extras = ClaudeExtras.shared
+    @ObservedObject var codex = CodexUsage.shared
+    @ObservedObject var stats = AITokenStats.shared
+    @StateObject private var tabBox = TabBox()
+    /// true: nằm trong tab Mức dùng AI (rộng hết notch, không viền nổi); false: bảng nhỏ thả xuống từ chip.
+    var embedded = false
+
+    private var showCodex: Bool { CodexUsage.installed }
 
     var body: some View {
         let s = UsageStyleSet.current
         TimelineView(.everyMinute) { ctx in
-            // Notch thấp: bỏ các hạn mức riêng từng model trước, để bảng không bị đáy notch cắt mất.
-            ViewThatFits(in: .vertical) {
-                content(s, now: ctx.date, scoped: true)
-                content(s, now: ctx.date, scoped: false)
+            VStack(spacing: embedded ? 12 : 8) {
+                // Notch thấp: bỏ hạn mức riêng từng model trước để bảng không bị đáy notch cắt mất.
+                ViewThatFits(in: .vertical) {
+                    columns(s, now: ctx.date, scoped: true, tall: true)
+                    columns(s, now: ctx.date, scoped: false, tall: true)
+                    columns(s, now: ctx.date, scoped: false, tall: false)
+                }
+                footer(s)
             }
         }
-        .padding(10)
-        .frame(width: 300, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: s.radius).fill(s.bg))
-        .overlay(RoundedRectangle(cornerRadius: s.radius).stroke(s.border, lineWidth: Theme.isPixel ? 2 : 1))
-        .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
-        .onAppear { api.retain() }
-        .onDisappear { api.release() }
+        .padding(embedded ? EdgeInsets(top: 4, leading: 22, bottom: 6, trailing: 22) : EdgeInsets(top: 10, leading: 12, bottom: 8, trailing: 12))
+        .frame(width: embedded ? nil : (showCodex ? 460 : 250))
+        // Trong tab: khối nội dung nằm giữa theo chiều dọc, không để một khoảng trống lớn phía trên hàng tab.
+        .frame(maxWidth: embedded ? .infinity : nil, maxHeight: embedded ? .infinity : nil, alignment: .center)
+        .background { if !embedded { RoundedRectangle(cornerRadius: s.radius).fill(s.bg) } }
+        .overlay { if !embedded { RoundedRectangle(cornerRadius: s.radius).stroke(s.border, lineWidth: Theme.isPixel ? 2 : 1) } }
+        .shadow(color: .black.opacity(embedded ? 0 : 0.35), radius: 10, y: 4)
+        .onAppear { api.retain(); codex.retain(); if tabBox.tab != .quota { stats.refresh() } }
+        .onDisappear { api.release(); codex.release() }
     }
 
-    @ViewBuilder private func content(_ s: UsageStyleSet, now: Date, scoped: Bool) -> some View {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: "sparkle").font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(Color(red: 0.85, green: 0.47, blue: 0.34))
-                    Text("Claude").font(.ui(13, weight: .bold)).foregroundStyle(s.text)
-                    Text(extras.usageShow == .used ? L("phần đã dùng", "used") : L("phần còn lại", "left"))
-                        .font(.ui(10)).foregroundStyle(s.secondary)
-                    Spacer()
-                    Button { api.refreshNow() } label: {
-                        HStack(spacing: 3) {
-                            Image(systemName: "arrow.clockwise").font(.system(size: 9, weight: .bold))
-                            if api.status == .loading {
-                                Text(L("đang lấy", "loading")).font(.ui(10))
-                            } else if let at = usage.updatedAt {
-                                Text(Self.age(at, now: now)).font(.ui(10).monospacedDigit())
-                            }
-                        }
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Capsule().fill(s.track.opacity(0.6)))
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(s.secondary)
-                    .help(api.status == .denied ? L("Thử lại", "Retry") : L("Làm mới", "Refresh"))
-                    .opacity(api.enabled ? 1 : 0.4)
-                    .disabled(!api.enabled)
+    /// tall: ô dọc (vòng ở trên, chữ ở dưới, đủ chỗ cho chữ); false: ô ngang thấp hơn, dùng khi notch không đủ cao.
+    @ViewBuilder private func columns(_ s: UsageStyleSet, now: Date, scoped: Bool, tall: Bool) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            claudeColumn(s, now: now, scoped: scoped, tall: tall).frame(maxWidth: .infinity, alignment: .topLeading)
+            if showCodex {
+                Rectangle().fill(s.track.opacity(0.6)).frame(width: 1).padding(.horizontal, embedded ? 22 : 14)
+                codexColumn(s, now: now, tall: tall).frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: Cột
+
+    @ViewBuilder private func claudeColumn(_ s: UsageStyleSet, now: Date, scoped: Bool, tall: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header(s, brand: .claude, name: "Claude", badge: nil,
+                   help: usage.account?.email ?? "") {
+                Button { tabBox.tab == .quota ? api.refreshNow() : stats.refresh() } label: {
+                    ageCapsule(s, loading: tabBox.tab == .quota ? api.status == .loading : stats.loading,
+                               at: tabBox.tab == .quota ? usage.updatedAt : stats.updatedAt, now: now)
                 }
-                HStack(spacing: 10) {
-                    ForEach([ClaudeUsage.Window.fiveHour, .sevenDay], id: \.self) { w in
-                        ringTile(w, s, now: now).frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                .buttonStyle(.plain)
+                .help(api.status == .denied ? L("Thử lại", "Retry") : L("Làm mới", "Refresh"))
+            }
+            switch tabBox.tab {
+            case .quota:
+                HStack(spacing: 8) {
+                    ring(usage.fiveHour, label: L("5 giờ", "5 hours"), s, now: now, tall: tall)
+                    ring(usage.sevenDay, label: L("7 ngày", "7 days"), s, now: now, tall: tall)
                 }
                 if scoped, !usage.scoped.isEmpty {
-                    VStack(spacing: 4) {
-                        ForEach(usage.scoped) { sc in scopedRow(sc, s) }
-                    }
+                    VStack(spacing: 4) { ForEach(usage.scoped) { sc in scopedRow(sc, s) } }
                 }
-                // Trạng thái "đang lấy" đã hiện ở nút làm mới; dòng này chỉ cho lỗi cần bạn làm gì đó.
-                if api.status != .loading, let note = api.statusText {
-                    Text(note).font(.ui(10)).foregroundStyle(s.secondary).fixedSize(horizontal: false, vertical: true)
+                if scoped, api.status != .loading, let msg = api.statusText { note(msg, s) }
+                if scoped, !api.enabled {
+                    note(L("Bật \"Tự lấy số liệu\" trong Cài đặt › Claude Code để số liệu luôn mới.", "Turn on \"Fetch automatically\" in Settings › Claude Code to keep these numbers fresh."), s)
                 }
-                if !api.enabled {
-                    Text(L("Bật \"Tự lấy số liệu\" trong Cài đặt › Claude Code để số liệu luôn mới.", "Turn on \"Fetch automatically\" in Settings › Claude Code to keep these numbers fresh."))
-                        .font(.ui(10)).foregroundStyle(s.secondary).fixedSize(horizontal: false, vertical: true)
-                }
+            case .tokens: tokenRows(stats.claude, s)
+            case .cost: costRows(stats.claude, s)
             }
+        }
     }
 
-    /// Vòng nhỏ có % ở giữa, tên hạn mức và thời gian tới lúc đặt lại nằm bên phải: thấp hơn kiểu vòng lớn xếp dọc.
-    @ViewBuilder private func ringTile(_ w: ClaudeUsage.Window, _ s: UsageStyleSet, now: Date) -> some View {
-        let l = usage.limit(w)
-        HStack(spacing: 8) {
-            ZStack {
-                Circle().stroke(s.track, lineWidth: 4.5)
-                if let l {
-                    Circle().trim(from: 0, to: ClaudeUsage.fraction(l, show: extras.usageShow))
-                        .stroke(ClaudeUsage.color(l), style: StrokeStyle(lineWidth: 4.5, lineCap: Theme.isPixel ? .butt : .round))
-                        .rotationEffect(.degrees(-90))
-                }
-                Text(l.map { "\(Int((ClaudeUsage.fraction($0, show: extras.usageShow) * 100).rounded()))%" } ?? "--")
-                    .font(.ui(12, weight: .bold).monospacedDigit())
-                    .foregroundStyle(l == nil ? s.secondary : s.text)
-                    .minimumScaleFactor(0.7).lineLimit(1).padding(.horizontal, 5)
+    @ViewBuilder private func codexColumn(_ s: UsageStyleSet, now: Date, tall: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header(s, brand: .codex, name: "Codex",
+                   badge: codex.plan.map { $0.capitalized }, help: "") {
+                ageCapsule(s, loading: tabBox.tab != .quota && stats.loading,
+                           at: tabBox.tab == .quota ? codex.updatedAt : stats.updatedAt, now: now)
+                    .help(L("Codex ghi số liệu sau mỗi lượt trả lời", "Codex writes these numbers after each turn"))
             }
-            .frame(width: 44, height: 44)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(w == .fiveHour ? L("5 giờ", "5 hours") : L("Tuần", "Weekly"))
-                    .font(.ui(12, weight: .semibold)).foregroundStyle(s.text)
-                HStack(spacing: 3) {
-                    Image(systemName: "timer").font(.system(size: 9, weight: .semibold))
-                    Text(l.map { Self.until($0.resetsAt, now: now) } ?? "--")
-                        .font(.ui(10).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.8)
+            switch tabBox.tab {
+            case .quota:
+                if codex.hasData {
+                    HStack(spacing: 8) {
+                        // Gói không có hạn mức 5 giờ (vd. Plus): vẫn giữ ô 5 giờ cho thẳng lưới với Claude.
+                        ring(codex.fiveHour, label: L("5 giờ", "5 hours"), s, now: now, tall: tall,
+                             empty: codex.fiveHour == nil ? L("không có", "none") : nil)
+                        ring(codex.weekly, label: L("7 ngày", "7 days"), s, now: now, tall: tall)
+                    }
+                } else {
+                    note(L("Chưa có số liệu. Gửi một tin nhắn trong Codex.", "No data yet. Send one message in Codex."), s)
                 }
-                .foregroundStyle(s.secondary)
+            case .tokens: tokenRows(stats.codex, s)
+            case .cost:
+                costRows(stats.codex, s, missing: L("Chưa có bảng giá cho model của Codex.", "No price table for Codex models yet."))
+            }
+        }
+    }
+
+    // MARK: Phần nhỏ
+
+    private func header<Trailing: View>(_ s: UsageStyleSet, brand: AIBrandIcon.Brand, name: String, badge: String?,
+                                        help: String, @ViewBuilder trailing: () -> Trailing) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            AIBrandIcon(brand: brand, size: 14).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2.5 }
+            Text(name).font(.ui(12, weight: .semibold)).foregroundStyle(s.text).help(help)
+            if let badge, !badge.isEmpty {
+                Text(badge).font(.ui(11)).foregroundStyle(s.secondary)
+            }
+            Spacer(minLength: 4)
+            trailing()
+        }
+    }
+
+    /// Tuổi số liệu, chữ nhỏ không nền; bấm (ở cột Claude) để làm mới.
+    private func ageCapsule(_ s: UsageStyleSet, loading: Bool, at: Date?, now: Date) -> some View {
+        Group {
+            if loading { Text(L("đang lấy…", "loading…")) }
+            else if let at { Text(Self.age(at, now: now)) }
+        }
+        .font(.ui(11).monospacedDigit())
+        .foregroundStyle(s.secondary)
+    }
+
+    /// Ô hạn mức: vòng có màu theo mức dùng (xanh, vàng, đỏ) với % ở giữa, tên và thời gian còn lại cùng một cỡ chữ.
+    /// tall: chữ nằm dưới vòng, canh giữa ô, đủ rộng để không bị cắt.
+    private func ring(_ l: ClaudeUsage.Limit?, label: String, _ s: UsageStyleSet, now: Date, tall: Bool,
+                      empty: String? = nil) -> some View {
+        let frac = l.map { ClaudeUsage.fraction($0, show: extras.usageShow) } ?? 0
+        let fill: Color = l.map { ClaudeUsage.color($0) } ?? .clear
+        let pct: String = l == nil ? "--" : "\(Int((frac * 100).rounded()))%"
+        let sub: String = l.map { Self.until($0.resetsAt, now: now) } ?? (empty ?? "--")
+        let size: CGFloat = tall ? 46 : 36
+        let dial = ZStack {
+            Circle().stroke(empty == nil ? fill.opacity(0.18) : s.track.opacity(0.5), lineWidth: 3)
+            if l != nil {
+                Circle().trim(from: 0, to: max(0.005, frac))
+                    .stroke(fill, style: StrokeStyle(lineWidth: 3, lineCap: Theme.isPixel ? .butt : .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            Text(pct).font(.ui(tall ? 12 : 11, weight: .semibold).monospacedDigit())
+                .foregroundStyle(l == nil ? s.secondary : s.text)
+                .minimumScaleFactor(0.7).lineLimit(1).padding(.horizontal, 4)
+        }
+        .frame(width: size, height: size)
+        let name = Text(label).font(.ui(11.5, weight: .medium)).foregroundStyle(l == nil ? s.secondary : s.text).lineLimit(1)
+        let detail = Text(tall ? sub : sub.replacingOccurrences(of: "còn ", with: "")).font(.ui(11).monospacedDigit()).foregroundStyle(s.secondary).lineLimit(1).minimumScaleFactor(0.75)
+        return Group {
+            if tall {
+                VStack(spacing: 6) {
+                    dial
+                    VStack(spacing: 1) { name; detail }
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                HStack(spacing: 8) {
+                    dial
+                    VStack(alignment: .leading, spacing: 2) { name; detail }
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .help(l.map { ClaudeUsage.resetText($0.resetsAt, now: now) } ?? "")
@@ -382,22 +495,104 @@ struct ClaudeUsagePanel: View {
 
     private func scopedRow(_ sc: ClaudeUsage.Scoped, _ s: UsageStyleSet) -> some View {
         let pct = Int((ClaudeUsage.fraction(sc.limit, show: extras.usageShow) * 100).rounded())
-        return HStack(spacing: 8) {
-            UsageGauge(limit: sc.limit, style: .ring, show: extras.usageShow, size: 14, lineWidth: 2.5, track: s.track)
-            Text(L("Tuần, riêng \(sc.name)", "Weekly, \(sc.name) only")).font(.ui(11)).foregroundStyle(s.text).lineLimit(1)
+        return HStack(spacing: 6) {
+            Text(L("Tuần, riêng \(sc.name)", "Weekly, \(sc.name) only")).font(.ui(11)).foregroundStyle(s.secondary).lineLimit(1)
             Spacer(minLength: 6)
-            Text("\(pct)%").font(.ui(11, weight: .semibold).monospacedDigit()).foregroundStyle(ClaudeUsage.color(sc.limit))
+            Text("\(pct)%").font(.ui(11, weight: .medium).monospacedDigit())
+                .foregroundStyle(ClaudeUsage.color(sc.limit))
         }
     }
+
+    private func note(_ text: String, _ s: UsageStyleSet) -> some View {
+        Text(text).font(.ui(11)).foregroundStyle(s.secondary).multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func statRow(_ title: String, value: String, detail: String?, _ s: UsageStyleSet) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.ui(11.5, weight: .medium)).foregroundStyle(s.text)
+                Spacer(minLength: 4)
+                Text(value).font(.ui(13, weight: .semibold).monospacedDigit()).foregroundStyle(s.text)
+            }
+            if let detail {
+                Text(detail).font(.ui(11).monospacedDigit()).foregroundStyle(s.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            }
+        }
+    }
+
+    @ViewBuilder private func tokenRows(_ sum: AITokenStats.Summary, _ s: UsageStyleSet) -> some View {
+        if sum.week.total == 0 {
+            note(stats.loading ? L("Đang đọc file phiên…", "Reading session files…") : L("Chưa dùng trong 7 ngày qua.", "Not used in the last 7 days."), s)
+        } else {
+            statRow(L("Hôm nay", "Today"), value: Self.compact(sum.today.total), detail: Self.split(sum.today), s)
+            statRow(L("7 ngày", "7 days"), value: Self.compact(sum.week.total), detail: Self.split(sum.week), s)
+        }
+    }
+
+    @ViewBuilder private func costRows(_ sum: AITokenStats.Summary, _ s: UsageStyleSet, missing: String? = nil) -> some View {
+        if let today = sum.costToday, let week = sum.costWeek {
+            statRow(L("Hôm nay", "Today"), value: Self.money(today), detail: nil, s)
+            statRow(L("7 ngày", "7 days"), value: Self.money(week), detail: nil, s)
+            note(sum.partialCost ? L("Ước tính theo giá API, bỏ qua model chưa biết giá.", "API-price estimate, skipping models without a known price.")
+                                 : L("Ước tính theo giá API, gói thuê bao không bị tính số này.", "API-price estimate; a subscription isn't billed this."), s)
+        } else if stats.loading {
+            note(L("Đang đọc file phiên…", "Reading session files…"), s)
+        } else {
+            note(sum.week.total == 0 ? L("Chưa dùng trong 7 ngày qua.", "Not used in the last 7 days.") : (missing ?? "--"), s)
+        }
+    }
+
+    /// Ba tab chữ, tab đang chọn sáng hơn và có gạch nhỏ bên dưới.
+    private func footer(_ s: UsageStyleSet) -> some View {
+        HStack(spacing: 18) {
+            ForEach(Tab.allCases, id: \.self) { t in
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) { tabBox.tab = t }
+                    if t != .quota { stats.refresh() }
+                } label: {
+                    VStack(spacing: 3) {
+                        Text(t.title).font(.ui(11, weight: .medium))
+                            .foregroundStyle(tabBox.tab == t ? s.text : s.secondary)
+                        Capsule().fill(tabBox.tab == t ? s.text.opacity(0.7) : .clear).frame(width: 12, height: 1.5)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    // MARK: Định dạng
+
+    /// 1234 → "1,2K", 3_400_000 → "3,4M".
+    static func compact(_ n: Int) -> String {
+        let d = Double(n)
+        let f: (Double, String) -> String = { v, u in
+            let t = v >= 100 ? String(format: "%.0f", v) : String(format: "%.1f", v)
+            return (Lang.isVietnamese ? t.replacingOccurrences(of: ".", with: ",") : t) + u
+        }
+        if d >= 1_000_000_000 { return f(d / 1_000_000_000, "B") }
+        if d >= 1_000_000 { return f(d / 1_000_000, "M") }
+        if d >= 1_000 { return f(d / 1_000, "K") }
+        return "\(n)"
+    }
+
+    static func split(_ t: AITokenStats.Tokens) -> String {
+        L("vào \(compact(t.input)), ra \(compact(t.output)), cache \(compact(t.cacheRead + t.cacheWrite))",
+          "in \(compact(t.input)), out \(compact(t.output)), cache \(compact(t.cacheRead + t.cacheWrite))")
+    }
+
+    static func money(_ v: Double) -> String { v >= 100 ? String(format: "$%.0f", v) : String(format: "$%.2f", v) }
 
     /// "1 giờ 46 phút" / "2 ngày 8 giờ" tới lúc đặt lại.
     static func until(_ date: Date, now: Date) -> String {
         let s = Int(date.timeIntervalSince(now))
         if s <= 0 { return L("đã đặt lại", "reset") }
         let d = s / 86400, h = (s % 86400) / 3600, m = (s % 3600) / 60
-        if d > 0 { return L("\(d) ngày \(h) giờ", "\(d)d \(h)h") }
-        if h > 0 { return L("\(h) giờ \(m) phút", "\(h)h \(m)m") }
-        return L("\(max(m, 1)) phút", "\(max(m, 1))m")
+        if d > 0 { return L("còn \(d) ngày \(h) giờ", "\(d)d \(h)h left") }
+        if h > 0 { return L("còn \(h) giờ \(m) phút", "\(h)h \(m)m left") }
+        return L("còn \(max(m, 1)) phút", "\(max(m, 1))m left")
     }
 
     /// Tuổi số liệu: "vừa xong", "6 phút", "2 giờ".
@@ -409,16 +604,64 @@ struct ClaudeUsagePanel: View {
     }
 }
 
-/// Chỉ dựng bảng khi đang mở (để retain/release đúng lúc).
-struct ClaudeUsagePanelHost: View {
-    @ObservedObject var api = ClaudeUsageAPI.shared
+/// Tab đang chọn của bảng mức dùng, nhớ giữa các lần mở.
+@MainActor
+private final class TabBox: ObservableObject {
+    @Published var tab: ClaudeUsagePanel.Tab {
+        didSet { UserDefaults.standard.set(tab.rawValue, forKey: "usage.panelTab") }
+    }
+    init() { tab = ClaudeUsagePanel.Tab(rawValue: UserDefaults.standard.string(forKey: "usage.panelTab") ?? "") ?? .quota }
+}
+
+/// Tab Mức dùng AI trên notch mở: bảng Claude | Codex rộng hết notch.
+struct AIUsageTab: View {
+    var body: some View { ClaudeUsagePanel(embedded: true) }
+}
+
+/// Icon thật của Claude / Codex, lấy từ app đã cài trên máy (không đóng gói logo vào Roost). Không có app thì dùng SF Symbol.
+struct AIBrandIcon: View {
+    enum Brand { case claude, codex }
+    let brand: Brand
+    var size: CGFloat = 16
+
+    @MainActor private static var cache: [Brand: NSImage?] = [:]
+
+    @MainActor static func image(_ brand: Brand) -> NSImage? {
+        if let hit = cache[brand] { return hit }
+        let ws = NSWorkspace.shared
+        let fm = FileManager.default
+        var found: NSImage?
+        if brand == .claude {
+            let path = ws.urlForApplication(withBundleIdentifier: "com.anthropic.claudefordesktop")?.path ?? "/Applications/Claude.app"
+            if fm.fileExists(atPath: path) { found = ws.icon(forFile: path) }
+        } else {
+            // Codex nằm trong ChatGPT.app (bundle id com.openai.codex trỏ vào ChatGPT.app, nên không dùng icon app).
+            // com.openai.chat có thể là "ChatGPT Classic.app" (không có icon Codex), nên thử lần lượt.
+            let apps = ["/Applications/ChatGPT.app"]
+                + ["com.openai.codex", "com.openai.chat"].compactMap { ws.urlForApplication(withBundleIdentifier: $0)?.path }
+            search: for app in apps {
+                // Lớp tiền cảnh của icon Codex (đám mây ">_" nền trong suốt), giống logo nhỏ trong app Codex; không có thì dùng PNG có nền ô vuông.
+                if let img = Bundle(path: app + "/Contents/Resources/icon-codex.bundle")?.image(forResource: "icon_Assets/Render") {
+                    found = img; break search
+                }
+                for name in ["icon-codex-dark-color.png", "icon-codex.png", "icon-codex-light.png"] {
+                    if let img = NSImage(contentsOfFile: app + "/Contents/Resources/" + name) { found = img; break search }
+                }
+            }
+            if found == nil, fm.fileExists(atPath: "/Applications/Codex.app") { found = ws.icon(forFile: "/Applications/Codex.app") }
+        }
+        cache[brand] = found
+        return found
+    }
 
     var body: some View {
-        if api.panelOpen {
-            ClaudeUsagePanel()
-                .padding(.bottom, 8)
-                .frame(maxHeight: .infinity, alignment: .top)
-                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
+        if let img = Self.image(brand) {
+            Image(nsImage: img).resizable().interpolation(.high).frame(width: size, height: size)
+        } else {
+            Image(systemName: brand == .claude ? "sparkle" : "chevron.left.forwardslash.chevron.right")
+                .font(.system(size: size * 0.7, weight: .bold))
+                .foregroundStyle(brand == .claude ? Color(red: 0.85, green: 0.47, blue: 0.34) : Color(red: 0.45, green: 0.62, blue: 1.0))
+                .frame(width: size, height: size)
         }
     }
 }

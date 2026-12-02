@@ -63,13 +63,13 @@ final class AlertSettings: ObservableObject {
 
 /// Thẻ thông báo: notch thả xuống thành một thẻ rộng có icon, tiêu đề đậm và 1-2 dòng mô tả.
 struct NotchAlert: Equatable, Identifiable {
-    enum Kind: String { case lowBattery, batteryFull, networkLost, networkBack, awakeEnding, awakeOff, device, keyboardLock, permissionLost, automationDenied, moneyReceived, push }
+    enum Kind: String { case lowBattery, batteryFull, networkLost, networkBack, awakeEnding, awakeOff, device, keyboardLock, permissionLost, automationDenied, moneyReceived, push, team, lookup, prBase }
     enum Tone { case red, green, yellow, blue, neutral }
     enum Icon: Equatable {
         case battery(Double)
         case symbol(String)
     }
-    enum Action: Equatable { case none, batterySettings, networkSettings, extendAwake, unlockKeyboard, grantPermission, automationSettings, open(URL) }
+    enum Action: Equatable { case none, batterySettings, networkSettings, extendAwake, unlockKeyboard, grantPermission, automationSettings, open(URL), claudeSession(String), openRai, openTeam, teamMessage(String?), reveal(URL), raiLookupMore, raiSettings, openRaiHome, openNotch, retargetPR(repo: String, number: Int, base: String) }
 
     /// Cập nhật thẻ đang hiện (cùng `key`) thì giữ id cũ để SwiftUI chỉ đổi nội dung, không thả lại.
     var id = UUID()
@@ -90,17 +90,22 @@ struct NotchAlert: Equatable, Identifiable {
     var pushID: String? = nil
     /// Thanh tiến độ 0...1 dưới mô tả (nil = không có).
     var progress: Double? = nil
+    /// Nút phụ ở mép phải thẻ (ví dụ "Đổi sang saas-k8s"); bấm vào nút chạy `buttonAction` thay cho `action`.
+    var button: String? = nil
+    var buttonAction: Action = .none
 
     static func == (a: NotchAlert, b: NotchAlert) -> Bool { a.id == b.id }
 
     /// Khoá thay thế: cùng loại thì thay nhau, riêng thẻ push theo ID của script.
     var key: String {
-        kind == .push ? "push:" + (pushID ?? id.uuidString) : kind.rawValue
+        kind == .push ? "push:" + (pushID ?? id.uuidString)
+            : kind == .team ? "team:" + (pushID ?? id.uuidString)
+            : kind == .prBase ? "pr:" + (pushID ?? id.uuidString) : kind.rawValue
     }
 
     static let cardHeight: CGFloat = 62
     /// Thẻ thiết bị chỉ có một dòng tên + vòng pin nhỏ: thấp hơn. Có thanh tiến độ: cao hơn chút.
-    var height: CGFloat { kind == .device ? 46 : progress != nil ? 70 : Self.cardHeight }
+    var height: CGFloat { kind == .device ? 46 : kind == .lookup ? 112 : progress != nil ? 70 : Self.cardHeight }
     static let cardWidth: CGFloat = 420
 }
 
@@ -111,6 +116,8 @@ final class AlertCenter {
 
     /// Đặt thẻ lên các notch (nil = gỡ). Trả false nếu chưa hiện được (notch đang mở).
     var apply: ((NotchAlert?) -> Bool)?
+    /// NotchController gắn vào: mở notch (thẻ Claude Code đang chờ hiện trong đó).
+    var openNotch: (() -> Void)?
     private(set) var current: NotchAlert?
     private var queue: [NotchAlert] = []
     private var timer: Timer?
@@ -147,10 +154,10 @@ final class AlertCenter {
     /// Chuột trên thẻ: giữ thẻ mở.
     func setHovering(_ value: Bool) { hovering = value }
 
-    /// Bấm vào thẻ: chạy hành động rồi đóng.
-    func activate() {
+    /// Bấm vào thẻ: chạy hành động (hoặc hành động của nút phụ) rồi đóng.
+    func activate(onButton: Bool = false) {
         guard let alert = current else { return }
-        switch alert.action {
+        switch onButton && alert.button != nil ? alert.buttonAction : alert.action {
         case .none: break
         case .batterySettings:
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")!)
@@ -166,6 +173,27 @@ final class AlertCenter {
             openPrivacyPane("Privacy_Automation")
         case let .open(url):
             NSWorkspace.shared.open(url)
+        case let .claudeSession(session):
+            PermissionCenter.active?.openStalled(session)
+        case .openRai:
+            RaiAssistant.shared.home = false
+            RaiAssistant.shared.showInNotch?()
+        case .openRaiHome:
+            RaiAssistant.shared.openHome()
+        case .openTeam:
+            TeamLink.shared.showInNotch?()
+        case let .teamMessage(peer):
+            TeamLink.shared.openConversation(peer)
+        case let .reveal(url):
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        case .raiLookupMore:
+            RaiLookup.shared.more()
+        case .raiSettings:
+            SettingsWindowController.shared.show(pane: "rai")
+        case .openNotch:
+            openNotch?()
+        case let .retargetPR(repo, number, base):
+            PRBaseWatch.shared.retarget(repo: repo, number: number, to: base)
         }
         hovering = false
         finish()
@@ -231,7 +259,13 @@ struct AlertCard: View {
     let notchHeight: CGFloat
 
     var body: some View {
-        if alert.kind == .device { deviceBody } else { standardBody }
+        if alert.kind == .device {
+            deviceBody
+        } else if alert.kind == .lookup {
+            LookupCardBody(notchHeight: notchHeight, ink: ink, titleFont: titleFont, bodyFont: subtitleFont)
+        } else {
+            standardBody
+        }
     }
 
     /// Thiết bị vừa kết nối: icon trái, "Đã kết nối" + tên ở giữa, vòng pin phải.
@@ -288,7 +322,9 @@ struct AlertCard: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if alert.action != .none {
+                if let button = alert.button {
+                    AlertButton(title: button, tone: alert.tone, ink: ink)
+                } else if alert.action != .none {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(ink.opacity(0.35))
@@ -347,6 +383,38 @@ struct AlertCard: View {
         case .blue: return Color(red: 0.4, green: 0.7, blue: 1)
         case .neutral: return .white.opacity(0.8)
         }
+    }
+}
+
+/// Vùng bấm của nút phụ, tính từ mép phải (trong phần đệm).
+enum AlertButtonZone { static let width: CGFloat = 150 }
+
+/// Nút phụ trên thẻ. Chỉ để nhìn: NotchController xác định cú bấm theo vị trí chuột (vùng `width` ở mép phải).
+private struct AlertButton: View {
+    let title: String
+    let tone: NotchAlert.Tone
+    let ink: Color
+
+    var body: some View {
+        let color = AlertCard.color(tone)
+        Text(title)
+            .font(Theme.isCassette ? .hand(14) : Theme.isPixel ? .ui(10) : .ui(11.5, weight: .bold))
+            .foregroundStyle(Theme.isCassette ? CassettePalette.label : Theme.isPixel ? color : .black)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: AlertButtonZone.width - 16)
+            .frame(height: 26)
+            .background {
+                if Theme.isPixel {
+                    Rectangle().fill(color.opacity(0.18)).overlay(Rectangle().strokeBorder(color, lineWidth: 2))
+                } else if Theme.isCassette {
+                    RoundedRectangle(cornerRadius: 4).fill(CassettePalette.marker.opacity(0.85))
+                } else {
+                    Capsule().fill(color)
+                }
+            }
+            .fixedSize()
     }
 }
 
@@ -492,5 +560,46 @@ struct InputSourceWings: View {
 
     private var ink: Color {
         Theme.isCassette ? CassettePalette.label : Theme.isVanGogh ? VG.cream : .white
+    }
+}
+
+// MARK: - Chặn click xuyên qua thẻ
+
+/// Lớp trong suốt đúng bằng thẻ đang hiện: notch thu gọn bỏ qua chuột (để không chặn menu bar),
+/// nên cú bấm vào thẻ rơi xuống app bên dưới. Lớp này nuốt cú bấm; hành động của thẻ vẫn do
+/// NotchController chạy theo vị trí chuột như cũ.
+@MainActor
+final class AlertClickShield {
+    static let shared = AlertClickShield()
+
+    private final class Swallow: NSView {
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) {}
+        override func mouseUp(with event: NSEvent) {}
+        override func rightMouseDown(with event: NSEvent) {}
+    }
+
+    private lazy var panel: NSPanel = {
+        let p = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        p.isOpaque = false
+        p.backgroundColor = NSColor.black.withAlphaComponent(0.001)
+        p.hasShadow = false
+        p.ignoresMouseEvents = false
+        p.isFloatingPanel = true
+        p.hidesOnDeactivate = false
+        p.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)
+        p.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        p.sharingType = .none
+        p.contentView = Swallow()
+        return p
+    }()
+
+    func show(_ rect: NSRect) {
+        if panel.frame != rect { panel.setFrame(rect, display: false) }
+        if !panel.isVisible { panel.orderFrontRegardless() }
+    }
+
+    func hide() {
+        if panel.isVisible { panel.orderOut(nil) }
     }
 }

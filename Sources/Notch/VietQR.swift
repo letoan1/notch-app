@@ -70,30 +70,6 @@ enum VietQR {
     }
 }
 
-/// Một chuỗi bí mật trong Keychain (generic password), theo tên service.
-enum Keychain {
-    private static func query(_ service: String) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-         kSecAttrAccount as String: "account"]
-    }
-    static func read(_ service: String) -> String? {
-        var q = query(service)
-        q[kSecReturnData as String] = true
-        var out: AnyObject?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
-    }
-    static func write(_ service: String, _ value: String) {
-        if value.isEmpty { SecItemDelete(query(service) as CFDictionary); return }
-        let data = Data(value.utf8)
-        if SecItemUpdate(query(service) as CFDictionary, [kSecValueData as String: data] as CFDictionary) == errSecItemNotFound {
-            var q = query(service)
-            q[kSecValueData as String] = data
-            SecItemAdd(q as CFDictionary, nil)
-        }
-    }
-}
-
 /// Tài khoản nhận: ngân hàng + tên trong UserDefaults, số tài khoản trong Keychain.
 @MainActor
 final class VietQRStore: ObservableObject {
@@ -174,12 +150,15 @@ final class SePayWatcher: ObservableObject {
     @Published var enabled: Bool = UserDefaults.standard.bool(forKey: "sepay.enabled") {
         didSet { UserDefaults.standard.set(enabled, forKey: "sepay.enabled"); if !enabled { stop() } }
     }
-    @Published private(set) var hasToken = !(Keychain.read(SePayWatcher.tokenService) ?? "").isEmpty
+    /// Cờ trong UserDefaults để lúc mở app không phải đọc Keychain.
+    @Published private(set) var hasToken: Bool = UserDefaults.standard.object(forKey: "sepay.hasToken") as? Bool
+        ?? !(Keychain.read(SePayWatcher.tokenService) ?? "").isEmpty
     var ready: Bool { enabled && hasToken }
 
     func setToken(_ value: String) {
         let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
         Keychain.write(Self.tokenService, v)
+        UserDefaults.standard.set(!v.isEmpty, forKey: "sepay.hasToken")
         if hasToken != !v.isEmpty { hasToken = !v.isEmpty }
     }
 
@@ -509,7 +488,8 @@ struct VietQRSettingsSection: View {
 /// Cài đặt › Chung › Báo nhận tiền (SePay): tắt mặc định; token lưu Keychain.
 struct SePaySettingsSection: View {
     @ObservedObject var sepay = SePayWatcher.shared
-    private var token = State(initialValue: Keychain.read(SePayWatcher.tokenService) ?? "")
+    /// Chỉ chứa token mới đang gõ; token đã lưu không đọc ra (mở Cài đặt không đụng Keychain).
+    private var token = State(initialValue: "")
 
     var body: some View {
         SSection(L("Báo khi nhận tiền (SePay)", "Payment alerts (SePay)"),
@@ -520,8 +500,21 @@ struct SePaySettingsSection: View {
                        divider: false, isOn: $sepay.enabled)
             SRow("key", L("API token của SePay", "SePay API token"),
                  detail: L("my.sepay.vn › Cấu hình công ty › API Access", "my.sepay.vn › Company settings › API Access")) {
-                STextField(L("Dán token", "Paste token"), text: token.projectedValue, secure: true)
-                    .onChange(of: token.wrappedValue) { _, v in sepay.setToken(v) }
+                HStack(spacing: 8) {
+                    STextField(sepay.hasToken ? L("Đã lưu, dán token mới để thay", "Saved, paste a new one to replace") : L("Dán token", "Paste token"),
+                               text: token.projectedValue, secure: true)
+                        .onChange(of: token.wrappedValue) { _, v in
+                            guard !v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                            sepay.setToken(v)
+                        }
+                    if sepay.hasToken {
+                        Button(L("Xoá", "Remove")) {
+                            token.wrappedValue = ""
+                            sepay.setToken("")
+                        }
+                        .buttonStyle(SButtonStyle(.secondary))
+                    }
+                }
             }
             .disabled(!sepay.enabled)
         }

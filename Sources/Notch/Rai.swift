@@ -7,6 +7,8 @@ import SwiftUI
 
 enum RaiPose: String, CaseIterable {
     case wave, card, think, listen, speak, yay, oops, sleep
+    /// Ngồi yên / chớp mắt: dáng thú cưng trên notch.
+    case sit, blink
 }
 
 private enum RaiColor {
@@ -34,6 +36,8 @@ struct RaiView: View {
     /// Chữ trên thẻ (dáng .card).
     var word: String = "word"
     var animated: Bool = true
+    /// Đồ mở khoá theo cấp (Rái làm thú cưng): khăn quàng, mũ.
+    var outfit: RaiOutfit = []
 
     /// Đổi khi đổi dáng để nhảy (yay) / vẫy (wave) chạy lại một lần.
     private var replay = State(initialValue: 0)
@@ -130,7 +134,23 @@ struct RaiView: View {
                 p.move(to: pt(102, 88)); p.addLine(to: pt(122, 93))
             }.stroke(RaiColor.ink.opacity(0.55), style: cap(1.8))
 
+            if outfit.contains(.scarf) {
+                // Khăn quàng đỏ ở cổ, một vạt buông xuống; nằm dưới tay của từng dáng.
+                rect(48, 99, 64, 11, r: 5.5).fill(RaiColor.cheek)
+                rect(91, 104, 11, 19, r: 4).fill(RaiColor.cheek)
+            }
             poseLayer
+            if outfit.contains(.hat) {
+                // Mũ chóp nhỏ lệch về bên phải đầu.
+                shape { p in
+                    p.move(to: pt(66, 38))
+                    p.addLine(to: pt(100, 34))
+                    p.addLine(to: pt(88, 4))
+                    p.closeSubpath()
+                }.fill(RaiColor.teal)
+                line(72, 28, 96, 25).stroke(RaiColor.orange, style: cap(3))
+                ellipse(88, 5, 6, 6).fill(RaiColor.orange)
+            }
         }
         .frame(width: 160, height: 160, alignment: .topLeading)
     }
@@ -142,6 +162,11 @@ struct RaiView: View {
                 eye(62, 62); eye(98, 62); smile; cheeks
                 ellipse(64, 108, 9, 7).fill(fur)
                 waveArm
+            }
+        case .sit, .blink:
+            ZStack(alignment: .topLeading) {
+                eye(62, 62, closed: pose == .blink); eye(98, 62, closed: pose == .blink); smile; cheeks
+                paws(64, 96, 108)
             }
         case .card:
             ZStack(alignment: .topLeading) {

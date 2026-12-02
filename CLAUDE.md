@@ -10,6 +10,7 @@ Roost: app notch cho macOS (SwiftUI + AppKit), build không cần Xcode. Đọc 
 - `scripts/demo-claude.sh [--question]`: gửi yêu cầu Claude giả lên notch để thử thẻ xin quyền / câu hỏi.
 - `scripts/demo-push.sh`: thử lệnh `roost push` (thẻ tiến độ cập nhật theo `--id`).
 - `scripts/demo-portal.sh pair|send|clip`: thử Portal (nhận file từ iPhone) bằng curl.
+- `scripts/demo-team.sh`: máy TeamLink giả chạy Node (tạo team, mời, nghe, gửi tin/file/gõ cửa); server thử: `cd server/team-link && npm run dev`.
 - Chỉ có Command Line Tools, SDK macOS 27. Không có `xcrun metal`, không có plugin macro của Xcode.
 
 ## Quy tắc code
@@ -20,19 +21,22 @@ Roost: app notch cho macOS (SwiftUI + AppKit), build không cần Xcode. Đọc 
 - CPU khi notch thu gọn phải ~0%: không timer chạy liên tục, dùng sự kiện (IOKit, CoreAudio listener, FSEvents, NWPathMonitor), animation bằng Core Animation. Đo bằng `top -pid` lúc máy rảnh.
 - View ẩn mà còn sống vẫn layout liên tục: cửa sổ phụ (màn hình khoá, toàn màn hình) phải huỷ `contentView` khi đóng.
 - Mỗi giao diện kiểm tra bằng `Theme.isPixel / isCassette / isVanGogh`; sửa cho một theme không được làm lệch theme khác.
+- Bí mật: dùng `Keychain.read/write` (một mục kho chung, đọc một lần mỗi lần chạy), không tạo mục SecItem riêng, không đọc lúc mở app hay để hiện trong Cài đặt (dùng cờ `hasKey` trong UserDefaults). Xem `docs/KEYCHAIN.md`.
+- Menu / ô chọn: dùng `RoostMenu` (`RoostMenuButton`, `.roostContextMenu`, `style: .window` trong Cài đặt), không dùng `NSMenu`, `Menu`, `.contextMenu` hay `Picker` dạng menu của macOS.
 
 ## Cấu trúc chính
 
 - `NotchController`: cửa sổ notch theo từng màn hình, hover/tick, mở/đóng, peek, thú cưng.
 - `NotchView` + `NotchHeader` + `NotchLayout`: notch mở, hàng tab, ô trạng thái, nút Cài đặt, cột nút tròn hai bên (tối đa 3 mỗi bên) (bố cục lưu ở `notch.layout.v1`).
 - Theme: `Theme.swift`, `PixelTabs.swift`, `Cassette*.swift`, `VanGogh*.swift` (ảnh trong `Resources/VanGogh`).
-- Nhạc: `NowPlaying` (MediaRemote qua `Vendor/MediaRemoteAdapter`, AppleScript dự phòng), `PlayerExtras` (shuffle/repeat, icon app), `Lyrics*` (LRCLIB, Spotify, Apple Music và YouTube Music), `LockScreenMusic` (màn hình khoá, cùng ba nguồn đó). Nhiều nguồn cùng phát: `NowPlaying` nhớ bài từng app, `SourceBadges` hiện icon nguồn khác cạnh ảnh bìa để chuyển hoặc dừng.
+- Nhạc: `NowPlaying` (MediaRemote qua `Vendor/MediaRemoteAdapter`, AppleScript dự phòng), `PlayerExtras` (shuffle/repeat, icon app), `Lyrics*` (LRCLIB, Spotify, Apple Music và YouTube Music), `LockScreenMusic` (màn hình khoá, cùng ba nguồn đó). Nhiều nguồn cùng phát: `NowPlaying` nhớ bài từng app, `SourceBadges` hiện icon nguồn khác cạnh ảnh bìa để chuyển hoặc dừng. `SleepTimer` hẹn giờ tắt nhạc (nút trăng trên trình phát: nhỏ dần âm lượng loa 30 giây rồi dừng, trả âm lượng cũ; chạm âm lượng lúc đang nhỏ dần là huỷ).
 - Âm thanh: `SoundMixer` (thiết bị, âm lượng tổng/mic, âm lượng từng app bằng process tap; về 100% thì gỡ tap), `SoundViews`.
-- Claude Code: `Sources/NotchHook` (binary `roost-hook`, socket `~/Library/Application Support/Roost/claude.sock`), `PermissionCenter`, `PermissionCard`, `QuestionCard`, `ClaudeUsage` + `ClaudeUsageAPI` (đọc access token trong Keychain, KHÔNG đụng refresh token, chỉ gửi tới api.anthropic.com).
+- Claude Code: `Sources/NotchHook` (binary `roost-hook`, socket `~/Library/Application Support/Roost/claude.sock`), `PermissionCenter`, `PermissionCard`, `QuestionCard`, `ClaudeUsage` + `ClaudeUsageAPI` (đọc access token trong Keychain, KHÔNG đụng refresh token, chỉ gửi tới api.anthropic.com; một tài khoản, đổi tài khoản thì xoá số cũ), `CodexUsage` (đọc `rate_limits` trong ~/.codex/sessions, không gọi mạng), `AITokenStats` (token và chi phí ước tính từ file phiên Claude Code + Codex), tab notch `.ai` (`AIUsageTab` = `ClaudeUsagePanel(embedded: true)`, chip mức dùng mở tab này; icon `AIBrandIcon` lấy từ app đã cài), `ClaudeHookInstaller` (nút Cài hook gộp vào ~/.claude/settings.json, app Claude desktop cũng nạp file này).
 - Portal (iPhone gửi file sang Mac): `Portal` (NWListener + Bonjour `_roost-portal._tcp`, HTTP, token trong Keychain), `PortalLanding` (lưu file, clipboard, thẻ duyệt ghép), `PortalOrigami` (máy bay giấy SceneKit, mép phải sáng khi iPhone đang kéo), `PortalSettingsPane`. Giao thức ở `docs/PORTAL.md`. App iPhone ở `ios/`.
-- Rái trợ lý: `RaiAssistant` (phím tắt ⌃⌥R, đọc đoạn đang chọn, gọi Claude API bằng key người dùng trong Keychain, stream câu trả lời vào notch). Xem `docs/RAI.md`.
-- Live Activity: `LiveActivity` (`LiveActivityCenter`, cánh `liveIcon/liveValue/liveBoth`, chip + bảng trong notch mở), lệnh `roost live` ở `Sources/NotchHook/Live.swift`. Xem `docs/LIVE-ACTIVITY.md`.
-- Hệ thống: `NotchAlerts` (thẻ thông báo), `PushAlerts` (thẻ từ `roost push`, nhận qua socket của roost-hook), `SystemWatchers` (pin, Caps Lock, mạng, Downloads), `KeepAwake`.
+- TeamLink (notch nói chuyện với notch qua server relay, mã hoá đầu cuối): `TeamLink` (WebSocket, tin, file, gõ cửa), `TeamCrypto` (Ed25519/X25519/ChaChaPoly, bản ghi thành viên do admin ký, mã mời), `TeamCards` (màn trên notch), `TeamSettingsPane`. Server ở `server/team-link` (Cloudflare Workers + Durable Objects + R2). Thử bằng `scripts/demo-team.sh`. Xem `docs/TEAM-LINK.md`. Không có duyệt quyền Claude Code từ xa.
+- Rái trợ lý: `RaiAssistant` (phím tắt ⌃⌥R, đọc đoạn đang chọn, gọi Claude API bằng key người dùng trong Keychain, stream câu trả lời vào notch), `RaiSkills` kỹ năng tự tạo (nút dưới ô hỏi, sửa ở Cài đặt), `RaiMemory` trí nhớ (nhớ: / quên:, Rái tự ghi bằng thẻ `<remember>`, lưu trên máy), `RaiNudges` Rái chủ động nhắc (tóm tắt đầu ngày, sắp họp mà Claude Code còn chờ, mức dùng sắp chạm trần; theo sự kiện, không timer đều); `RaiLookup` tra nhanh (⌃⌥D, nghĩa ngắn thả xuống dưới notch, Haiku); `RaiPet` Rái làm thú cưng (ảnh từng dáng lật bằng Core Animation), `RaiCare` + `RaiHome` nuôi Rái kiểu Tamagotchi (no / vui / sức, cá kiếm từ lượt Claude Code, lên cấp mở khoá đồ), `RaiPetTalk` kể lại lượt Claude Code dài. Xem `docs/RAI.md`.
+- Live Activity: `LiveActivity` (`LiveActivityCenter`, cánh `liveIcon/liveValue/liveBoth`, chip + bảng trong notch mở), lệnh `roost live` ở `Sources/NotchHook/Live.swift`; `PhoneLiveActivity` đưa Live Activity của iPhone (Grab, Shopee) lên cánh, đọc từ `log stream` của `liveactivitiesd`, chỉ có tên app và thời gian (macOS không cho đọc nội dung). Xem `docs/LIVE-ACTIVITY.md`.
+- Hệ thống: `NotchAlerts` (thẻ thông báo), `PushAlerts` (thẻ từ `roost push`, nhận qua socket của roost-hook), `SystemWatchers` (pin, Caps Lock, mạng, Downloads), `KeepAwake`, `PRBaseWatch` (PR của mình trong org GitHub mở vào nhánh nền khác quy định, mặc định AntBuddy-Jsc → saas-k8s: báo một lần, nút đổi base; gọi `gh` đã đăng nhập, theo NSBackgroundActivityScheduler ~5 phút + lúc thức dậy).
 - Cài đặt: `SettingsWindow` + `SettingsUI` (sidebar + thẻ), `ClaudeSettingsPane`, `FaceUnlockViews`.
 - Mở khoá bằng khuôn mặt: `Packages/FaceUnlockKit` (port từ Glance, MIT; model ArcFace chỉ phi thương mại).
 

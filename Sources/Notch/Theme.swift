@@ -154,6 +154,8 @@ extension NSImage {
 /// Icon vẽ theo lưới pixel cho theme Pixel; theme khác dùng SF Symbol.
 struct ThemedIcon: View {
     let symbol: String
+    /// Màu ô vuông của logo Chirp (nil: một màu).
+    var dot: Color? = nil
 
     static let pixelRows: [String: [String]] = [
         "music.note": ["...11", "..111", "..1.1", "..1..", "111..", "111.."],
@@ -164,6 +166,7 @@ struct ThemedIcon: View {
         "gearshape.fill": [".1.1.", "11111", "11.11", "11111", ".1.1."],
         "power": ["..1..", "1.1.1", "1...1", "1...1", ".111."],
         "ellipsis": ["11.11.11", "11.11.11"],
+        ChirpMark.symbol: ["....11", "....11", "..1111", "..1111", "111111"],
     ]
 
     var body: some View {
@@ -172,7 +175,7 @@ struct ThemedIcon: View {
         } else if Theme.isVanGogh, let kind = VGIcon.kind(for: symbol) {
             VGIcon(kind: kind)
         } else {
-            Image(systemName: symbol)
+            AppSymbol(name: symbol, dot: dot)
         }
     }
 }
@@ -214,101 +217,3 @@ struct RightClickCatcher: NSViewRepresentable {
     }
 }
 
-/// Menu chuột phải tự vẽ cho theme Pixel / Cassette (NSMenu gốc không đổi được font/kiểu).
-struct ThemedMenu: View {
-    struct Item: Identifiable {
-        let id = UUID()
-        let title: String
-        let action: (() -> Void)?   // nil = vạch ngăn
-    }
-    let items: [Item]
-    let close: () -> Void
-    private var hovered = State<UUID?>(initialValue: nil)
-
-    init(items: [Item], close: @escaping () -> Void) {
-        self.items = items
-        self.close = close
-    }
-
-    static let width: CGFloat = 176
-
-    /// Ước lượng chiều cao để kẹp menu trong vùng notch.
-    static func height(_ items: [Item]) -> CGFloat {
-        let rows = CGFloat(items.filter { $0.action != nil }.count)
-        let seps = CGFloat(items.count) - rows
-        return Theme.isCassette ? rows * 23 + seps * 9 + 14 : rows * 23 + seps * 9 + (Theme.isVanGogh ? 10 : 8)
-    }
-
-    var body: some View {
-        let cassette = Theme.isCassette, vg = Theme.isVanGogh
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(items) { item in
-                if let action = item.action {
-                    let on = hovered.wrappedValue == item.id
-                    Text(item.title)
-                        .font(cassette ? .hand(15) : .ui(12, weight: vg && on ? .bold : .regular))
-                        .lineLimit(1)
-                        .foregroundStyle(cassette ? CassettePalette.ink : vg ? (on ? VG.ink : VG.cream) : (on ? .white : PixelPalette.border))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 8).padding(.vertical, cassette ? 2 : 3)
-                        .frame(height: 23)
-                        .background {
-                            if on {
-                                if cassette {
-                                    // vệt bút dạ quang
-                                    RoundedRectangle(cornerRadius: 3).fill(CassettePalette.band.opacity(0.55))
-                                        .padding(.vertical, 2).rotationEffect(.degrees(-0.8))
-                                } else if vg {
-                                    RoundedRectangle(cornerRadius: 7).fill(VG.yellow)
-                                        .overlay(BrushDaubs(color: VG.yellow2, seed: 3).clipShape(RoundedRectangle(cornerRadius: 7)))
-                                } else {
-                                    Color(red: 0.18, green: 0.48, blue: 1)
-                                }
-                            }
-                        }
-                        .contentShape(Rectangle())
-                        .onHover { hovered.wrappedValue = $0 ? item.id : nil }
-                        .onTapGesture { close(); action() }
-                } else if cassette {
-                    Line().stroke(CassettePalette.ink.opacity(0.35), style: StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
-                        .frame(height: 1).padding(.vertical, 4).padding(.horizontal, 6)
-                } else if vg {
-                    Rectangle().fill(VG.cream.opacity(0.22)).frame(height: 1).padding(.vertical, 4).padding(.horizontal, 8)
-                } else {
-                    Rectangle().fill(PixelPalette.shadow).frame(height: 3).padding(.vertical, 3).padding(.horizontal, 4)
-                }
-            }
-        }
-        .padding(cassette ? 7 : vg ? 5 : 4)
-        .frame(width: Self.width)
-        .background { chrome(cassette) }
-        .textCase(cassette || vg ? nil : .uppercase)
-        .rotationEffect(.degrees(cassette ? -1 : 0))
-    }
-
-    @ViewBuilder private func chrome(_ cassette: Bool) -> some View {
-        if Theme.isVanGogh {
-            RoundedRectangle(cornerRadius: 11).fill(VG.night.opacity(0.97))
-                .overlay(RoundedRectangle(cornerRadius: 11).stroke(VG.yellow, lineWidth: 1.6))
-                .shadow(color: .black.opacity(0.5), radius: 6, y: 3)
-        } else if cassette {
-            // tờ giấy note + mẩu băng dính phía trên
-            RoundedRectangle(cornerRadius: 3).fill(CassettePalette.label)
-                .shadow(color: .black.opacity(0.45), radius: 5, x: 2, y: 4)
-                .overlay(alignment: .top) {
-                    Rectangle().fill(CassettePalette.note.opacity(0.75))
-                        .frame(width: 54, height: 13)
-                        .rotationEffect(.degrees(-4))
-                        .offset(y: -6)
-                }
-        } else {
-            Color(red: 0.08, green: 0.07, blue: 0.16)
-                .overlay(Rectangle().strokeBorder(PixelPalette.border, lineWidth: 3))
-                .background(Rectangle().fill(PixelPalette.shadow).offset(x: 4, y: 4))
-        }
-    }
-
-    private struct Line: Shape {
-        func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: r.minX, y: r.midY)); $0.addLine(to: CGPoint(x: r.maxX, y: r.midY)) } }
-    }
-}

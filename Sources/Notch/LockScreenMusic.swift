@@ -30,7 +30,7 @@ final class LockScreenMusic: ObservableObject {
         var title: String {
             switch self {
             case .off: return L("Tắt", "Off")
-            case .compact: return L("Gọn", "Compact")
+            case .compact: return L("Ảnh bìa", "Artwork")
             case .full: return L("Trình phát đầy đủ", "Full player")
             }
         }
@@ -115,6 +115,8 @@ final class LockScreenMusic: ObservableObject {
     }
 
     private func showInfo() {
+        // Kiểu Ảnh bìa tự vẽ đồng hồ và dòng thông tin ngay dưới nó: không cần cửa sổ riêng.
+        if style == .compact, window?.isVisible == true { hideInfo(); return }
         guard let calendar else { return }
         let w = infoWindow ?? LockInfoWindow(calendar: calendar)
         infoWindow = w
@@ -136,10 +138,10 @@ final class LockScreenMusic: ObservableObject {
     }
 
     private func show() {
-        guard let media else { return }
+        guard let media, let calendar else { return }
         // Đổi kiểu hiển thị thì dựng lại cửa sổ (nội dung khác nhau).
         if let old = window, old.style != style { hide(); window = nil }
-        let w = window ?? LockMusicWindow(media: media, style: style)
+        let w = window ?? LockMusicWindow(media: media, calendar: calendar, style: style)
         window = w
         guard !w.isVisible else { return }
         w.place()
@@ -165,7 +167,7 @@ final class LockMusicWindow: NSPanel {
     let style: LockScreenMusic.Style
 
     @MainActor
-    init(media: NowPlaying, style: LockScreenMusic.Style) {
+    init(media: NowPlaying, calendar: CalendarStore, style: LockScreenMusic.Style) {
         self.style = style
         super.init(contentRect: NSRect(x: 0, y: 0, width: 640, height: 400),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -177,9 +179,10 @@ final class LockMusicWindow: NSPanel {
         animationBehavior = .none
         level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
         collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-        // Gọn: ảnh bìa lớn giữa màn hình. Đầy đủ: thêm cột lời (bài không có lời thì cũng như Gọn).
+        // Ảnh bìa: phủ kín màn hình (nền mờ, đồng hồ, bìa lớn, trình phát kính).
+        // Đầy đủ: bảng giữa màn hình kèm cột lời (bài không có lời thì như LockHeroView).
         contentView = style == .full ? NSHostingView(rootView: AnyView(LockFullPlayerView(media: media)))
-                                     : NSHostingView(rootView: AnyView(LockHeroView(media: media)))
+                                     : NSHostingView(rootView: AnyView(LockArtScreen(media: media, calendar: calendar)))
     }
 
     override var canBecomeKey: Bool { false }
@@ -191,7 +194,7 @@ final class LockMusicWindow: NSPanel {
     func place() {
         guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main ?? NSScreen.screens.first
         else { return }
-        setFrame(Self.fullFrame(in: screen.frame), display: true)
+        setFrame(style == .compact ? screen.frame : Self.fullFrame(in: screen.frame), display: true)
     }
 
     /// Dải giữa đồng hồ (kết thúc ~32% từ trên) và ảnh đại diện (bắt đầu ~80%): rộng ~55% màn hình.
@@ -213,7 +216,271 @@ private enum LockTint {
     }
 }
 
-/// Gọn (và Trình phát đầy đủ khi bài không có lời): ảnh bìa lớn nổi giữa màn hình như trình phát toàn màn hình
+// MARK: - Ảnh bìa phủ kín
+
+/// Kiểu "Ảnh bìa": ảnh bìa phóng to làm mờ phủ kín màn hình, ngày và giờ lớn ngả màu ảnh bìa, bìa lớn ở giữa,
+/// trình phát kính nhỏ bên dưới. Cửa sổ ở tầng thông báo màn hình khoá nên che đồng hồ macOS: tự vẽ đồng hồ.
+/// Phủ kín cả màn hình (che luôn ô mật khẩu macOS; gõ mật khẩu hay Touch ID vẫn mở khoá bình thường).
+/// Không timer nào ngoài đồng hồ mỗi phút và thanh tiến độ mỗi giây (chỉ sống khi máy khoá).
+struct LockArtScreen: View {
+    @ObservedObject var media: NowPlaying
+    @ObservedObject var calendar: CalendarStore
+    @ObservedObject var info = LockScreenInfo.shared
+
+    var body: some View {
+        GeometryReader { geo in
+            let h = geo.size.height, w = geo.size.width
+            let art = max(min(h * 0.4, w * 0.32), 160)
+            let tint = Self.clockTint(media)
+            let deep = Self.clockDeep(media)
+            ZStack {
+                // Phủ kín cả mép dưới: ảnh đại diện và ô mật khẩu của macOS bị che, gõ mật khẩu / Touch ID vẫn mở được.
+                LockArtBackdrop(image: media.artwork, accent: LockTint.accent(media))
+                VStack(spacing: 0) {
+                    LockClock(tint: tint, deep: deep, size: min(h * 0.135, 150))
+                        .padding(.top, h * 0.08)
+                    if info.hasContent {
+                        LockInfoView(calendar: calendar)
+                            .frame(height: 30)
+                            .padding(.top, 2)
+                    }
+                    artCard(art)
+                        .padding(.top, h * 0.025)
+                    LockGlassPlayer(media: media)
+                        .frame(width: max(art * 0.72, 260))
+                        .padding(.top, h * 0.03)
+                    Spacer(minLength: 0)
+                    // Chừa chỗ ảnh đại diện và ô mật khẩu của macOS.
+                    Color.clear.frame(height: h * 0.12)
+                }
+                .frame(width: w, height: h)
+            }
+            .frame(width: w, height: h)
+        }
+        .ignoresSafeArea()
+        .environment(\.colorScheme, .dark)
+        .environment(\.locale, SettingsStore.shared.locale)
+    }
+
+    private func artCard(_ side: CGFloat) -> some View {
+        let corner: CGFloat = Theme.isPixel ? 4 : 14
+        return Artwork(image: media.artwork, corner: corner)
+            .frame(width: side, height: side)
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            .overlay {
+                if Theme.isVanGogh {
+                    RoundedRectangle(cornerRadius: corner, style: .continuous).stroke(VG.yellow.opacity(0.6), lineWidth: 1.5)
+                } else if Theme.isPixel {
+                    Rectangle().stroke(.white.opacity(0.5), lineWidth: 2)
+                } else {
+                    RoundedRectangle(cornerRadius: corner, style: .continuous).stroke(.white.opacity(0.12), lineWidth: 1)
+                }
+            }
+            .shadow(color: .black.opacity(0.45), radius: 34, y: 16)
+    }
+
+    /// Màu đồng hồ: màu ảnh bìa pha trắng cho sáng, đọc rõ trên nền tối.
+    @MainActor static func clockTint(_ media: NowPlaying) -> Color {
+        if Theme.isVanGogh || Theme.isPixel || Theme.isCassette { return LockTint.accent(media) }
+        let base = NSColor(media.accent).usingColorSpace(.sRGB) ?? .white
+        // Lệch sắc độ về phía hồng và pha trắng ít: chữ có màu rõ như mẫu, không trắng nhạt.
+        var hue: CGFloat = 0, sat: CGFloat = 0, bri: CGFloat = 0, a: CGFloat = 0
+        base.getHue(&hue, saturation: &sat, brightness: &bri, alpha: &a)
+        if sat < 0.1 { return Color(white: 0.95) }
+        let rose = NSColor(hue: (hue - 0.06 + 1).truncatingRemainder(dividingBy: 1), saturation: min(sat, 0.55) * 0.75,
+                           brightness: 0.95, alpha: 1)
+        return Color(nsColor: rose)
+    }
+
+    /// Màu đáy của chữ giờ (chuyển từ sáng xuống đậm như mẫu).
+    @MainActor static func clockDeep(_ media: NowPlaying) -> Color {
+        if Theme.isVanGogh || Theme.isPixel || Theme.isCassette { return LockTint.accent(media) }
+        let base = NSColor(media.accent).usingColorSpace(.sRGB) ?? .white
+        var hue: CGFloat = 0, sat: CGFloat = 0, bri: CGFloat = 0, a: CGFloat = 0
+        base.getHue(&hue, saturation: &sat, brightness: &bri, alpha: &a)
+        if sat < 0.1 { return Color(white: 0.78) }
+        let gold = NSColor(hue: (hue + 0.03).truncatingRemainder(dividingBy: 1), saturation: min(sat, 0.7) * 0.8,
+                           brightness: 0.88, alpha: 1)
+        return Color(nsColor: gold)
+    }
+}
+
+/// Ngày nhỏ phía trên, giờ rất lớn, cùng màu ảnh bìa. Font theo giao diện như dòng thông tin.
+private struct LockClock: View {
+    let tint: Color
+    let deep: Color
+    let size: CGFloat
+
+    var body: some View {
+        TimelineView(.everyMinute) { ctx in
+            VStack(spacing: -size * 0.12) {
+                Text(Self.day.string(from: ctx.date).capitalizedFirst)
+                    .font(font(size * 0.19, weight: .semibold))
+                    .opacity(0.92)
+                Text(Self.time.string(from: ctx.date).trimmingCharacters(in: .whitespaces))
+                    .font(font(size, weight: .heavy).monospacedDigit())
+                    .minimumScaleFactor(0.5)
+                    .foregroundStyle(LinearGradient(colors: [tint, deep], startPoint: .leading, endPoint: .trailing))
+            }
+            .lineLimit(1)
+            .foregroundStyle(tint)
+            .shadow(color: .black.opacity(0.35), radius: 10, y: 2)
+        }
+    }
+
+    private func font(_ s: CGFloat, weight: Font.Weight) -> Font {
+        if Theme.isPixel { return .custom("VT323", size: s * 1.35) }
+        if Theme.isCassette { return .system(size: s, weight: weight, design: .monospaced) }
+        return .system(size: s, weight: weight, design: .serif)
+    }
+
+    private static let day: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Lang.locale
+        f.setLocalizedDateFormatFromTemplate(Lang.isVietnamese ? "EEEEdMMMM" : "EEEMMMd")
+        return f
+    }()
+
+    /// 24 giờ hay 12 giờ theo máy, bỏ chữ SA/CH như đồng hồ màn hình khoá.
+    private static let time: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Lang.locale
+        f.setLocalizedDateFormatFromTemplate("jmm")
+        f.amSymbol = ""
+        f.pmSymbol = ""
+        return f
+    }()
+}
+
+private extension String {
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+}
+
+/// Trình phát kính nhỏ dưới ảnh bìa: tên bài, nghệ sĩ ở giữa, tiến độ hai đầu giờ, ⏮ ⏯ ⏭.
+private struct LockGlassPlayer: View {
+    @ObservedObject var media: NowPlaying
+
+    var body: some View {
+        let corner: CGFloat = Theme.isPixel ? 6 : 20
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        VStack(spacing: 6) {
+            ZStack {
+                VStack(spacing: 1) {
+                    Text(media.track?.title ?? L("Chưa phát gì", "Nothing playing"))
+                        .font(.ui(12, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Text(media.track?.artist ?? "")
+                        .font(.ui(10.5))
+                        .foregroundStyle(.white.opacity(0.7))
+                }
+                .lineLimit(1)
+                .padding(.horizontal, 26)
+                if let track = media.track {
+                    LockSourceIcon(bundleID: track.bundleID, size: 16)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
+            if let track = media.track, track.duration > 0 {
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    let pos = min(max(track.position(at: ctx.date), 0), track.duration)
+                    HStack(spacing: 6) {
+                        Text(ProgressRow.format(pos))
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(.white.opacity(0.22))
+                                Capsule().fill(.white.opacity(0.85)).frame(width: geo.size.width * pos / track.duration)
+                            }
+                        }
+                        .frame(height: 3)
+                        Text("-" + ProgressRow.format(track.duration - pos))
+                    }
+                    .font(.ui(8.5, weight: .medium).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.6))
+                }
+            } else if media.track != nil {
+                LiveBadge()
+            }
+            HStack(spacing: media.modes == nil ? 14 : 6) {
+                if let modes = media.modes {
+                    ModeButton(kind: .shuffle, modes: modes, plain: true, side: 20, action: media.toggleShuffle)
+                }
+                LockHeroView.button("backward.fill", 12) { media.previous() }
+                LockHeroView.button(media.isPlaying ? "pause.fill" : "play.fill", 17) { media.playPause() }
+                LockHeroView.button("forward.fill", 12) { media.next() }
+                if let modes = media.modes {
+                    ModeButton(kind: .repeatMode, modes: modes, plain: true, side: 20, action: media.cycleRepeat)
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 10)
+        .padding(.bottom, 4)
+        .background {
+            if #available(macOS 26.0, *), !Theme.isPixel {
+                Color.clear.glassEffect(.regular.tint(.white.opacity(0.05)), in: shape)
+            } else {
+                shape.fill(.white.opacity(0.14))
+            }
+        }
+        .overlay(shape.stroke(Theme.isVanGogh ? VG.yellow.opacity(0.5) : .white.opacity(0.18), lineWidth: Theme.isPixel ? 2 : 1))
+    }
+}
+
+/// Nền: ảnh bìa phủ kín, mờ mạnh, đậm màu, tối nhẹ để chữ trắng đọc rõ. Ảnh tĩnh: vẽ một lần, đổi bài thì mờ dần.
+private struct LockArtBackdrop: View {
+    let image: NSImage?
+    let accent: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Color.black
+                if let image {
+                    ZStack {
+                        layer(image, geo.size, blur: 1.5)
+                        // Mép trên và dưới mờ đậm, chuyển dần vào giữa vẫn nét.
+                        layer(image, geo.size, blur: 22)
+                            .mask(LinearGradient(stops: [
+                                .init(color: .black, location: 0),
+                                .init(color: .black, location: 0.08),
+                                .init(color: .clear, location: 0.3),
+                                .init(color: .clear, location: 0.7),
+                                .init(color: .black, location: 0.92),
+                                .init(color: .black, location: 1),
+                            ], startPoint: .top, endPoint: .bottom))
+                    }
+                    .id(ObjectIdentifier(image))
+                    .transition(.opacity)
+                } else {
+                    accent.opacity(0.35)
+                }
+                // Phủ một lớp màu ảnh bìa cho cả nền cùng một tông (ảnh chụp nhiều chi tiết đỡ rối),
+                // tối dần ra bốn góc để mắt dồn vào giữa.
+                accent.opacity(0.2).blendMode(.multiply)
+                // Như mẫu: nền trầm xuống để bìa và đồng hồ nổi lên.
+                Color.black.opacity(0.28)
+                RadialGradient(colors: [.clear, .black.opacity(0.35)], center: .center,
+                               startRadius: min(geo.size.width, geo.size.height) * 0.25,
+                               endRadius: max(geo.size.width, geo.size.height) * 0.75)
+            }
+            .animation(.easeInOut(duration: 0.8), value: image.map(ObjectIdentifier.init))
+        }
+    }
+
+    private func layer(_ image: NSImage, _ size: CGSize, blur: CGFloat) -> some View {
+        Image(nsImage: image)
+            .resizable()
+            .interpolation(.high)
+            .aspectRatio(contentMode: .fill)
+            .frame(width: size.width, height: size.height)
+            .blur(radius: blur, opaque: true)
+            .saturation(0.9)
+            .frame(width: size.width, height: size.height)
+            .clipped()
+    }
+}
+
+/// Trình phát đầy đủ khi bài không có lời: ảnh bìa lớn nổi giữa màn hình như trình phát toàn màn hình
 /// của Apple Music, tên bài và nút điều khiển nhỏ bên dưới. Không có tấm nền: hình nền màn hình khoá lộ ra xung quanh.
 struct LockHeroView: View {
     @ObservedObject var media: NowPlaying

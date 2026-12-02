@@ -338,6 +338,7 @@ struct ExpandedView: View {
     @ObservedObject var live = LiveActivityCenter.shared
     @ObservedObject var chirp = ChirpClient.shared
     @ObservedObject var rai = RaiAssistant.shared
+    @ObservedObject var team = TeamLink.shared
     @ObservedObject var model: NotchModel
     @ObservedObject var media: NowPlaying
     @ObservedObject var permissions: PermissionCenter
@@ -351,6 +352,7 @@ struct ExpandedView: View {
     var shown = State(initialValue: false)
     @ObservedObject var lyrics = LyricsStore.shared
     @ObservedObject var layoutStore = NotchLayoutStore.shared
+    @ObservedObject var usageAPI = ClaudeUsageAPI.shared
     // Hiệu ứng đổi tab chỉ 0,3 s mỗi lần bấm: giữ cả khi tiết kiệm pin.
     private var tabFX: Bool { (Theme.isPixel || Theme.isCassette || Theme.isVanGogh) && permissions.current == nil }
 
@@ -366,6 +368,7 @@ struct ExpandedView: View {
                             qr.panelOpen = false
                             chirp.panelOpen = false
                             rai.close()
+                            team.close()
                         }
                     case .tray:
                         TabPill(symbol: "tray.full.fill", label: nil, selected: model.tab == .tray,
@@ -374,6 +377,7 @@ struct ExpandedView: View {
                             qr.panelOpen = false
                             chirp.panelOpen = false
                             rai.close()
+                            team.close()
                         }
                     case .mirror:
                         TabPill(symbol: "camera.fill", label: nil, selected: model.tab == .mirror) {
@@ -381,6 +385,7 @@ struct ExpandedView: View {
                             qr.panelOpen = false
                             chirp.panelOpen = false
                             rai.close()
+                            team.close()
                         }
                     case .sound:
                         TabPill(symbol: "speaker.wave.2.fill", label: nil, selected: model.tab == .sound) {
@@ -388,6 +393,7 @@ struct ExpandedView: View {
                             qr.panelOpen = false
                             chirp.panelOpen = false
                             rai.close()
+                            team.close()
                         }
                     case .system:
                         TabPill(symbol: "cpu", label: nil, selected: model.tab == .system) {
@@ -395,7 +401,11 @@ struct ExpandedView: View {
                             qr.panelOpen = false
                             chirp.panelOpen = false
                             rai.close()
+                            team.close()
                         }
+                    case .ai:
+                        // Không có nút riêng trên hàng tab: mở bằng chip mức dùng.
+                        EmptyView()
 
                     }
                 }
@@ -431,16 +441,16 @@ struct ExpandedView: View {
                 QuestionCard(request: request, questions: questions,
                              answer: { permissions.answer(request, $0) },
                              dismiss: { permissions.dismiss(request) })
-                    .background {
-                        if Theme.isCassette { Corkboard().padding(.horizontal, 10).padding(.bottom, 6) }
-                        if Theme.isPixel { PixelDialogFrame().padding(.horizontal, 10).padding(.bottom, 6) }
-                        if Theme.isVanGogh {
-                            RoundedRectangle(cornerRadius: 14).fill(VG.night.opacity(0.72))
-                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(VG.yellow.opacity(0.5), lineWidth: 1.2))
-                                .padding(.horizontal, 10).padding(.bottom, 6)
-                        }
-                    }
+                    .claudeTallBackground()
                     .id(request.id)
+                    .transition(.opacity)
+            } else if let request = permissions.current, permissions.detailOpen {
+                // Màn chi tiết: diff, cả kế hoạch / lệnh, ô nhắn Claude.
+                ClaudeDetailPanel(request: request,
+                                  decide: { permissions.resolve(request, $0, message: $1) },
+                                  back: { permissions.hideDetail() })
+                    .claudeTallBackground()
+                    .id("detail-" + request.id)
                     .transition(.opacity)
             } else if let request = permissions.current {
                 Group {
@@ -468,6 +478,9 @@ struct ExpandedView: View {
                 // Trợ lý Rái (phím tắt hoặc nút Rái): ô hỏi + câu trả lời thay cho nội dung tab.
                 RaiAssistantPanel()
                     .transition(.opacity)
+            } else if team.panelOpen && !model.dropTargeted {
+                TeamPanel()
+                    .transition(.opacity)
             } else if qr.panelOpen && !model.dropTargeted {
                 // Nút QR (Bố cục notch) mở màn hình Ngân hàng thay cho nội dung tab; bấm tab khác là đóng.
                 BankPanel()
@@ -492,6 +505,8 @@ struct ExpandedView: View {
                 SoundPanel()
             } else if settings.showSystem && model.tab == .system {
                 SystemPanel()
+            } else if settings.showAI && model.tab == .ai {
+                AIUsageTab()
 
             } else if settings.showMirror && model.tab == .mirror {
                 if Theme.isCassette {
@@ -561,8 +576,19 @@ struct ExpandedView: View {
             .offset(y: shown.wrappedValue ? 0 : 10)
             .animation(.spring(response: 0.42, dampingFraction: 0.82).delay(0.11), value: shown.wrappedValue)
         }
-        // Bảng mức dùng Claude thả xuống từ chip trên hàng tab.
-        .overlay(alignment: .topTrailing) { ClaudeUsagePanelHost().padding(.top, notchHeight + 2).padding(.trailing, 14) }
+        // Chip mức dùng: mở tab Mức dùng AI; tab đó tắt thì vẫn thả bảng nhỏ xuống như cũ.
+        .overlay(alignment: .topTrailing) {
+            if !settings.showAI { ClaudeUsagePanelHost().padding(.top, notchHeight + 2).padding(.trailing, 14) }
+        }
+        .onChange(of: usageAPI.panelOpen) { _, open in
+            guard open, settings.showAI else { return }
+            model.tab = .ai
+            qr.panelOpen = false
+            chirp.panelOpen = false
+            live.panelOpen = false
+            rai.close()
+            usageAPI.panelOpen = false
+        }
         .onAppear { shown.wrappedValue = true }
         // Neo lên trên: tab nào thấp hơn thì hàng tab cũng không bị đẩy xuống.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -721,23 +747,28 @@ struct PlayerView: View {
                 }
 
             VStack(alignment: .leading, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(track.title)
-                        .font(.ui(17, weight: .bold))
-                        .foregroundStyle(.white)
-                    HStack(spacing: 8) {
-                        Text(track.artist)
-                            .font(.ui(14))
-                            .foregroundStyle(.white.opacity(0.6))
-                        if track.isPlaying {
-                            EqualizerBars(active: true, color: media.accent)
-                                .frame(width: 16, height: 14)
+                HStack(alignment: .top, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(track.title)
+                            .font(.ui(17, weight: .bold))
+                            .foregroundStyle(.white)
+                        HStack(spacing: 8) {
+                            Text(track.artist)
+                                .font(.ui(14))
+                                .foregroundStyle(.white.opacity(0.6))
+                            if track.isPlaying {
+                                EqualizerBars(active: true, color: media.accent)
+                                    .frame(width: 16, height: 14)
+                            }
                         }
                     }
+                    .lineLimit(1)
+                    .contentShape(Rectangle())
+                    .onTapGesture { media.openPlayer() }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Hẹn giờ tắt nhạc.
+                    SleepTimerButton().padding(.top, -2)
                 }
-                .lineLimit(1)
-                .contentShape(Rectangle())
-                .onTapGesture { media.openPlayer() }
 
                 ProgressRow(track: track, accent: media.accent, seek: media.seek)
 

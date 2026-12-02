@@ -27,6 +27,8 @@ final class ClaudeExtras: ObservableObject {
     @Published var usageShow: UsageShow { didSet { save(usageShow.rawValue, "claude.usageShow") } }
     /// Báo trên notch khi hạn mức 5 giờ / tuần được đặt lại.
     @Published var resetNotice: Bool { didSet { save(resetNotice, "claude.resetNotice") } }
+    /// ⌃⌥Y cho phép, ⌃⌥N từ chối thẻ đang xem (chỉ đăng ký khi có thẻ chờ).
+    @Published var keys: Bool { didSet { save(keys, "claude.keys"); PermissionCenter.active?.updateHotKeys() } }
 
     /// Âm thanh có sẵn của macOS, xếp từ nhẹ tới rõ.
     static let sounds = ["Tink", "Pop", "Purr", "Glass", "Ping", "Morse", "Hero", "Submarine"]
@@ -38,6 +40,7 @@ final class ClaudeExtras: ObservableObject {
         usageStyle = UsageStyle(rawValue: d.string(forKey: "claude.usageStyle") ?? "") ?? .ring
         usageShow = UsageShow(rawValue: d.string(forKey: "claude.usageShow") ?? "") ?? .used
         resetNotice = d.object(forKey: "claude.resetNotice") as? Bool ?? true
+        keys = d.object(forKey: "claude.keys") as? Bool ?? true
     }
 
     private func save(_ value: Any, _ key: String) { UserDefaults.standard.set(value, forKey: key) }
@@ -149,7 +152,50 @@ final class ClaudeUsage: ObservableObject {
     private var timers: [Window: Timer] = [:]
     private let key = "claude.usage.v1"
 
-    private struct Stored: Codable { var fiveHour: Limit?; var sevenDay: Limit?; var updatedAt: Date?; var scoped: [Scoped]? }
+    private struct Stored: Codable { var fiveHour: Limit?; var sevenDay: Limit?; var updatedAt: Date?; var scoped: [Scoped]?; var account: Account? }
+
+    /// Tài khoản Claude Code đang đăng nhập (oauthAccount trong ~/.claude.json). Số liệu luôn thuộc tài khoản này.
+    struct Account: Codable, Equatable { var uuid: String; var email: String }
+    @Published private(set) var account: Account?
+    private var accountChecked = Date.distantPast
+
+    /// Đọc tài khoản hiện tại (ngoài main thread: ~/.claude.json có thể vài MB).
+    nonisolated static func readAccount() -> Account? {
+        for path in ["/.claude.json", "/.claude/.claude.json"] {
+            guard let data = FileManager.default.contents(atPath: NSHomeDirectory() + path),
+                  let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let oauth = root["oauthAccount"] as? [String: Any],
+                  let uuid = oauth["accountUuid"] as? String, !uuid.isEmpty else { continue }
+            return Account(uuid: uuid, email: oauth["emailAddress"] as? String ?? "")
+        }
+        return nil
+    }
+
+    /// Đổi tài khoản (vd. /login sang tài khoản khác): bỏ số liệu của tài khoản cũ. Trả về true nếu vừa đổi.
+    @discardableResult
+    func apply(account new: Account?) -> Bool {
+        accountChecked = Date()
+        guard let new, new != account else { return false }
+        let switched = account != nil && account?.uuid != new.uuid
+        account = new
+        if switched {
+            fiveHour = nil; sevenDay = nil; scoped = []; updatedAt = nil
+            for t in timers.values { t.invalidate() }
+            timers = [:]
+        }
+        persist()
+        return switched
+    }
+
+    /// Statusline chạy liên tục: chỉ đọc lại ~/.claude.json mỗi phút một lần.
+    private func checkAccountSoon() {
+        guard Date().timeIntervalSince(accountChecked) > 60 else { return }
+        accountChecked = Date()
+        DispatchQueue.global(qos: .utility).async {
+            let a = Self.readAccount()
+            DispatchQueue.main.async { MainActor.assumeIsolated { _ = ClaudeUsage.shared.apply(account: a) } }
+        }
+    }
 
     private init() {
         if let data = UserDefaults.standard.data(forKey: key),
@@ -158,6 +204,7 @@ final class ClaudeUsage: ObservableObject {
             sevenDay = s.sevenDay
             updatedAt = s.updatedAt
             scoped = s.scoped ?? []
+            account = s.account
         }
         expireOld()
         schedule()
@@ -178,6 +225,7 @@ final class ClaudeUsage: ObservableObject {
         let five = parse(rateLimits["five_hour"])
         let seven = parse(rateLimits["seven_day"])
         guard five != nil || seven != nil else { return }
+        checkAccountSoon()
         // Statusline chạy sau mỗi tin nhắn: chỉ phát thay đổi khi số liệu đổi (hoặc mỗi phút cho "cập nhật lúc").
         let changed = (five != nil && five != fiveHour) || (seven != nil && seven != sevenDay)
         guard changed || Date().timeIntervalSince(updatedAt ?? .distantPast) > 60 else { return }
@@ -201,7 +249,7 @@ final class ClaudeUsage: ObservableObject {
     }
 
     private func persist() {
-        if let data = try? JSONEncoder().encode(Stored(fiveHour: fiveHour, sevenDay: sevenDay, updatedAt: updatedAt, scoped: scoped)) {
+        if let data = try? JSONEncoder().encode(Stored(fiveHour: fiveHour, sevenDay: sevenDay, updatedAt: updatedAt, scoped: scoped, account: account)) {
             UserDefaults.standard.set(data, forKey: key)
         }
     }
@@ -243,10 +291,10 @@ final class ClaudeUsage: ObservableObject {
         return show == .used ? used : 1 - used
     }
 
-    /// Màu theo phần đã dùng: dưới 70% êm (xanh), 70–90% cảnh báo (vàng cam), từ 90% đỏ.
+    /// Màu theo phần đã dùng: dưới 50% xanh, 50–80% vàng, từ 80% đỏ.
     static func color(_ l: Limit) -> Color {
-        l.usedPercent >= 90 ? Color(red: 1, green: 0.33, blue: 0.27)
-            : l.usedPercent >= 70 ? Color(red: 1, green: 0.74, blue: 0.2)
+        l.usedPercent >= 80 ? Color(red: 1, green: 0.33, blue: 0.27)
+            : l.usedPercent >= 50 ? Color(red: 1, green: 0.74, blue: 0.2)
             : Color(red: 0.36, green: 0.8, blue: 0.56)
     }
 
@@ -362,6 +410,9 @@ struct ClaudeUsageRows: View {
                     Text(extras.usageShow == .used ? L("đã dùng \(pct)%", "\(pct)% used") : L("còn \(pct)%", "\(pct)% left"))
                         .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
                 }
+            }
+            if let email = usage.account?.email, !email.isEmpty {
+                Text(L("Tài khoản \(email)", "Account \(email)")).font(.caption).foregroundStyle(.secondary)
             }
             if let at = usage.updatedAt {
                 Text(L("Cập nhật lần cuối \(at.formatted(date: .omitted, time: .shortened))", "Last updated \(at.formatted(date: .omitted, time: .shortened))"))

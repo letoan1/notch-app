@@ -104,6 +104,9 @@ struct MediaSource: Identifiable, Equatable {
     let appName: String
     let title: String
     let isPlaying: Bool
+    /// Trình duyệt / app khác: chỉ tắt hoặc bật tiếng được. MediaRemote không gửi lệnh tới đúng app phụ
+    /// (lệnh rơi vào app đang phát, dừng nhầm Spotify), nên không dùng nó cho nguồn phụ.
+    let muteOnly: Bool
 }
 
 enum RepeatMode: Equatable { case off, all, one }
@@ -528,6 +531,10 @@ final class NowPlaying: ObservableObject {
     private func setTrack(_ next: Track?) {
         primary = next
         if let n = next { known[n.bundleID] = n }
+        // Nguồn đã tắt tiếng từ notch nay được phát lại thành nguồn chính: trả tiếng.
+        if let n = next, n.isPlaying, SoundCenter.shared.sourceMuted.contains(n.bundleID) {
+            SoundCenter.shared.setSourceMuted(n.bundleID, false)
+        }
         // Nguồn đã chọn nay thành nguồn chính: thôi ghim, đi theo đường chính như thường.
         if let pin = pinned, pin == next?.bundleID {
             pinned = nil
@@ -681,7 +688,7 @@ final class NowPlaying: ObservableObject {
     }
 
     /// Lệnh MediaRemote (2 phát/dừng, 4 bài sau, 5 bài trước) cho một nguồn không phải app "đang phát".
-    /// Spotify / Music đi bằng AppleScript như trước; app khác (trình duyệt…) gửi thẳng tới app đó qua MediaRemote.
+    /// Spotify / Music đi bằng AppleScript như trước; app khác (trình duyệt…) chỉ tắt / bật tiếng.
     private func command(_ code: Int, on bundle: String) {
         var code = code
         if code == 2, var t = known[bundle] {
@@ -702,9 +709,11 @@ final class NowPlaying: ObservableObject {
                 _ = r.run("tell application \"\(player.rawValue)\" to \(verb)")
                 Task { @MainActor in self?.fetchOther(player) }
             }
-        } else {
-            adapter?.send(code, to: bundle)
+        } else if code == 0 || code == 1 {
+            // Nguồn phụ không phải Spotify / Music: tắt / bật tiếng app đó (process tap), không đụng app khác.
+            SoundCenter.shared.setSourceMuted(bundle, code == 1)
         }
+        // Bài sau / trước cho trình duyệt phụ: bỏ qua, gửi qua MediaRemote sẽ chuyển bài nhầm app đang phát.
     }
 
     /// Đọc bài của Spotify / Music khi nó không phải nguồn chính.
@@ -762,6 +771,13 @@ final class NowPlaying: ObservableObject {
         rebuildSources()
     }
 
+    /// Trình duyệt, web app, app YouTube Music: nguồn phát nhạc / video. Spotify, Music đi đường AppleScript riêng.
+    private static func isMediaApp(_ bundle: String) -> Bool {
+        let probe = Track(bundleID: bundle, appName: "", player: nil, title: "", artist: "", album: "", artworkURL: "",
+                          duration: 0, position: 0, isPlaying: false, fetchedAt: Date())
+        return probe.isBrowser || Track.youTubeMusicApps.contains(bundle)
+    }
+
     private func audioChanged(_ active: Set<String>) {
         guard #available(macOS 14.2, *) else { return }
         audible = active
@@ -773,9 +789,21 @@ final class NowPlaying: ObservableObject {
         let now = Date()
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         known = known.filter { running.contains($0.key) }
+        for app in SoundCenter.shared.sourceMuted where !running.contains(app) { SoundCenter.shared.setSourceMuted(app, false) }
         knownArtwork = knownArtwork.filter { known[$0.key] != nil }
         pausedHere = pausedHere.filter { known[$0.key] != nil && now.timeIntervalSince($0.value) < 1800 }
         if let h = otherHold, now >= h.until { otherHold = nil }
+
+        // App phát nhạc / trình duyệt đang ra tiếng mà MediaRemote chưa từng báo (vd. YouTube bật trước khi mở
+        // Roost, hoặc MediaRemote cứ giữ Spotify): vẫn hiện để dừng được, tên bài chưa biết thì ghi tên app.
+        if let audible {
+            for bundle in audible where known[bundle] == nil && bundle != primary?.bundleID && Self.isMediaApp(bundle) {
+                let name = appName(for: bundle)
+                known[bundle] = Track(bundleID: bundle, appName: name, player: nil, title: name,
+                                      artist: L("Đang phát âm thanh", "Playing audio"), album: "", artworkURL: "",
+                                      duration: 0, position: 0, isPlaying: true, fetchedAt: now)
+            }
+        }
 
         var list: [MediaSource] = []
         for (bundle, var t) in known {
@@ -783,7 +811,7 @@ final class NowPlaying: ObservableObject {
                 if let h = otherHold, h.bundle == bundle {
                     t.isPlaying = h.playing
                 } else if let audible {
-                    let playing = audible.contains(bundle)
+                    let playing = audible.contains(bundle) && !SoundCenter.shared.isMuted(bundle)
                     if playing != t.isPlaying {
                         t.position = t.position(at: now)
                         t.fetchedAt = now
@@ -792,9 +820,12 @@ final class NowPlaying: ObservableObject {
                         if pinned == bundle { show(t) }
                     }
                 }
-                guard t.isPlaying || pausedHere[bundle] != nil || pinned == bundle else { continue }
+                let mutedHere = SoundCenter.shared.sourceMuted.contains(bundle)
+                guard t.isPlaying || pausedHere[bundle] != nil || mutedHere || pinned == bundle else { continue }
             }
-            list.append(MediaSource(bundleID: bundle, appName: t.appName, title: t.title, isPlaying: t.isPlaying))
+            let muteOnly = !Player.allCases.contains { $0.bundleID == bundle }
+            list.append(MediaSource(bundleID: bundle, appName: t.appName, title: t.title, isPlaying: t.isPlaying,
+                                    muteOnly: muteOnly))
         }
         list.sort { a, b in
             let pa = a.bundleID == primary?.bundleID, pb = b.bundleID == primary?.bundleID

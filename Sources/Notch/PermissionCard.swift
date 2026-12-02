@@ -50,18 +50,31 @@ struct PermissionCard: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
             .background(RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : 7).fill(.white.opacity(0.06)))
+            .overlay {
+                if request.risk != nil, waiting {
+                    RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : 7).stroke(Color(red: 1, green: 0.42, blue: 0.38).opacity(0.8), lineWidth: 1)
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { PermissionCenter.active?.showDetail(request) }
             .opacity(waiting ? 1 : 0.5)
 
             Spacer(minLength: 0)
 
-            ScopeLine(request: request)
+            if request.risk != nil { RiskLine(request: request) } else { ScopeLine(request: request) }
 
             HStack(spacing: 8) {
                 HostButton(request: request) { PermissionCenter.active?.openHost(request) }
+                if waiting {
+                    Button(request.detailTitle) { PermissionCenter.active?.showDetail(request) }
+                        .buttonStyle(PillButtonStyle(fill: .white.opacity(0.08), text: .white.opacity(0.65)))
+                        .help(L("Xem đầy đủ, hoặc từ chối kèm lời nhắn cho Claude", "See everything, or deny with a note for Claude"))
+                }
                 Spacer()
                 if waiting {
                     Button(request.kind == .plan ? L("Chưa duyệt", "Keep planning") : L("Từ chối", "Deny")) { decide(.deny) }
                         .buttonStyle(PillButtonStyle(fill: .white.opacity(0.1), text: .white.opacity(0.8)))
+                        .help(ClaudeExtras.shared.keys ? "⌃⌥N" : "")
                     if request.canAlwaysAllow {
                         Button(request.alwaysTitle) { decide(.allowAlways) }
                             .buttonStyle(PillButtonStyle(fill: .white.opacity(0.1), text: .white))
@@ -69,6 +82,7 @@ struct PermissionCard: View {
                     }
                     Button(request.kind == .plan ? L("Duyệt kế hoạch", "Approve plan") : L("Cho phép", "Allow")) { decide(.allow) }
                         .buttonStyle(PillButtonStyle(fill: claude, text: .white))
+                        .help(ClaudeExtras.shared.keys ? "⌃⌥Y" : "")
                 } else {
                     StateBanner(state: request.state)
                 }

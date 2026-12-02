@@ -379,24 +379,29 @@ struct VGPlayerView: View {
                 }
 
             VStack(alignment: .leading, spacing: 6) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(track.title)
-                        .font(.ui(17, weight: .bold))
-                        .foregroundStyle(VG.cream)
-                    HStack(spacing: 8) {
-                        Text(track.artist)
-                            .font(.ui(13).italic())
-                            .foregroundStyle(VG.muted)
-                        if track.isPlaying {
-                            EqualizerBars(active: true, color: VG.yellow)
-                                .frame(width: 16, height: 13)
+                HStack(alignment: .top, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(track.title)
+                            .font(.ui(17, weight: .bold))
+                            .foregroundStyle(VG.cream)
+                        HStack(spacing: 8) {
+                            Text(track.artist)
+                                .font(.ui(13).italic())
+                                .foregroundStyle(VG.muted)
+                            if track.isPlaying {
+                                EqualizerBars(active: true, color: VG.yellow)
+                                    .frame(width: 16, height: 13)
+                            }
                         }
                     }
+                    .lineLimit(1)
+                    .contentShape(Rectangle())
+                    .onTapGesture { media.openPlayer() }
+                    .background(VGScrim(strength: 0.55).padding(-14))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Hẹn giờ tắt nhạc.
+                    SleepTimerButton().padding(.top, -2)
                 }
-                .lineLimit(1)
-                .contentShape(Rectangle())
-                .onTapGesture { media.openPlayer() }
-                .background(VGScrim(strength: 0.55).padding(-14))
 
                 // Chừa chỗ cho hoạ sĩ đứng trên vệt sơn.
                 ProgressRow(track: track, accent: VG.yellow, seek: media.seek)

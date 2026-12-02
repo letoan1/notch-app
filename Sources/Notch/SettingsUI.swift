@@ -187,18 +187,13 @@ struct SPicker<T: Hashable>: View {
     private var current: String { options.first { $0.0 == selection.wrappedValue }?.1 ?? "" }
 
     var body: some View {
-        Menu {
-            Picker("", selection: selection) {
-                ForEach(options, id: \.0) { Text($0.1).tag($0.0) }
+        RoostMenuButton(key: "spicker.\(current)", style: .window, items: {
+            options.map { option in
+                RoostMenuItem.item(option.1, checked: option.0 == selection.wrappedValue) { selection.wrappedValue = option.0 }
             }
-            .pickerStyle(.inline)
-            .labelsHidden()
-        } label: {
+        }) {
             SPickerLabel(text: current)
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
         .fixedSize()
     }
 }
@@ -456,7 +451,7 @@ struct SIconTile: View {
         RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
             .fill(LinearGradient(colors: [color.opacity(0.92), color], startPoint: .top, endPoint: .bottom))
             .frame(width: size, height: size)
-            .overlay(Image(systemName: symbol).font(.system(size: size * 0.52, weight: .semibold)).foregroundStyle(.white))
+            .overlay(AppSymbol(name: symbol, dot: ChirpMark.yellow).font(.system(size: size * 0.52, weight: .semibold)).foregroundStyle(.white))
     }
 }
 

@@ -7,6 +7,27 @@ private final class ClaudePaneModel: ObservableObject {
     @Published var socketExists = false
     @Published var message: String?
     @Published var copiedCodex = false
+    @Published var installNote: String?
+
+    /// ~/.claude/settings.json đã có đủ các event của Roost chưa.
+    var globalComplete: Bool {
+        let file = ClaudeHookInstaller.file.path
+        guard let found = hooks.first(where: { $0.file == file }) else { return false }
+        return ClaudeHookInstaller.events.allSatisfy { found.events.contains($0.0) }
+    }
+
+    func install(projects: [String]) {
+        switch ClaudeHookInstaller.install() {
+        case let .installed(backup):
+            installNote = backup.map { L("Đã cài. Bản cũ lưu ở \(ClaudePaths.short($0)). Phiên Claude Code mới (Terminal hay app desktop) sẽ dùng hook.", "Installed. The old file is saved at \(ClaudePaths.short($0)). New Claude Code sessions (Terminal or the desktop app) will use the hook.") }
+                ?? L("Đã cài. Phiên Claude Code mới (Terminal hay app desktop) sẽ dùng hook.", "Installed. New Claude Code sessions (Terminal or the desktop app) will use the hook.")
+        case .alreadyThere:
+            installNote = L("Hook đã có sẵn.", "The hook is already there.")
+        case let .failed(why):
+            installNote = why
+        }
+        refresh(projects: projects)
+    }
 
     func refresh(projects: [String]) {
         socketExists = FileManager.default.fileExists(atPath: PermissionCenter.socketPath)
@@ -60,6 +81,16 @@ struct ClaudePane: View {
                         }
                     }
                 }
+                if !model.globalComplete {
+                    SRow("wand.and.stars", L("Cài hook cho mọi phiên", "Install the hook for every session"),
+                         detail: L("Thêm hook của Roost vào ~/.claude/settings.json, dùng cho cả Terminal lẫn tab Code của app Claude desktop. Chỉ thêm phần còn thiếu, file cũ được sao lưu cạnh bên.",
+                                   "Adds Roost's hook to ~/.claude/settings.json, used by both Terminal and the Code tab of the Claude desktop app. Only adds what's missing; the old file is backed up next to it.")) {
+                        Button(L("Cài hook", "Install")) { model.install(projects: activity.projects) }.controlSize(.small)
+                    }
+                }
+                if let note = model.installNote {
+                    SBlock { Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                }
                 SRow("arrow.clockwise", L("Kiểm tra lại cấu hình hook", "Check the hook setup again")) {
                     Button(L("Kiểm tra", "Check")) { model.refresh(projects: activity.projects) }.controlSize(.small)
                 }
@@ -103,6 +134,13 @@ struct ClaudePane: View {
                     .disabled(!extras.sound)
                     .onChange(of: extras.soundName) { _, name in NSSound(named: NSSound.Name(name))?.play() }
                 }
+            }
+
+            SSection(L("Phím tắt", "Shortcuts"),
+                     note: L("Chỉ bật khi có thẻ xin quyền đang chờ, nên không chiếm tổ hợp phím lúc khác. Áp dụng cho thẻ đang xem trên notch.",
+                             "Active only while a permission card is waiting, so the keys stay free otherwise. Applies to the card shown on the notch.")) {
+                SToggleRow(icon: "keyboard", title: L("⌃⌥Y cho phép, ⌃⌥N từ chối", "⌃⌥Y allows, ⌃⌥N denies"),
+                           divider: false, isOn: $extras.keys)
             }
 
             SSection(L("Luôn cho phép do Roost cấp", "Always allow rules granted by Roost"),
@@ -196,6 +234,13 @@ struct ClaudeUsagePane: View {
             SSection(L("Hiện tại", "Now")) {
                 SBlock(divider: false) { ClaudeUsageRows() }
             }
+            if CodexUsage.installed {
+                SSection("Codex",
+                         note: L("Codex (CLI hoặc trong app ChatGPT) ghi mức dùng vào file phiên ở ~/.codex/sessions sau mỗi lượt trả lời. Roost chỉ đọc file đó, không gọi mạng, nên số liệu mới tới lần cuối bạn dùng Codex.",
+                                 "Codex (the CLI or inside the ChatGPT app) writes usage to its session files in ~/.codex/sessions after each turn. Roost only reads those files and makes no network calls, so the numbers are as fresh as your last Codex turn.")) {
+                    SBlock(divider: false) { CodexUsageRows() }
+                }
+            }
             SSection(L("Nguồn số liệu", "Data source"),
                      note: L("Roost đọc phiên đăng nhập Claude Code trong Keychain (lần đầu macOS sẽ hỏi, chọn Always Allow) và hỏi mức dùng từ api.anthropic.com mỗi 5 phút, chỉ khi có chỗ đang hiện mức dùng. Token chỉ gửi tới Anthropic, không lưu ở đâu khác. Đây là API Claude Code dùng cho /usage, chưa được công bố nên có thể đổi.",
                              "Roost reads the Claude Code sign-in from the Keychain (macOS asks the first time, choose Always Allow) and asks api.anthropic.com for usage every 5 minutes, only while something shows usage. The token goes only to Anthropic and is never stored elsewhere. This is the API Claude Code uses for /usage; it is unpublished and may change.")) {
@@ -221,8 +266,8 @@ struct ClaudeUsagePane: View {
                 }
             }
             SSection(L("Hiển thị", "Display"),
-                     note: L("Trên notch đang mở, mức dùng nằm ở ô trạng thái góc phải. Muốn thấy cả khi thu gọn: Giao diện › Hai bên notch › Mức dùng Claude.",
-                             "On the open notch, usage sits in the status pill at the top right. To see it on the closed notch: Appearance › Beside the closed notch › Claude usage."),
+                     note: L("Trên notch đang mở, mức dùng nằm ở ô trạng thái góc phải.",
+                             "On the open notch, usage sits in the status pill at the top right."),
                      reset: { extras.usageStyle = .ring; extras.usageShow = .used; extras.resetNotice = true }) {
                 SRow("circle.dashed", L("Kiểu", "Style"), divider: false) {
                     SSegmented($extras.usageStyle, Array(ClaudeExtras.UsageStyle.allCases), title: { $0.title }).frame(width: 160)
@@ -230,6 +275,7 @@ struct ClaudeUsagePane: View {
                 SRow("percent", L("Hiển thị phần", "Show")) {
                     SSegmented($extras.usageShow, Array(ClaudeExtras.UsageShow.allCases), title: { $0.title }).frame(width: 220)
                 }
+                SWingToggleRow(item: .claude, title: L("Mức dùng khi notch thu gọn", "Usage on the closed notch"))
                 SToggleRow(icon: "bell", title: L("Báo khi hạn mức được đặt lại", "Tell me when a limit resets"),
                            isOn: $extras.resetNotice)
             }

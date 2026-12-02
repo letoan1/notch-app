@@ -5,12 +5,13 @@ import AppKit
 // hoặc không dùng (ẩn hẳn). Nút Cài đặt luôn có ở cuối thanh công cụ. Mỗi cột tối đa 3 nút.
 
 enum NotchAction: String, CaseIterable, Codable, Identifiable {
-    case rai, keepAwake, usage, vietQR, chirp, lyrics, headphones, cleanKeyboard, quit
+    case rai, team, keepAwake, usage, vietQR, chirp, lyrics, headphones, cleanKeyboard, quit
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .rai: return L("Hỏi Rái", "Ask Rái")
+        case .team: return "TeamLink"
         case .keepAwake: return L("Giữ máy thức", "Keep awake")
         case .usage: return L("Mức dùng Claude", "Claude usage")
         case .vietQR: return L("Mã QR nhận tiền", "Bank QR")
@@ -25,10 +26,11 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
     var symbol: String {
         switch self {
         case .rai: return "text.bubble"
+        case .team: return "person.2"
         case .keepAwake: return "cup.and.saucer"
         case .usage: return "gauge.with.dots.needle.33percent"
         case .vietQR: return "qrcode"
-        case .chirp: return "bird"
+        case .chirp: return ChirpMark.symbol
         case .lyrics: return "quote.bubble"
         case .headphones: return "headphones"
         case .cleanKeyboard: return "keyboard"
@@ -43,6 +45,7 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
         case .headphones: return BluetoothAudio.shared.name != nil
         case .vietQR: return Lang.isVietnamese
         case .chirp: return ChirpClient.shared.hasToken
+        case .team: return TeamLink.shared.enabled
         default: return true
         }
     }
@@ -50,7 +53,8 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
     @MainActor func perform(model: NotchModel?) {
         switch self {
         case .rai: RaiAssistant.shared.toggle()
-        case .keepAwake: KeepAwakeMenu.shared.pop()
+        case .team: TeamLink.shared.toggle()
+        case .keepAwake: KeepAwakeMenu.pop()
         case .usage:
             if ClaudeUsageAPI.shared.enabled || ClaudeUsage.shared.hasData {
                 withAnimation(.easeOut(duration: 0.18)) { ClaudeUsageAPI.shared.panelOpen.toggle() }
@@ -221,6 +225,7 @@ struct NotchOrb: View {
     @ObservedObject var usage = ClaudeUsage.shared
     @ObservedObject var extras = ClaudeExtras.shared
     @ObservedObject var cleaner = KeyboardCleaner.shared
+    @ObservedObject var chirp = ChirpClient.shared
     private var hover = State(initialValue: false)
 
     init(action: NotchAction, tap: @escaping () -> Void) {
@@ -277,7 +282,7 @@ struct NotchOrb: View {
     }
 
     private func icon(_ p: HeaderPalette) -> some View {
-        ThemedIcon(symbol: action.symbol)
+        ThemedIcon(symbol: action.symbol, dot: action == .chirp ? chirp.dueDot : nil)
             .font(.system(size: 12.5, weight: .semibold))
             .foregroundStyle(p.text)
     }
@@ -289,6 +294,7 @@ struct HeaderToolbarButton: View {
     let model: NotchModel
     @ObservedObject var audio = BluetoothAudio.shared
     @ObservedObject var cleaner = KeyboardCleaner.shared
+    @ObservedObject var chirp = ChirpClient.shared
 
     private var symbol: String {
         switch action {
@@ -301,7 +307,7 @@ struct HeaderToolbarButton: View {
     var body: some View {
         Button { action.perform(model: model) } label: {
             HStack(spacing: 3) {
-                ThemedIcon(symbol: symbol)
+                ThemedIcon(symbol: symbol, dot: action == .chirp ? chirp.dueDot : nil)
                     .font(.ui(12, weight: .semibold))
                 if action == .headphones, let level = audio.level {
                     Text("\(level)%").font(.ui(11, weight: .semibold).monospacedDigit())
@@ -450,7 +456,7 @@ struct NotchLayoutEditor: View {
         Group {
             if labeled {
                 HStack(spacing: 6) {
-                    Image(systemName: action.symbol).font(.system(size: 11.5, weight: .medium))
+                    AppSymbol(name: action.symbol).font(.system(size: 11.5, weight: .medium))
                     Text(action.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
                 }
                 .padding(.horizontal, 12)
@@ -459,7 +465,7 @@ struct NotchLayoutEditor: View {
                 .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1)))
                 .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
             } else {
-                Image(systemName: action.symbol)
+                AppSymbol(name: action.symbol)
                     .font(.system(size: small ? 10.5 : 12.5, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: small ? 22 : 30, height: small ? 22 : 30)

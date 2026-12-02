@@ -90,11 +90,14 @@ struct CassettePlayerView: View {
                 }
                 MechKey(symbol: "eject.fill", pressed: false, action: media.openPlayer)
             }
-            // Cột phím nhỏ: trộn / lặp, chỉ khi nguồn cho điều khiển.
-            if let modes = media.modes {
+            // Cột phím nhỏ: trộn / lặp (khi nguồn cho điều khiển) và hẹn giờ tắt nhạc.
+            if track != nil {
                 VStack(spacing: 5) {
-                    ModeButton(kind: .shuffle, modes: modes, compact: true, action: media.toggleShuffle)
-                    ModeButton(kind: .repeatMode, modes: modes, compact: true, action: media.cycleRepeat)
+                    if let modes = media.modes {
+                        ModeButton(kind: .shuffle, modes: modes, compact: true, action: media.toggleShuffle)
+                        ModeButton(kind: .repeatMode, modes: modes, compact: true, action: media.cycleRepeat)
+                    }
+                    SleepTimerButton(key: true)
                 }
                 .padding(.leading, -4)
             }
