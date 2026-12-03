@@ -800,4 +800,6 @@ EN = [
     "TeamLink keeps encrypted chat history on your Mac. Admins can share recent team messages when approving a new member.",
     "A new TeamLink invite code works for multiple people for 24 hours.",
     "Selecting a private chat opens its own conversation and draft.",
+    "Members can ask @Rái in team chat or a DM with the admin when the admin Mac enables sharing. The API key stays on the admin Mac.",
+    "TeamLink adds activity status, drag-and-drop files, read receipts, reactions and per-chat notification controls.",
 ]
