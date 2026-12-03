@@ -125,41 +125,80 @@ enum RaiAPI {
     /// Một câu hỏi, một câu trả lời chữ. Dùng key của Rái, chỉ gửi tới api.anthropic.com.
     @MainActor
     static func complete(system: String, user: String, model: RaiModel = .haiku, maxTokens: Int = 600,
-                         timeout: TimeInterval = 20) async -> Result<String, Failure> {
+                         timeout: TimeInterval = 20, webSearch: Bool = false) async -> Result<String, Failure> {
         guard let key = RaiAssistant.shared.apiKey() else {
             return .failure(Failure(message: L("Chưa có API key.", "No API key yet.")))
         }
-        let body: [String: Any] = [
-            "model": model.rawValue,
-            "max_tokens": maxTokens,
-            "system": system,
-            "messages": [["role": "user", "content": user]],
+        var messages: [[String: Any]] = [["role": "user", "content": user]]
+        var body: [String: Any] = [
+            "model": model.rawValue, "max_tokens": maxTokens, "system": system,
             "output_config": ["effort": "low"],
         ]
-        var req = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!, timeoutInterval: timeout)
+        if webSearch {
+            body["tools"] = [["type": "web_search_20250305", "name": "web_search", "max_uses": 3]]
+        }
+        var req = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
         req.httpMethod = "POST"
         req.setValue(key, forHTTPHeaderField: "x-api-key")
         req.setValue(RaiAssistant.apiVersion, forHTTPHeaderField: "anthropic-version")
-        req.setValue("application/json", forHTTPHeaderField: "content-type")
-        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let deadline = Date().addingTimeInterval(timeout)
+        var completedBlocks: [[String: Any]] = []
         do {
-            let (data, resp) = try await URLSession.shared.data(for: req)
-            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-            guard (200..<300).contains(code) else {
-                return .failure(Failure(message: RaiAssistant.message(status: code, body: String(data: data, encoding: .utf8))))
+            for _ in 0..<(webSearch ? 3 : 1) {
+                try Task.checkCancellation()
+                guard deadline.timeIntervalSinceNow > 0 else { break }
+                req.timeoutInterval = deadline.timeIntervalSinceNow
+                body["messages"] = messages
+                req.httpBody = try JSONSerialization.data(withJSONObject: body)
+                let (data, resp) = try await URLSession.shared.data(for: req)
+                let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                guard (200..<300).contains(code) else {
+                    return .failure(Failure(message: RaiAssistant.message(status: code, body: String(data: data, encoding: .utf8))))
+                }
+                let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+                if json?["stop_reason"] as? String == "refusal" {
+                    return .failure(Failure(message: L("Rái không trả lời được câu này.", "Rái can't help with this one.")))
+                }
+                let blocks = json?["content"] as? [[String: Any]] ?? []
+                completedBlocks += blocks
+                if webSearch && json?["stop_reason"] as? String == "pause_turn" {
+                    messages.append(["role": "assistant", "content": blocks])
+                    continue
+                }
+                let out = webSearch ? webAnswer(completedBlocks) : blocks.filter { $0["type"] as? String == "text" }
+                    .compactMap { $0["text"] as? String }.joined().trimmingCharacters(in: .whitespacesAndNewlines)
+                return out.isEmpty ? .failure(Failure(message: L("Rái không tìm ra câu trả lời.", "Rái found nothing."))) : .success(out)
             }
-            let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            if j?["stop_reason"] as? String == "refusal" {
-                return .failure(Failure(message: L("Rái không trả lời được câu này.", "Rái can't help with this one.")))
-            }
-            let out = (j?["content"] as? [[String: Any]] ?? [])
-                .filter { $0["type"] as? String == "text" }
-                .compactMap { $0["text"] as? String }.joined()
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            return out.isEmpty ? .failure(Failure(message: L("Rái không tìm ra câu trả lời.", "Rái found nothing."))) : .success(out)
+            return .failure(Failure(message: L("Rái chưa tra cứu xong. Hãy thử lại.", "The search did not finish. Please try again.")))
         } catch {
             return .failure(Failure(message: L("Không kết nối được tới Claude, kiểm tra mạng.", "Couldn't reach Claude, check your network.")))
         }
+    }
+
+    @MainActor private static func webAnswer(_ blocks: [[String: Any]]) -> String {
+        // Only display the final answer, not the model's pre-search narration.
+        let lastSearch = blocks.lastIndex { $0["type"] as? String == "web_search_tool_result" }
+        let final = blocks.dropFirst(lastSearch.map { $0 + 1 } ?? 0).filter { $0["type"] as? String == "text" }
+        let answer = final.compactMap { $0["text"] as? String }.joined().trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !answer.isEmpty else { return "" }
+        var urls: [String] = []
+        for block in final {
+            for citation in block["citations"] as? [[String: Any]] ?? [] {
+                guard let raw = citation["url"] as? String, let url = URL(string: raw),
+                      ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil,
+                      raw.count < TeamLink.maxText / 2, !urls.contains(raw) else { continue }
+                urls.append(raw)
+            }
+        }
+        var sources = ""
+        for url in urls {
+            let next = sources + "\n" + url
+            if next.count <= TeamLink.maxText / 2 { sources = next }
+        }
+        let room = TeamLink.maxText - sources.count
+        let brief = answer.count <= room ? answer : String(answer.prefix(room - 1)) + "…"
+        return brief + sources
     }
 }
 

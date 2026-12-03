@@ -111,8 +111,8 @@ struct TeamSettingsPane: View {
         }
         if team.isAdmin {
             SSection(L("Rái cho thành viên", "Team Rái"),
-                     note: L("Khi Mac này online, thành viên có thể hỏi @Rái trong Cả team hoặc chat riêng với admin. Mac này gửi câu hỏi tới Anthropic và chịu chi phí bằng API key Rái đang lưu tại đây.",
-                             "While this Mac is online, members can ask @Rái in the team chat or a DM with the admin. This Mac sends their questions to Anthropic and bills its Rái API key.")) {
+                     note: L("Khi Mac này online, thành viên có thể hỏi @Rái trong Cả team hoặc chat riêng với admin. Mac này gửi câu hỏi tới Anthropic và chịu chi phí API, gồm cả lượt tra web khi cần.",
+                             "While this Mac is online, members can ask @Rái in the team chat or a DM with the admin. This Mac sends their questions to Anthropic and pays for API usage, including web searches when needed.")) {
                 SToggleRow(icon: "sparkles", title: L("Cho thành viên hỏi @Rái", "Let members ask @Rái"), isOn: $team.hostTeamRai)
                     .disabled(!rai.hasKey && !team.hostTeamRai)
                 if !rai.hasKey {

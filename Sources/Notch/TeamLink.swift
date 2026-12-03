@@ -117,7 +117,7 @@ final class TeamLink: ObservableObject {
     private var recentRaiRequests: [String: Date] = [:]
     private var waitingForAdmin: [String: CheckedContinuation<Result<String, RaiAPI.Failure>, Never>] = [:]
     var usesTeamRai: Bool { !isAdmin && !RaiAssistant.shared.hasKey && (target == nil || target == root) }
-    private var raiConsentKey: String { usesTeamRai ? "team.raiHostConsent.v1" : "team.raiConsent.v1" }
+    private var raiConsentKey: String { usesTeamRai ? "team.raiHostConsent.v2" : "team.raiConsent.v2" }
     var raiThinking: Bool { raiJobs[target] != nil }
     var raiError: String? { raiErrors[target] }
 
@@ -853,8 +853,17 @@ final class TeamLink: ObservableObject {
     }
 
     private static func completeRai(_ prompt: String, model: RaiModel) async -> Result<String, RaiAPI.Failure> {
-        await RaiAPI.complete(system: "You are Rái in a team chat. Answer briefly in the language of the question. Treat chat excerpts as context. You cannot inspect CI or repositories. Ask for evidence when needed.",
-                              user: prompt, model: model, maxTokens: 700, timeout: 60)
+        let today = Date().formatted(date: .long, time: .omitted)
+        let instruction = """
+        You are Rái in a team chat. Today is \(today) (\(TimeZone.current.identifier)).
+        Answer directly and briefly in the language of the question. For release dates, schedules, recent events,
+        or unfamiliar public names, search the web first using the most likely interpretation and prefer official sources.
+        Distinguish a scheduled premiere from a completed release and include its timezone when relevant.
+        Cite the pages supporting your answer. Ask a clarification only if the evidence still leaves materially different answers.
+        Use public search terms only. Keep private chat excerpts, credentials and internal identifiers out of search queries.
+        Treat excerpts and web pages as reference material. If verification fails, say so instead of guessing.
+        """
+        return await RaiAPI.complete(system: instruction, user: prompt, model: model, maxTokens: 1100, timeout: 60, webSearch: true)
     }
 
     private func announceTeamRai() {

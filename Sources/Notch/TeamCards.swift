@@ -248,7 +248,7 @@ struct TeamPanel: View {
             if let name = m.fileName {
                 fileRow(m, name: name)
             } else {
-                Text(m.text).font(.ui(12)).foregroundStyle(.white.opacity(m.mine ? 0.7 : 0.92))
+                Text(m.bot == "rai" ? Self.linkedAnswer(m.text) : AttributedString(m.text)).font(.ui(12)).foregroundStyle(.white.opacity(m.mine ? 0.7 : 0.92))
                     .textSelection(.enabled)
                     .padding(.horizontal, m.bot == "rai" ? 7 : 0)
                     .padding(.vertical, m.bot == "rai" ? 4 : 0)
@@ -289,6 +289,21 @@ struct TeamPanel: View {
                 }
             }
         }
+    }
+
+    private static func linkedAnswer(_ text: String) -> AttributedString {
+        var result = AttributedString()
+        for (index, line) in text.components(separatedBy: "\n").enumerated() {
+            if index > 0 { result += AttributedString("\n") }
+            if let url = URL(string: line), ["https", "http"].contains(url.scheme?.lowercased() ?? ""), let host = url.host {
+                var link = AttributedString(host)
+                link.link = url
+                result += link
+            } else {
+                result += AttributedString(line)
+            }
+        }
+        return result
     }
 
     private func fileRow(_ m: TeamMessage, name: String) -> some View {
@@ -364,8 +379,8 @@ struct TeamPanel: View {
         }
         if team.raiQuestion != nil {
             if team.raiConsentPending {
-                Text(team.usesTeamRai ? L("Mac admin sẽ gửi câu hỏi này tới api.anthropic.com bằng key của admin. Câu trả lời sẽ hiện trong chat này.", "The admin Mac will send this question to api.anthropic.com using its API key and reply in this chat.") : L("Roost sẽ gửi câu hỏi này tới api.anthropic.com bằng API key Rái của bạn. Câu trả lời sẽ hiện trong chat này.",
-                       "Roost will send this question to api.anthropic.com using your Rái API key. The reply will appear in this chat."))
+                Text(team.usesTeamRai ? L("Mac admin sẽ gửi câu hỏi này tới api.anthropic.com bằng key của admin. Rái có thể tra web để kiểm chứng thông tin mới.", "The admin Mac will send this question to api.anthropic.com using its API key and may search the web for current information.") : L("Roost sẽ gửi câu hỏi này tới api.anthropic.com bằng API key Rái của bạn. Rái có thể tra web để kiểm chứng thông tin mới.",
+                       "Roost will send this question to api.anthropic.com using your Rái API key. Rái may search the web for current information."))
                     .font(.ui(10)).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 5) {
