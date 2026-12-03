@@ -89,6 +89,9 @@ private struct OnboardingView: View {
           "matcher": "*",
           "hooks": [{ "type": "command", "command": "\(hookPath)", "timeout": 110 }]
         }],
+        "UserPromptSubmit": [{
+          "hooks": [{ "type": "command", "command": "\(hookPath)", "timeout": 5 }]
+        }],
         "PostToolUse": [{
           "matcher": "*",
           "hooks": [{ "type": "command", "command": "\(hookPath)", "timeout": 5 }]

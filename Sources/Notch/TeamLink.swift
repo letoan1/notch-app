@@ -25,6 +25,13 @@ struct TeamMessage: Identifiable, Equatable, Codable {
     /// Mình gửi: máy đang offline, server giữ tin tới khi họ vào lại.
     var queued: [String] = []
     var mine: Bool
+    var audience: [String]?
+    var seenBy: [String]?
+    var reactions: [String: String]?
+    // nil = unread, false = read locally and awaiting relay acknowledgement.
+    var receiptSent: Bool?
+    var bot: String?
+    var reactionOrder: [String: Int]?
     var knock = false
     /// Chỉ tin được xác nhận là gửi cả team mới được chia sẻ lại.
     var shareable = false
@@ -80,11 +87,62 @@ final class TeamLink: ObservableObject {
     @Published private(set) var panelOpen = false
     @Published private var drafts: [String?: String] = [:]
     /// nil = cả team.
-    @Published var target: String?
+    @Published var target: String? {
+        didSet { if oldValue != target { resetRaiOptions() } }
+    }
     var input: String {
         get { drafts[target] ?? "" }
-        set { drafts[target] = newValue.isEmpty ? nil : newValue }
+        set {
+            drafts[target] = newValue.isEmpty ? nil : newValue
+            raiConsentPending = false
+            raiErrors[target] = nil
+            if raiQuestion == nil { raiContext = nil }
+        }
     }
+    @Published private(set) var raiConsentPending = false
+    @Published private(set) var raiContext: [TeamMessage]?
+    @Published private var raiJobs: [String?: Task<Void, Never>] = [:]
+    @Published private var raiErrors: [String?: String] = [:]
+    @Published var hostTeamRai = UserDefaults.standard.bool(forKey: "team.hostRai") {
+        didSet {
+            UserDefaults.standard.set(hostTeamRai, forKey: "team.hostRai")
+            if !hostTeamRai { stopHostingRai() }
+            announcedRaiTo.removeAll()
+            announceTeamRai()
+        }
+    }
+    @Published private(set) var adminOffersRai = false
+    private var announcedRaiTo: Set<String> = []
+    private var hostedRai: [String: Task<Void, Never>] = [:]
+    private var recentRaiRequests: [String: Date] = [:]
+    private var waitingForAdmin: [String: CheckedContinuation<Result<String, RaiAPI.Failure>, Never>] = [:]
+    var usesTeamRai: Bool { !isAdmin && !RaiAssistant.shared.hasKey && (target == nil || target == root) }
+    private var raiConsentKey: String { usesTeamRai ? "team.raiHostConsent.v1" : "team.raiConsent.v1" }
+    var raiThinking: Bool { raiJobs[target] != nil }
+    var raiError: String? { raiErrors[target] }
+
+    var raiQuestion: String? {
+        let text = String(input.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxText))
+        guard let mention = text.range(of: #"(?<![\w@])@rái(?!\w)"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
+        return text.replacingCharacters(in: mention, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var contextCandidates: [TeamMessage] {
+        Array(visibleMessages.filter { row in
+            row.fileName == nil && !row.knock && !row.text.isEmpty &&
+                (target != nil || row.shareable || row.sharedByAdmin)
+        }.suffix(20))
+    }
+    var raiContextCount: Int { raiContext?.count ?? contextCandidates.count }
+    func toggleRaiContext() {
+        raiContext = raiContext == nil ? contextCandidates : nil
+        raiConsentPending = false
+    }
+    func resetRaiOptions() {
+        raiContext = nil
+        raiConsentPending = false
+    }
+
     var visibleMessages: [TeamMessage] { messages.filter { $0.peer == target } }
     @Published private(set) var focusToken = 0
     /// Hộp chọn file đang mở: notch mất bàn phím cũng không đóng màn TeamLink.
@@ -99,6 +157,107 @@ final class TeamLink: ObservableObject {
     var showInNotch: (() -> Void)?
     /// NotchController gắn vào: Esc / bấm ra ngoài. Notch đang ghim thì thu notch trước rồi mới tắt màn này.
     var dismissInNotch: (() -> Void)?
+
+    weak var calendar: CalendarStore?
+    struct Activity: Equatable {
+        let kind: String
+        let until: Date?
+        var active: Bool { until.map { $0 > Date() } ?? true }
+        var label: String {
+            let time = until?.formatted(date: .omitted, time: .shortened) ?? ""
+            switch kind {
+            case "focus": return L("Tập trung đến " + time, "Focusing until " + time)
+            case "meeting": return L("Họp đến " + time, "Meeting until " + time)
+            default: return L("Claude Code đang chạy", "Claude Code running")
+            }
+        }
+    }
+    @Published private(set) var activities: [String: Activity] = [:]
+    private var transientSupported = false
+    private var lastActivity: Activity?
+    private var lastAudience: Set<String> = []
+    private var claudeSessions: Set<String> = []
+    private var receiptFlights: [String: String] = [:]
+    static let emoji = ["👍", "❤️", "🎉", "👀"]
+    @Published var allowMutedKnocks = (UserDefaults.standard.object(forKey: "team.allowMutedKnocks") as? Bool) ?? true {
+        didSet { UserDefaults.standard.set(allowMutedKnocks, forKey: "team.allowMutedKnocks") }
+    }
+    @Published private var mutedUntil = UserDefaults.standard.dictionary(forKey: "team.mutedUntil") as? [String: Date] ?? [:]
+    func isMuted(_ peer: String?) -> Bool { (mutedUntil[peer ?? "*"] ?? .distantPast) > Date() }
+    func mute(_ peer: String?, until: Date?) {
+        mutedUntil = mutedUntil.filter { $0.value > Date() }
+        mutedUntil[peer ?? "*"] = until
+        UserDefaults.standard.set(mutedUntil, forKey: "team.mutedUntil")
+    }
+
+    func claudeEvent(_ event: String, session: String) {
+        guard !session.isEmpty else { return }
+        switch event {
+        case "UserPromptSubmit", "PostToolUse", "PostToolUseFailure": claudeSessions.insert(session)
+        case "Stop", "SessionEnd": claudeSessions.remove(session)
+        default: return
+        }
+        publishActivity()
+    }
+
+    func publishActivity() {
+        guard transientSupported, state == .online else { return }
+        let audience = Set(peers.map(\.device))
+        var current: Activity?
+        if case let .running(.focus, end) = FocusTimer.shared.session, end > Date() {
+            current = Activity(kind: "focus", until: end)
+        } else if let end = calendar?.currentMeetingEnd {
+            current = Activity(kind: "meeting", until: end)
+        } else if !claudeSessions.isEmpty {
+            current = Activity(kind: "claude", until: nil)
+        }
+        let destinations = current == lastActivity ? audience.subtracting(lastAudience) : audience
+        lastAudience = audience
+        lastActivity = current
+        let to = members.filter { destinations.contains($0.device) }
+        var body: [String: Any] = ["activity": current?.kind ?? "available"]
+        if let end = current?.until { body["until"] = end.timeIntervalSince1970 }
+        _ = sendControl(body, to: to, transient: true)
+    }
+
+    @discardableResult private func sendControl(_ body: [String: Any], to: [TeamMember], transient: Bool = false) -> String? {
+        let id = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12))
+        guard state == .online, socket != nil, let me = identity, !to.isEmpty,
+              let plain = try? JSONSerialization.data(withJSONObject: body),
+              let env = try? TeamCrypto.seal(plain, team: teamID, id: id, me: me, to: to) else { return nil }
+        send(["type": "msg", "env": env, "transient": transient])
+        return id
+    }
+
+    func seen(_ id: String) {
+        guard panelOpen, !parked, let m = messages.first(where: { $0.id == id }),
+              !m.mine, !m.sharedByAdmin, m.peer == target,
+              m.receiptSent == nil else { return }
+        updateMessage(id) { $0.receiptSent = false }
+        sendReceipt(id, to: m.from)
+    }
+
+    private func sendReceipt(_ id: String, to author: String) {
+        guard !receiptFlights.values.contains(id),
+              let sent = sendControl(["seen": id], to: recipients(for: author)) else { return }
+        receiptFlights[sent] = id
+    }
+
+    func react(_ emoji: String, to m: TeamMessage) {
+        let audience = Set((m.audience ?? []) + [m.from])
+        let to = members.filter { $0.device != device && audience.contains($0.device) }
+        let order = (m.reactionOrder?[device] ?? 0) + 1
+        guard !m.mine, !m.sharedByAdmin, Self.emoji.contains(emoji),
+              sendControl(["reaction": emoji, "message": m.id, "order": order], to: to) != nil else { return }
+        updateMessage(m.id) { row in
+            var values = row.reactions ?? [:]
+            values[self.device] = emoji
+            row.reactions = values
+            var orders = row.reactionOrder ?? [:]
+            orders[self.device] = order
+            row.reactionOrder = orders
+        }
+    }
 
     private var identity: TeamIdentity?
     private var history: TeamHistory?
@@ -190,6 +349,10 @@ final class TeamLink: ObservableObject {
 
     private func resetTeam() {
         disconnect()
+        hostTeamRai = false
+        resetRaiOptions()
+        raiErrors = [:]
+        mutedUntil = [:]; UserDefaults.standard.removeObject(forKey: "team.mutedUntil")
         history = nil; historyError = nil; pendingHistoryShares = [:]; shareHistoryWithNewMembers = false
         teamID = ""; root = ""
         joining = false; inviteSecret = nil; pendingCreate = false; pendingInvite = nil
@@ -276,6 +439,7 @@ final class TeamLink: ObservableObject {
             }
             send(f)
         case "welcome":
+            transientSupported = obj["transient"] as? Bool == true
             pendingCreate = false
             joining = false
             inviteSecret = nil
@@ -296,6 +460,7 @@ final class TeamLink: ObservableObject {
             refreshPeers()
             saveHistory()
             shareApprovedHistory()
+            for row in messages where row.receiptSent == false { sendReceipt(row.id, to: row.from) }
         case "presence":
             online = Set(obj["online"] as? [String] ?? [])
             refreshPeers()
@@ -313,6 +478,40 @@ final class TeamLink: ObservableObject {
                   let sender = members.first(where: { $0.device == from }),
                   let plain = try? TeamCrypto.open(env, team: teamID, me: me, sender: sender),
                   let body = try? JSONSerialization.jsonObject(with: plain) as? [String: Any] else { return }
+            if body["raiService"] != nil || body["raiAsk"] != nil || body["raiResult"] != nil {
+                guard (env["keys"] as? [String: String])?.count == 1 else { return }
+                handleTeamRai(body, envelope: env, id: id, sender: sender)
+                return
+            }
+            if let kind = body["activity"] as? String {
+                acknowledge = false
+                guard online.contains(from) else { return }
+                let end = (body["until"] as? Double).map(Date.init(timeIntervalSince1970:))
+                if kind == "claude" || (["focus", "meeting"].contains(kind) && (end ?? .distantPast) > Date()) {
+                    activities[from] = Activity(kind: kind, until: end)
+                } else { activities[from] = nil }
+                return
+            }
+            if let ref = (body["seen"] ?? body["message"]) as? String {
+                guard let i = messages.firstIndex(where: { $0.id == ref && !$0.sharedByAdmin }) else { return }
+                let row = messages[i]
+                guard (row.audience ?? ((row.delivered ?? []) + row.queued)).contains(from) || row.peer == from else { return }
+                if body["seen"] != nil {
+                    guard row.mine else { return }
+                    messages[i].seenBy = Array(Set((row.seenBy ?? []) + [from])).sorted()
+                } else if let emoji = body["reaction"] as? String, Self.emoji.contains(emoji),
+                          let order = body["order"] as? Int, order > (row.reactionOrder?[from] ?? 0) {
+                    var orders = row.reactionOrder ?? [:]
+                    orders[from] = order
+                    messages[i].reactionOrder = orders
+                    var values = row.reactions ?? [:]
+                    values[from] = emoji
+                    messages[i].reactions = values
+                } else { return }
+                saveHistory()
+                acknowledge = historyError == nil
+                return
+            }
             if body["history"] != nil {
                 if from == root, (env["keys"] as? [String: String])?.count == 1 {
                     receiveHistory(plain)
@@ -325,8 +524,9 @@ final class TeamLink: ObservableObject {
             // Tin cũ không có cờ direct. Với team hai máy, chỉ gõ cửa xác định được là tin riêng.
             let direct = body["direct"] as? Bool ?? (knock || members.count > 2)
             let peer = direct && (env["keys"] as? [String: String])?.count == 1 ? from : nil
+            let audience = (env["keys"] as? [String: String]).map { Array($0.keys) }
             if let file = body["file"] as? [String: Any] {
-                receiveFile(file, id: id, sender: sender, peer: peer, date: ts)
+                receiveFile(file, id: id, sender: sender, peer: peer, date: ts, audience: audience)
                 acknowledge = historyError == nil
                 return
             }
@@ -334,20 +534,25 @@ final class TeamLink: ObservableObject {
             let clean = String(text.prefix(Self.maxText))
             guard !clean.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
             append(TeamMessage(id: id, from: from, fromName: sender.name, peer: peer, text: clean, date: ts,
-                               mine: false, knock: knock, shareable: body["direct"] as? Bool == false && !knock))
+                               mine: false, audience: audience, bot: body["bot"] as? String == "rai" ? "rai" : nil, knock: knock, shareable: body["direct"] as? Bool == false && !knock))
             acknowledge = historyError == nil
+            if isMuted(peer) && !(knock && allowMutedKnocks) { return }
             if knock {
                 postAlert(key: "knock:" + from, title: L("\(sender.name) gõ cửa", "\(sender.name) is knocking"),
                           text: clean.replacingOccurrences(of: "\n", with: " "), duration: 20, action: .teamMessage(peer), urgent: true)
             } else {
                 // Một thẻ cho mỗi người gửi: tin mới thay tin cũ (vào lại sau khi offline lâu không bị cả trăm thẻ).
-                postAlert(key: "msg:" + from, title: sender.name, text: clean.replacingOccurrences(of: "\n", with: " "),
+                postAlert(key: "msg:" + from, title: body["bot"] as? String == "rai" ? L("Rái trả lời ", "Rái replied to ") + sender.name : sender.name, text: clean.replacingOccurrences(of: "\n", with: " "),
                           duration: 8, action: .teamMessage(peer))
             }
         case "sent":
             guard let id = obj["id"] as? String else { return }
             let delivered = obj["delivered"] as? [String] ?? []
             let queued = obj["queued"] as? [String] ?? []
+            if let ref = receiptFlights.removeValue(forKey: id) {
+                if !delivered.isEmpty || !queued.isEmpty { updateMessage(ref) { $0.receiptSent = true } }
+                return
+            }
             if let peer = historyBatches.removeValue(forKey: id) {
                 if delivered.contains(peer) || queued.contains(peer) { cancelHistoryShare(to: peer) }
                 return
@@ -435,6 +640,10 @@ final class TeamLink: ObservableObject {
     private func refreshPeers() {
         peers = members.filter { $0.device != device && online.contains($0.device) }
             .map { TeamPeer(device: $0.device, name: $0.name) }
+        activities = activities.filter { online.contains($0.key) }
+        if !online.contains(root) { setAdminRaiAvailable(false) }
+        announceTeamRai()
+        publishActivity()
         if let t = target, !members.contains(where: { $0.device == t }) { target = nil }
     }
 
@@ -476,6 +685,15 @@ final class TeamLink: ObservableObject {
     }
 
     private func disconnect() {
+        for (peer, job) in raiJobs {
+            job.cancel()
+            raiErrors[peer] = L("Đã ngắt kết nối khi đang hỏi Rái.", "Disconnected while asking Rái.")
+        }
+        raiJobs.removeAll()
+        stopHostingRai()
+        setAdminRaiAvailable(false)
+        announcedRaiTo.removeAll()
+        transientSupported = false; activities = [:]; lastAudience = []; lastActivity = nil; receiptFlights = [:]
         generation += 1
         historyBatches = [:]
         retry?.cancel(); retry = nil
@@ -564,16 +782,153 @@ final class TeamLink: ObservableObject {
 
     var canSend: Bool {
         state == .online && !recipients.isEmpty && recipients.count <= Self.maxRecipients
+            && (raiQuestion.map { !$0.isEmpty && !raiThinking } ?? true)
             && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    func confirmRaiConsent() {
+        guard raiConsentPending, canSend, raiQuestion != nil else { return }
+        UserDefaults.standard.set(true, forKey: raiConsentKey)
+        sendInput()
     }
 
     func sendInput() {
         guard canSend else { return }
         let text = String(input.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxText))
-        if post(["text": text], to: recipients, message: {
-            TeamMessage(id: $0, from: self.device, fromName: self.cleanName, peer: self.target, text: text, date: Date(), mine: true)
-        }) {
-            input = ""
+        let peer = target
+        let to = recipients
+        let question = raiQuestion
+        if question != nil {
+            if usesTeamRai && !adminOffersRai {
+                raiErrors[peer] = L("Mac admin cần online và bật Rái cho thành viên trong Cài đặt › TeamLink.", "The admin Mac must be online with team Rái enabled in TeamLink settings.")
+                return
+            }
+            guard usesTeamRai || RaiAssistant.shared.apiKey() != nil else {
+                raiErrors[peer] = L("Thêm API key trong Cài đặt › Rái để hỏi.", "Add an API key in Settings › Rái to ask.")
+                return
+            }
+            guard UserDefaults.standard.bool(forKey: raiConsentKey) else {
+                raiConsentPending = true
+                return
+            }
+        }
+        let shared = usesTeamRai
+        let context = shared ? [] : (raiContext ?? [])
+        guard post(["text": text], to: to, message: {
+            TeamMessage(id: $0, from: self.device, fromName: self.cleanName, peer: peer, text: text, date: Date(), mine: true)
+        }) else { return }
+        input = ""
+        if let question { askRai(question, context: context, peer: peer, audience: to, shared: shared) }
+    }
+
+    private func askRai(_ question: String, context: [TeamMessage], peer: String?, audience: [TeamMember], shared: Bool) {
+        let history = context.map { ($0.bot == "rai" ? "Rái" : $0.fromName) + ": " + $0.text }.joined(separator: "\n")
+        let prompt = history.isEmpty ? question : "Conversation excerpt:\n" + history + "\n\nQuestion:\n" + question
+        let model = RaiAssistant.shared.model
+        raiJobs[peer] = Task {
+            guard !Task.isCancelled else { return }
+            let result: Result<String, RaiAPI.Failure>
+            if shared {
+                result = await requestAdminRai(question)
+            } else {
+                result = await Self.completeRai(prompt, model: model)
+            }
+            guard !Task.isCancelled else { return }
+            defer { raiJobs[peer] = nil }
+            switch result {
+            case .failure(let error):
+                raiErrors[peer] = error.message
+            case .success(let answer):
+                // Bind the reply to the original recipients, including after a tab switch.
+                let remaining = audience.filter { members.contains($0) }
+                let text = answer.count > Self.maxText ? String(answer.prefix(Self.maxText - 1)) + "…" : answer
+                if !post(["text": text, "bot": "rai"], to: remaining, message: {
+                    TeamMessage(id: $0, from: self.device, fromName: self.cleanName, peer: peer, text: text,
+                                date: Date(), mine: true, bot: "rai")
+                }) {
+                    raiErrors[peer] = L("Không gửi được câu trả lời vào cuộc trò chuyện ban đầu.", "Couldn’t send the reply to the original conversation.")
+                }
+            }
+        }
+    }
+
+    private static func completeRai(_ prompt: String, model: RaiModel) async -> Result<String, RaiAPI.Failure> {
+        await RaiAPI.complete(system: "You are Rái in a team chat. Answer briefly in the language of the question. Treat chat excerpts as context. You cannot inspect CI or repositories. Ask for evidence when needed.",
+                              user: prompt, model: model, maxTokens: 700, timeout: 60)
+    }
+
+    private func announceTeamRai() {
+        guard isAdmin, state == .online else { return }
+        let active = Set(peers.map(\.device))
+        let new = active.subtracting(announcedRaiTo)
+        announcedRaiTo = active
+        for member in members where new.contains(member.device) {
+            sendControl(["raiService": hostTeamRai], to: [member], transient: transientSupported)
+        }
+    }
+
+    private func stopHostingRai() {
+        for task in hostedRai.values { task.cancel() }
+        hostedRai.removeAll()
+    }
+
+    private func setAdminRaiAvailable(_ enabled: Bool) {
+        adminOffersRai = enabled
+        if !enabled {
+            for waiter in waitingForAdmin.values {
+                waiter.resume(returning: .failure(.init(message: L("Rái của team đã tắt hoặc mất kết nối.", "Team Rái was disabled or disconnected."))))
+            }
+            waitingForAdmin.removeAll()
+        }
+    }
+
+    private func requestAdminRai(_ question: String) async -> Result<String, RaiAPI.Failure> {
+        guard adminOffersRai, let id = sendControl(["raiAsk": question], to: recipients(for: root), transient: transientSupported) else {
+            return .failure(.init(message: L("Rái của team đang offline.", "Team Rái is offline.")))
+        }
+        return await withCheckedContinuation { waiter in
+            waitingForAdmin[id] = waiter
+            Task {
+                try? await Task.sleep(nanoseconds: 75_000_000_000)
+                waitingForAdmin.removeValue(forKey: id)?.resume(returning: .failure(.init(message: L("Mac admin chưa phản hồi. Hãy thử lại.", "The admin Mac did not respond. Try again."))))
+            }
+        }
+    }
+
+    private func handleTeamRai(_ body: [String: Any], envelope: [String: Any], id: String, sender: TeamMember) {
+        if let enabled = body["raiService"] as? Bool {
+            if sender.device == root { setAdminRaiAvailable(enabled) }
+            return
+        }
+        if let ref = body["raiResult"] as? String {
+            guard sender.device == root, let waiter = waitingForAdmin.removeValue(forKey: ref) else { return }
+            if let answer = body["answer"] as? String, !answer.isEmpty {
+                waiter.resume(returning: .success(String(answer.prefix(Self.maxText))))
+            } else {
+                waiter.resume(returning: .failure(.init(message: L("Rái của team đang bận hoặc chưa sẵn sàng. Hãy thử lại.", "Team Rái is busy or unavailable. Try again."))))
+            }
+            return
+        }
+        guard isAdmin, let question = body["raiAsk"] as? String, !question.isEmpty,
+              question.count <= Self.maxText, let ts = envelope["ts"] as? Double,
+              abs(Date().timeIntervalSince1970 - ts / 1000) < 75 else { return }
+        recentRaiRequests = recentRaiRequests.filter { $0.value.timeIntervalSinceNow > -150 }
+        let request = sender.device + ":" + id
+        guard recentRaiRequests[request] == nil else { return }
+        recentRaiRequests[request] = Date()
+        guard hostTeamRai, RaiAssistant.shared.hasKey, hostedRai[sender.device] == nil else {
+            sendControl(["raiResult": id], to: [sender])
+            return
+        }
+        hostedRai[sender.device] = Task {
+            guard !Task.isCancelled else { return }
+            let result = await Self.completeRai(question, model: RaiAssistant.shared.model)
+            guard !Task.isCancelled else { return }
+            defer { hostedRai[sender.device] = nil }
+            guard hostTeamRai, members.contains(sender) else { return }
+            var reply: [String: Any] = ["raiResult": id]
+            if case let .success(answer) = result { reply["answer"] = String(answer.prefix(Self.maxText)) }
+            sendControl(reply, to: [sender])
         }
     }
 
@@ -606,6 +961,7 @@ final class TeamLink: ObservableObject {
         guard let me = identity, !to.isEmpty, to.count <= Self.maxRecipients, state == .online, socket != nil else { return false }
         let id = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12))
         var row = message(id)
+        row.audience = to.map(\.device)
         row.shareable = row.peer == nil && row.fileName == nil && !row.knock
         var payload = body
         payload["direct"] = row.peer != nil
@@ -651,7 +1007,7 @@ final class TeamLink: ObservableObject {
     }
 
     /// Mã hoá file bằng khoá riêng, tải bản mã lên server, rồi gửi khoá file trong tin đã mã hoá.
-    private func sendFile(_ url: URL, peer: String?) {
+    func sendFile(_ url: URL, peer: String?) {
         let to = recipients(for: peer)
         guard state == .online, !to.isEmpty, to.count <= Self.maxRecipients else { return }
         let name = String(url.lastPathComponent.prefix(200))
@@ -667,7 +1023,7 @@ final class TeamLink: ObservableObject {
         row.fileState = .uploading
         append(row)
         Task { @MainActor in
-            let fail: (String) -> Void = { why in self.updateFile(localID) { $0.fileState = .failed(why) } }
+            let fail: (String) -> Void = { why in self.updateMessage(localID) { $0.fileState = .failed(why) } }
             guard let data = try? Data(contentsOf: url) else { return fail(L("Không đọc được file", "Couldn't read the file")) }
             let key = SymmetricKey(size: .bits256)
             guard let sealed = try? ChaChaPoly.seal(data, using: key).combined else { return fail(L("Không mã hoá được", "Couldn't encrypt")) }
@@ -712,7 +1068,7 @@ final class TeamLink: ObservableObject {
     }
 
     /// Tin file đến: tải bản mã, giải mã, lưu vào thư mục của Portal (mặc định Downloads).
-    private func receiveFile(_ f: [String: Any], id: String, sender: TeamMember, peer: String?, date: Date) {
+    private func receiveFile(_ f: [String: Any], id: String, sender: TeamMember, peer: String?, date: Date, audience: [String]?) {
         guard let rawName = f["name"] as? String, let blob = f["blob"] as? String,
               blob.range(of: "^[0-9a-f]{32}$", options: .regularExpression) != nil,
               let keyData = (f["key"] as? String).flatMap({ Data(base64Encoded: $0) }), keyData.count == 32 else { return }
@@ -720,11 +1076,12 @@ final class TeamLink: ObservableObject {
         let name = String(rawName.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
             .trimmingCharacters(in: CharacterSet(charactersIn: ". ")).prefix(200))
         var row = TeamMessage(id: id, from: sender.device, fromName: sender.name, peer: peer, text: "", date: date, mine: false)
+        row.audience = audience
         row.fileName = name.isEmpty ? "file" : name
         row.fileState = .downloading
         append(row)
         Task { @MainActor in
-            let fail: (String) -> Void = { why in self.updateFile(id) { $0.fileState = .failed(why) } }
+            let fail: (String) -> Void = { why in self.updateMessage(id) { $0.fileState = .failed(why) } }
             guard let url = URL(string: "\(self.httpBase)/blob/\(self.teamID)/\(blob)"),
                   let (data, resp) = try? await URLSession.shared.data(from: url),
                   (resp as? HTTPURLResponse)?.statusCode == 200 else { return fail(L("Không tải được", "Couldn't download")) }
@@ -738,14 +1095,15 @@ final class TeamLink: ObservableObject {
                                       kLSQuarantineTypeKey as String: kLSQuarantineTypeOtherDownload as String]
             var marked = dest
             try? marked.setResourceValues(q)
-            self.updateFile(id) { $0.fileState = .saved; $0.fileURL = dest }
+            self.updateMessage(id) { $0.fileState = .saved; $0.fileURL = dest }
             // Thẻ chỉ hiện file trong Finder, không tự mở.
+            guard !self.isMuted(peer) else { return }
             self.postAlert(key: "file:" + sender.device, title: L("\(sender.name) gửi file", "\(sender.name) sent a file"),
                            text: dest.lastPathComponent, duration: 10, action: .reveal(dest))
         }
     }
 
-    private func updateFile(_ id: String, _ change: (inout TeamMessage) -> Void) {
+    private func updateMessage(_ id: String, _ change: (inout TeamMessage) -> Void) {
         guard let i = messages.firstIndex(where: { $0.id == id }) else { return }
         change(&messages[i])
         saveHistory()
@@ -845,7 +1203,7 @@ final class TeamLink: ObservableObject {
                   !item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
             return TeamMessage(id: item.id, from: item.from, fromName: String(item.name.prefix(40)), peer: nil,
                                text: String(item.text.prefix(Self.maxText)), date: item.date, delivered: [],
-                               mine: item.from == device, sharedByAdmin: true)
+                               mine: item.from == device, bot: item.bot == "rai" ? "rai" : nil, sharedByAdmin: true)
         }
         mergeHistory(rows)
         saveHistory()

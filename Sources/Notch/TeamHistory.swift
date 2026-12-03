@@ -21,6 +21,7 @@ struct TeamHistory {
         let from: String
         let name: String
         let text: String
+        let bot: String?
         let date: Date
 
         init(_ message: TeamMessage) {
@@ -28,6 +29,7 @@ struct TeamHistory {
             from = message.from
             name = message.fromName
             text = message.text
+            bot = message.bot
             date = message.date
         }
     }

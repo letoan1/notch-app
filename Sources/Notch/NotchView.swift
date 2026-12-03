@@ -423,6 +423,12 @@ struct ExpandedView: View {
                 LiveHeaderChip()
                 HeaderStatusPill()
                 HeaderToolbarItems(model: model, media: media, settings: settings)
+                if tray.draggingFiles && team.state == .online && !team.panelOpen {
+                    Text("TeamLink").font(.ui(11)).padding(4)
+                        .onDrop(of: [.fileURL], isTargeted: Binding(get: { false }, set: { hovering in
+                            if hovering { team.present() }
+                        })) { _ in false }
+                }
                 HeaderSettingsButton()
             }
             .padding(.horizontal, 18)
@@ -479,7 +485,7 @@ struct ExpandedView: View {
                 // Trợ lý Rái (phím tắt hoặc nút Rái): ô hỏi + câu trả lời thay cho nội dung tab.
                 RaiAssistantPanel()
                     .transition(.opacity)
-            } else if team.panelOpen && !model.dropTargeted {
+            } else if team.panelOpen {
                 TeamPanel()
                     .transition(.opacity)
             } else if qr.panelOpen && !model.dropTargeted {
@@ -594,7 +600,7 @@ struct ExpandedView: View {
         // Neo lên trên: tab nào thấp hơn thì hàng tab cũng không bị đẩy xuống.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // Thả file vào bất kỳ đâu trên notch đang mở đều vào khay.
-        .onDrop(of: [.fileURL] + DropSaver.types, isTargeted: Binding(
+        .onDrop(of: team.panelOpen ? [] : [.fileURL] + DropSaver.types, isTargeted: Binding(
             get: { model.dropTargeted },
             set: { model.dropTargeted = $0 }
         )) { providers in

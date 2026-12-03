@@ -42,6 +42,11 @@ final class CalendarStore: ObservableObject {
     @Published private(set) var access: Access
     /// Mọi sự kiện trong dải 7 ngày.
     @Published private(set) var windowEvents: [Item] = []
+    @Published private var meetingsToday: [DateInterval] = []
+    var currentMeetingEnd: Date? {
+        let now = Date()
+        return meetingsToday.filter { $0.start <= now && now < $0.end }.map(\.end).max()
+    }
     /// Các ngày (startOfDay) trong dải 7 ngày có ít nhất 1 sự kiện.
     @Published private(set) var busyDays: Set<Date> = []
     /// Số sự kiện mỗi ngày trong dải (giao diện Van Gogh: hoa hướng dương to dần).
@@ -130,6 +135,7 @@ final class CalendarStore: ObservableObject {
         let now = Date()
         let cal = Calendar.current
         var marks: [Date] = [cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now))!]
+        for meeting in meetingsToday { marks += [meeting.start, meeting.end] }
         for e in windowEvents where !e.allDay {
             marks += [e.start.addingTimeInterval(-WingLayout.meetingWindow), e.start.addingTimeInterval(-600), e.start, e.end]
         }
@@ -177,7 +183,9 @@ final class CalendarStore: ObservableObject {
         let days = weekDays
         // Sang ngày mới mà ngày đang chọn đã trôi khỏi dải → chọn ngày giữa dải.
         if !days.contains(selectedDay) { selectedDay = days[3] }
+        reloadGen += 1
         guard access == .granted, let first = days.first, let last = days.last else {
+            if !meetingsToday.isEmpty { meetingsToday = [] }
             if !windowEvents.isEmpty { windowEvents = [] }
             if !busyDays.isEmpty { busyDays = [] }
             if !dayLoad.isEmpty { dayLoad = [:] }
@@ -186,13 +194,21 @@ final class CalendarStore: ObservableObject {
         }
         let windowEnd = Calendar.current.date(byAdding: .day, value: 1, to: last)!
         // EventKit đọc trên luồng nền (đổi tuần không làm khựng hiệu ứng); vuốt nhiều tuần liền thì chỉ áp kết quả mới nhất.
-        reloadGen += 1
+        let today = Calendar.current.dateInterval(of: .day, for: Date())!
         let gen = reloadGen, store = self.store
         DispatchQueue.global(qos: .userInitiated).async {
             nonisolated(unsafe) let raw = store.events(matching: store.predicateForEvents(withStart: first, end: windowEnd, calendars: nil))
+            nonisolated(unsafe) let todayEvents = first <= today.start && windowEnd >= today.end ? raw :
+                store.events(matching: store.predicateForEvents(withStart: today.start, end: today.end, calendars: nil))
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self, gen == self.reloadGen else { return }
+                    let meetings = todayEvents.compactMap { event -> DateInterval? in
+                        guard !event.isAllDay, event.endDate > today.start, event.startDate < today.end,
+                              event.endDate > event.startDate, Self.meeting(in: event) != nil else { return nil }
+                        return DateInterval(start: event.startDate, end: event.endDate)
+                    }
+                    if meetings != self.meetingsToday { self.meetingsToday = meetings }
                     self.apply(Self.dropDuplicateHolidays(raw), days: days)
                 }
             }

@@ -314,6 +314,8 @@ describe("hàng đợi offline", () => {
     const { conn: bc } = await invite("t-q", a, ac, b);
     bc.ws.close(1000);
     await ac.next("presence", (f) => f.online.length === 1);
+    ac.send({ type: "msg", transient: true, env: await env("t-q", a, [b], "status1") });
+    expect((await ac.next("sent", (f) => f.id === "status1")).queued).toEqual([]);
     ac.send({ type: "msg", env: await env("t-q", a, [b], "q1") });
     const sent = await ac.next("sent", (f) => f.id === "q1");
     expect(sent.delivered).toEqual([]);

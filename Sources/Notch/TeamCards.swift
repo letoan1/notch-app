@@ -3,6 +3,17 @@ import SwiftUI
 /// Màn TeamLink trong notch: cuộc trò chuyện bên trái, tin nhắn + ô gửi bên phải.
 struct TeamPanel: View {
     @ObservedObject var team = TeamLink.shared
+    private var confirmingKnockState = State<String?>(initialValue: nil)
+    private var confirmingKnock: String? {
+        get { confirmingKnockState.wrappedValue }
+        nonmutating set { confirmingKnockState.wrappedValue = newValue }
+    }
+    private var dropTargetState = State<String?>(initialValue: nil)
+    private var dropTarget: String? {
+        get { dropTargetState.wrappedValue }
+        nonmutating set { dropTargetState.wrappedValue = newValue }
+    }
+    private var reactionPicker = State<String?>(initialValue: nil)
     private var focused = FocusState<Bool>()
 
     var body: some View {
@@ -61,8 +72,19 @@ struct TeamPanel: View {
                 .foregroundStyle(selected ? .black : .white.opacity(0.85))
                 .frame(width: 18, height: 18)
                 // Font Pixel to hơn: thu nhỏ chữ thay vì cắt "Cả te…".
-                Text(name).font(.ui(11, weight: selected ? .semibold : .regular))
-                    .foregroundStyle(.white.opacity(selected ? 0.95 : 0.7)).lineLimit(1).minimumScaleFactor(0.7)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 3) {
+                        if let device {
+                            Circle().fill(online ? (team.activities[device]?.active == true ? Color.orange : .green) : .gray)
+                                .frame(width: 5, height: 5)
+                        }
+                        Text(name).font(.ui(11, weight: selected ? .semibold : .regular))
+                            .foregroundStyle(.white.opacity(selected ? 0.95 : 0.7)).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    if let device, let activity = team.activities[device], activity.active {
+                        Text(activity.label).font(.ui(9)).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 5).padding(.vertical, 3)
@@ -71,6 +93,24 @@ struct TeamPanel: View {
         }
         .buttonStyle(.plain)
         .opacity(online || selected ? 1 : 0.6)
+        .overlay(RoundedRectangle(cornerRadius: 7).stroke(dropTarget == (device ?? "*") ? Color.accentColor : .clear))
+        .onDrop(of: [.fileURL], isTargeted: Binding(get: { dropTarget == (device ?? "*") }, set: {
+            if $0 { dropTarget = device ?? "*" } else if dropTarget == (device ?? "*") { dropTarget = nil }
+        })) { providers in
+            guard team.state == .online, !providers.isEmpty else { return false }
+            let scope = (team.root, team.teamID, team.server)
+            team.target = device
+            for provider in providers {
+                _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                    guard let url, url.isFileURL else { return }
+                    Task { @MainActor in
+                        guard scope == (team.root, team.teamID, team.server) else { return }
+                        team.sendFile(url, peer: device)
+                    }
+                }
+            }
+            return true
+        }
     }
 
     private var statusColor: Color {
@@ -110,16 +150,28 @@ struct TeamPanel: View {
                     .font(.ui(11.5)).foregroundStyle(.white.opacity(0.6))
                     .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity, alignment: .topLeading)
             } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 6) {
-                        ForEach(messages) { messageRow($0, isLatestKnock: $0.id == latestKnock) }
+                GeometryReader { viewport in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 6) {
+                            ForEach(messages) { message in
+                                messageRow(message, isLatestKnock: message.id == latestKnock)
+                                    .onGeometryChange(for: Bool.self) { proxy in
+                                        let frame = proxy.frame(in: .named("teamMessages"))
+                                        return frame.maxY > 0 && frame.minY < viewport.size.height
+                                    } action: { visible in
+                                        if visible { team.seen(message.id) }
+                                    }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .coordinateSpace(name: "teamMessages")
+                    .id(team.target)
+                    .defaultScrollAnchor(.bottom)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
-                .id(team.target)
-                .defaultScrollAnchor(.bottom)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
+            raiComposer
             inputRow
         }
     }
@@ -155,7 +207,8 @@ struct TeamPanel: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 5) {
                 if m.knock { Image(systemName: "hand.wave.fill").font(.system(size: 9)).foregroundStyle(AlertCard.color(.yellow)) }
-                Text(m.mine ? L("Bạn", "You") : m.fromName).font(.ui(10, weight: .semibold))
+                if m.bot == "rai" { Image(systemName: "sparkles").font(.system(size: 10)).foregroundStyle(.mint) }
+                Text(m.bot == "rai" ? L("Rái trả lời ", "Rái replied to ") + m.fromName : (m.mine ? L("Bạn", "You") : m.fromName)).font(.ui(10, weight: .semibold))
                     .foregroundStyle(.white.opacity(m.mine ? 0.4 : 0.6))
                 Text(m.date, style: .time).font(.ui(9.5)).foregroundStyle(.white.opacity(0.3))
                 if m.sharedByAdmin {
@@ -163,6 +216,33 @@ struct TeamPanel: View {
                         .font(.ui(9.5)).foregroundStyle(.white.opacity(0.35))
                 } else if m.mine && m.fileState == nil {
                     deliveryLabel(m)
+                } else if !m.mine {
+                    Button {
+                        reactionPicker.wrappedValue = reactionPicker.wrappedValue == m.id ? nil : m.id
+                    } label: {
+                        Image(systemName: "face.smiling")
+                            .font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                            .frame(width: 20, height: 18).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(team.state != .online)
+                    .help(L("Thả cảm xúc", "React"))
+                    .accessibilityLabel(L("Thả cảm xúc", "React"))
+                    if reactionPicker.wrappedValue == m.id {
+                        HStack(spacing: 1) {
+                            ForEach(TeamLink.emoji, id: \.self) { emoji in
+                                Button {
+                                    team.react(emoji, to: m)
+                                    reactionPicker.wrappedValue = nil
+                                } label: {
+                                    Text(emoji).font(.system(size: 12)).frame(width: 21, height: 18)
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(team.state != .online)
+                            }
+                        }
+                        .padding(.horizontal, 3).background(.white.opacity(0.09), in: Capsule())
+                    }
                 }
             }
             if let name = m.fileName {
@@ -170,6 +250,25 @@ struct TeamPanel: View {
             } else {
                 Text(m.text).font(.ui(12)).foregroundStyle(.white.opacity(m.mine ? 0.7 : 0.92))
                     .textSelection(.enabled)
+                    .padding(.horizontal, m.bot == "rai" ? 7 : 0)
+                    .padding(.vertical, m.bot == "rai" ? 4 : 0)
+                    .background(RoundedRectangle(cornerRadius: 7).fill(m.bot == "rai" ? Color.mint.opacity(0.1) : .clear))
+            }
+            if let reactions = m.reactions, !reactions.isEmpty {
+                HStack(spacing: 4) {
+                    ForEach(TeamLink.emoji, id: \.self) { emoji in
+                        let people = reactions.filter { $0.value == emoji }.keys.sorted().map(team.name(of:))
+                        if !people.isEmpty {
+                            HStack(spacing: 3) {
+                                Text(emoji)
+                                if people.count > 1 { Text(String(people.count)).monospacedDigit() }
+                            }
+                            .font(.ui(10)).padding(.horizontal, 5).padding(.vertical, 2)
+                            .background(.white.opacity(0.08), in: Capsule())
+                            .help(people.joined(separator: ", "))
+                        }
+                    }
+                }
             }
             if isLatestKnock {
                 HStack(spacing: 5) {
@@ -181,6 +280,13 @@ struct TeamPanel: View {
             if !m.mine && m.fileName == nil && m.text.count > 600 {
                 smallChip(L("Rái tóm tắt", "Rái, summarize"), symbol: "text.bubble") { team.summarize(m) }
                     .help(L("Gửi nội dung tin tới Claude bằng key của bạn để tóm tắt.", "Sends this message to Claude with your key to summarize it."))
+            }
+        }
+        .contextMenu {
+            if !m.mine && !m.sharedByAdmin {
+                ForEach(TeamLink.emoji, id: \.self) { emoji in
+                    Button(emoji) { team.react(emoji, to: m) }.disabled(team.state != .online)
+                }
             }
         }
     }
@@ -222,12 +328,15 @@ struct TeamPanel: View {
 
     @ViewBuilder private func deliveryLabel(_ m: TeamMessage) -> some View {
         Group {
-            if let d = m.delivered {
+            if let seen = m.seenBy, !seen.isEmpty {
+                Label(L("Đã xem", "Seen"), systemImage: "eye")
+                    .help(seen.map(team.name(of:)).joined(separator: ", "))
+                    .foregroundStyle(.white.opacity(0.85))
+            } else if let d = m.delivered {
                 let q = m.queued
                 if d.isEmpty && q.isEmpty { Text(L("không ai nhận", "no recipients")) }
                 else if q.isEmpty {
-                    if d.count == 1 { Text(L("đã tới \(team.name(of: d[0]))", "delivered to \(team.name(of: d[0]))")) }
-                    else { Text(L("đã tới \(d.count) máy", "delivered to \(d.count) Macs")) }
+                    Text(L("Đã tới", "Delivered")).help(d.map(team.name(of:)).joined(separator: ", "))
                 } else if d.isEmpty {
                     Text(L("sẽ tới khi \(q.count == 1 ? team.name(of: q[0]) : "\(q.count) máy") online", "will arrive when \(q.count == 1 ? team.name(of: q[0]) : "\(q.count) Macs") come online"))
                 } else {
@@ -237,7 +346,45 @@ struct TeamPanel: View {
                 Text(L("đang gửi", "sending"))
             }
         }
-        .font(.ui(9.5)).foregroundStyle(.white.opacity(0.3))
+        .font(.ui(9.5)).foregroundStyle(.white.opacity(0.62))
+    }
+
+    @ViewBuilder private var raiComposer: some View {
+        if let error = team.raiError {
+            HStack {
+                Text(error).font(.ui(10)).foregroundStyle(.orange)
+                if !RaiAssistant.shared.hasKey {
+                    smallChip(L("Thêm key", "Add key"), symbol: "key") { SettingsWindowController.shared.show(pane: "rai") }
+                }
+            }
+        }
+        if team.raiThinking {
+            Label(L("Rái đang nghĩ…", "Rái is thinking…"), systemImage: "sparkles")
+                .font(.ui(10)).foregroundStyle(.mint)
+        }
+        if team.raiQuestion != nil {
+            if team.raiConsentPending {
+                Text(team.usesTeamRai ? L("Mac admin sẽ gửi câu hỏi này tới api.anthropic.com bằng key của admin. Câu trả lời sẽ hiện trong chat này.", "The admin Mac will send this question to api.anthropic.com using its API key and reply in this chat.") : L("Roost sẽ gửi câu hỏi này tới api.anthropic.com bằng API key Rái của bạn. Câu trả lời sẽ hiện trong chat này.",
+                       "Roost will send this question to api.anthropic.com using your Rái API key. The reply will appear in this chat."))
+                    .font(.ui(10)).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 5) {
+                if !team.usesTeamRai && team.raiContextCount > 0 {
+                    smallChip(L("Gửi kèm \(team.raiContextCount) tin gần nhất", "Include \(team.raiContextCount) recent messages"),
+                              symbol: team.raiContext == nil ? "square" : "checkmark.square.fill") { team.toggleRaiContext() }
+                }
+                if team.raiConsentPending {
+                    smallChip(L("Đồng ý gửi", "Agree and send"), symbol: nil) { team.confirmRaiConsent() }
+                    smallChip(L("Huỷ", "Cancel"), symbol: nil) { team.resetRaiOptions() }
+                }
+            }
+        } else if let token = team.input.components(separatedBy: .whitespacesAndNewlines).last,
+                  token.hasPrefix("@"), "@rai".hasPrefix(token.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)) {
+            smallChip("@Rái", symbol: "sparkles") {
+                team.input = String(team.input.dropLast(token.count)) + "@Rái "
+                focusSoon()
+            }
+        }
     }
 
     private var inputRow: some View {
@@ -257,11 +404,21 @@ struct TeamPanel: View {
                 .onSubmit { team.sendInput() }
                 .onExitCommand { team.dismiss() }
             if team.target != nil {
-                Button { team.knock() } label: {
+                Button {
+                    if let peer = team.target, let activity = team.activities[peer], activity.kind == "focus", activity.active {
+                        confirmingKnock = peer
+                    } else { team.knock() }
+                } label: {
                     Image(systemName: "hand.wave.fill").font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(team.canKnock ? AlertCard.color(.yellow) : .white.opacity(0.25))
                 }
                 .buttonStyle(.plain)
+                .confirmationDialog(L("Đồng đội đang tập trung", "Your teammate is focusing"),
+                                    isPresented: Binding(get: { confirmingKnock != nil }, set: { if !$0 { confirmingKnock = nil } }),
+                                    presenting: confirmingKnock) { peer in
+                    Button(L("Vẫn gõ cửa", "Knock anyway")) { if team.target == peer { team.knock() } }
+                    Button(L("Huỷ", "Cancel"), role: .cancel) {}
+                }
                 .disabled(!team.canKnock)
                 .help(L("Gõ cửa: thẻ nổi hơn, có nút trả lời nhanh", "Knock: a more noticeable card with quick replies"))
             }
