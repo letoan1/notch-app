@@ -410,6 +410,9 @@ final class NotchController {
 
     private func setUpTeam() {
         let team = TeamLink.shared
+        team.calendar = calendar
+        calendar.objectWillChange.merge(with: FocusTimer.shared.objectWillChange)
+            .receive(on: DispatchQueue.main).sink { team.publishActivity() }.store(in: &cancellables)
         // Mở: ô gửi nhận bàn phím ngay. Đóng: trả bàn phím như Rái.
         team.$panelOpen.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
             MainActor.assumeIsolated {

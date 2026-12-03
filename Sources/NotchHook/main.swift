@@ -184,6 +184,7 @@ if push {
 } else {
     // Event phụ chỉ gửi phần cần để khớp thẻ (bỏ tool_response có thể rất lớn).
     message = ["notch_event": event, "session_id": object["session_id"] ?? ""]
+    if CommandLine.arguments.contains("--codex") { message["agent"] = "codex" }
     if let tool = object["tool_name"] { message["tool_name"] = tool }
     if let toolInput = object["tool_input"] { message["tool_input"] = toolInput }
     // Notification: phiên cần bạn (chờ nhập, xin quyền…). Usage: mức dùng từ statusline.

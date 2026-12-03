@@ -76,7 +76,7 @@ export class Team extends DurableObject<Env> {
         }
         // Máy là thành viên nhưng đang offline: giữ tin tới khi nó vào lại và ack.
         const queued: string[] = [];
-        for (const device of Object.keys(f.env.keys)) {
+        for (const device of f.transient ? [] : Object.keys(f.env.keys)) {
           if (device === me.device || delivered.includes(device) || !(await this.member(device))) continue;
           const waiting = await this.ctx.storage.list({ prefix: `q:${device}:`, limit: QUEUE_MAX });
           if (waiting.size >= QUEUE_MAX) continue;
@@ -132,7 +132,7 @@ export class Team extends DurableObject<Env> {
         for (const p of this.sockets()) {
           if (p.a.state === "pending" && p.a.device === m.device) {
             p.ws.serializeAttachment({ state: "member", device: m.device } satisfies Attachment);
-            p.ws.send(frame({ v: 1, type: "welcome", device: m.device, root: root! }));
+            p.ws.send(frame({ v: 1, type: "welcome", device: m.device, root: root!, transient: true }));
           }
         }
         await this.broadcastMembers();
@@ -223,7 +223,7 @@ export class Team extends DurableObject<Env> {
       if (p.device === device && p.ws !== ws) p.ws.close(4001, "replaced");
     }
     ws.serializeAttachment({ state: "member", device } satisfies Attachment);
-    ws.send(frame({ v: 1, type: "welcome", device, root }));
+    ws.send(frame({ v: 1, type: "welcome", device, root, transient: true }));
     ws.send(frame({ v: 1, type: "members", members: await this.allMembers() }));
     // Tin gửi lúc máy này offline (cũ hơn 7 ngày thì bỏ).
     const waiting = await this.ctx.storage.list<Queued>({ prefix: `q:${device}:` });

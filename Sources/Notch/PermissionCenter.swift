@@ -516,6 +516,9 @@ final class PermissionCenter: ObservableObject {
             case "Live":
                 LiveActivityCenter.shared.handle(obj)
             default:
+                if obj["agent"] as? String != "codex", let session = obj["session_id"] as? String {
+                    TeamLink.shared.claudeEvent(event, session: session)
+                }
                 RaiPetTalk.shared.hookEvent(event, obj)
                 clear(after: event, obj)
             }

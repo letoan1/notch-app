@@ -37,7 +37,7 @@ export type Envelope = {
 export type ClientFrame =
   // invite: bí mật trong mã mời (32 hex); server chỉ lưu SHA-256 của nó.
   | { type: "hello"; device: string; sign: string; sig: string; create?: Member; invite?: string; join?: JoinInfo }
-  | { type: "msg"; env: Envelope }
+  | { type: "msg"; env: Envelope; transient?: boolean }
   | { type: "invite.create"; hash: string; exp: number }
   | { type: "member.add"; member: Member }
   | { type: "join.deny"; device: string }
@@ -49,7 +49,7 @@ export type JoinInfo = { name: string; agree: string };
 
 export type ServerFrame =
   | { v: 1; type: "challenge"; nonce: string }
-  | { v: 1; type: "welcome"; device: string; root: string }
+  | { v: 1; type: "welcome"; device: string; root: string; transient: true }
   | { v: 1; type: "pending" }
   | { v: 1; type: "members"; members: Member[] }
   | { v: 1; type: "presence"; online: string[] }
@@ -114,7 +114,7 @@ export function parseClient(raw: string | ArrayBuffer): ClientFrame | null {
       }
       return out;
     }
-    case "msg": { const env = envelope(f.env); return env ? { type: "msg", env } : null; }
+    case "msg": { const env = envelope(f.env); return env ? { type: "msg", env, transient: f.transient === true } : null; }
     case "invite.create":
       return str(f.hash, HEX64) && int(f.exp) ? { type: "invite.create", hash: f.hash, exp: f.exp } : null;
     case "member.add": { const m = member(f.member); return m ? { type: "member.add", member: m } : null; }

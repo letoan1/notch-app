@@ -88,6 +88,11 @@ struct TrayItemInteraction: NSViewRepresentable {
             let session = beginDraggingSession(with: items + rest, event: down, source: self)
             session.animatesToStartingPositionsOnCancelOrFail = true
             session.draggingFormation = .pile
+            tray.draggingFiles = true
+        }
+
+        func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+            tray?.draggingFiles = false
         }
 
         func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {

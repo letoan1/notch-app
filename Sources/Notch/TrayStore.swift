@@ -62,6 +62,7 @@ final class TrayStore: ObservableObject {
     }
 
     /// Không lưu: chỉ là trạng thái giao diện.
+    @Published var draggingFiles = false
     @Published var selection: Set<URL> = []
     @Published var filter: Filter = .all
 

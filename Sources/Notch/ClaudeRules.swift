@@ -313,6 +313,7 @@ enum ClaudeHookInstaller {
     /// Event → (matcher, timeout). PermissionRequest chờ thẻ; các event khác chỉ báo app gỡ thẻ / âm báo.
     static let events: [(String, String?, Int)] = [
         ("PermissionRequest", "*", 110),
+        ("UserPromptSubmit", nil, 5),
         ("PostToolUse", "*", 5),
         ("PostToolUseFailure", "*", 5),
         ("Stop", nil, 5),

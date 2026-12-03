@@ -4,6 +4,7 @@ import SwiftUI
 /// Cài đặt TeamLink: tạo team hoặc vào bằng mã mời; khi đã có team thì xem thành viên, mời, duyệt, gỡ.
 struct TeamSettingsPane: View {
     @ObservedObject var team = TeamLink.shared
+    @ObservedObject private var rai = RaiAssistant.shared
     private var newServer = State(initialValue: "wss://")
     private var newTeam = State(initialValue: "")
     private var code = State(initialValue: "")
@@ -86,10 +87,38 @@ struct TeamSettingsPane: View {
         }
     }
 
+    private func muteRow(_ peer: String?, _ name: String) -> some View {
+        SRow("bell", name) {
+            TimelineView(.periodic(from: .now, by: 60)) { _ in
+                Menu(team.isMuted(peer) ? L("Đang tắt tiếng", "Muted") : L("Đang bật", "On")) {
+                    Button(L("Tắt 1 giờ", "Mute for 1 hour")) { team.mute(peer, until: Date().addingTimeInterval(3600)) }
+                    Button(L("Tắt đến ngày mai", "Mute until tomorrow")) {
+                        team.mute(peer, until: Calendar.current.dateInterval(of: .day, for: Date())?.end)
+                    }
+                    Button(L("Bật thông báo", "Unmute")) { team.mute(peer, until: nil) }
+                }.fixedSize()
+            }
+        }
+    }
+
     // MARK: Đã có team
 
     @ViewBuilder private var teamSection: some View {
+        SSection(L("Thông báo", "Notifications")) {
+            SToggleRow(icon: "hand.wave", title: L("Cho lời gõ cửa qua khi tắt tiếng", "Allow knocks while muted"), isOn: $team.allowMutedKnocks)
+            muteRow(nil, L("Cả team", "Whole team"))
+            ForEach(team.members.filter { $0.device != team.device }) { member in muteRow(member.device, member.name) }
+        }
         if team.isAdmin {
+            SSection(L("Rái cho thành viên", "Team Rái"),
+                     note: L("Khi Mac này online, thành viên có thể hỏi @Rái trong Cả team hoặc chat riêng với admin. Mac này gửi câu hỏi tới Anthropic và chịu chi phí bằng API key Rái đang lưu tại đây.",
+                             "While this Mac is online, members can ask @Rái in the team chat or a DM with the admin. This Mac sends their questions to Anthropic and bills its Rái API key.")) {
+                SToggleRow(icon: "sparkles", title: L("Cho thành viên hỏi @Rái", "Let members ask @Rái"), isOn: $team.hostTeamRai)
+                    .disabled(!rai.hasKey && !team.hostTeamRai)
+                if !rai.hasKey {
+                    Button(L("Thêm API key trên máy admin", "Add an API key on the admin Mac")) { SettingsWindowController.shared.show(pane: "rai") }
+                }
+            }
             SSection(L("Mời thành viên", "Invite"),
                      note: L("Bạn có thể gửi cùng một mã cho nhiều người. Duyệt từng yêu cầu trên notch sau khi đối chiếu vân tay của máy.",
                              "You can share one code with several people. Check each Mac’s fingerprint before approving its request on the notch.")) {
