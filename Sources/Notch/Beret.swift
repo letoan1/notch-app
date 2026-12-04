@@ -51,6 +51,11 @@ struct BeretPlayer: View {
             .frame(width: 104, height: 104)
             .contentShape(Rectangle())
             .onTapGesture { if media.track != nil { media.openPlayer() } }
+            .overlay(alignment: .bottomTrailing) {
+                if let track = media.track {
+                    SourceBadges(media: media, bundleID: track.bundleID).offset(x: 7, y: 7)
+                }
+            }
 
             VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .top, spacing: 4) {

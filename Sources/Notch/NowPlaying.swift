@@ -536,7 +536,8 @@ final class NowPlaying: ObservableObject {
             SoundCenter.shared.setSourceMuted(n.bundleID, false)
         }
         // Nguồn đã chọn nay thành nguồn chính: thôi ghim, đi theo đường chính như thường.
-        if let pin = pinned, pin == next?.bundleID {
+        if let pin = pinned, pin == next?.bundleID || (automaticPin && next?.isPlaying == true) {
+            automaticPin = false
             pinned = nil
             artwork = primaryArtwork
         }
@@ -602,6 +603,8 @@ final class NowPlaying: ObservableObject {
     @Published private(set) var sources: [MediaSource] = []
     /// Nguồn người dùng chọn xem khác nguồn chính (luôn khác bundle của `primary`). nil = theo nguồn chính.
     @Published private(set) var pinned: String?
+    private var automaticPin = false
+    private var lastAutomaticCandidate: String?
     private var primary: Track?
     private var primaryArtwork: NSImage?
     /// Bài gần nhất của từng app (MediaRemote chỉ báo app "đang phát", nên nhớ lại app trước đó).
@@ -625,6 +628,7 @@ final class NowPlaying: ObservableObject {
 
     /// Chuyển notch sang nguồn khác. Chọn lại nguồn chính thì thôi ghim.
     func select(_ bundle: String) {
+        automaticPin = false
         guard bundle != track?.bundleID else { return }
         if bundle == primary?.bundleID || known[bundle] == nil { unpin(); return }
         pinned = bundle
@@ -653,6 +657,7 @@ final class NowPlaying: ObservableObject {
         unpinWork = nil
         guard pinned != nil else { return }
         pinned = nil
+        automaticPin = false
         show(primary)
         artwork = primaryArtwork
         refreshModes(force: true)
@@ -810,7 +815,7 @@ final class NowPlaying: ObservableObject {
             if bundle != primary?.bundleID {
                 if let h = otherHold, h.bundle == bundle {
                     t.isPlaying = h.playing
-                } else if let audible {
+                } else if t.player == nil, let audible {
                     let playing = audible.contains(bundle) && !SoundCenter.shared.isMuted(bundle)
                     if playing != t.isPlaying {
                         t.position = t.position(at: now)
@@ -833,12 +838,27 @@ final class NowPlaying: ObservableObject {
         }
         if list != sources { sources = list }
 
-        // Spotify / Music đang phát mà chưa biết bài (đã phát từ trước khi mở Roost): hỏi một lần.
-        if let audible {
-            for player in Player.allCases where audible.contains(player.bundleID) && known[player.bundleID] == nil
-                && !askedPlayers.contains(player.bundleID) {
-                askedPlayers.insert(player.bundleID)
-                fetchOther(player)
+        // MediaRemote có thể giữ một video đã dừng. Hỏi app nhạc đang mở cả khi CoreAudio chưa báo.
+        askedPlayers.formIntersection(running)
+        for player in Player.allCases where running.contains(player.bundleID)
+            && player.bundleID != primary?.bundleID && known[player.bundleID] == nil
+            && (audible?.contains(player.bundleID) == true || primary?.isPlaying == false)
+            && askedPlayers.insert(player.bundleID).inserted {
+            fetchOther(player)
+        }
+
+        // Chỉ tự chuyển khi có nguồn nhạc đang phát và nguồn chính đã dừng.
+        // Nhớ ứng viên để lần người dùng chọn lại video không bị lần cập nhật kế tiếp ghi đè.
+        let candidate = primary?.isPlaying == false ? list.first {
+            $0.isPlaying && $0.bundleID != primary?.bundleID && known[$0.bundleID]?.player != nil
+        }?.bundleID : nil
+        if candidate != lastAutomaticCandidate {
+            lastAutomaticCandidate = candidate
+            if let candidate, pinned == nil || automaticPin {
+                automaticPin = true
+                pinned = candidate
+                showPinned()
+                if let player = known[candidate]?.player { fetchOther(player) }
             }
         }
 
