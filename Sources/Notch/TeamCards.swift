@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Màn TeamLink trong notch: cuộc trò chuyện bên trái, tin nhắn + ô gửi bên phải.
 struct TeamPanel: View {
@@ -14,7 +15,9 @@ struct TeamPanel: View {
         nonmutating set { dropTargetState.wrappedValue = newValue }
     }
     private var reactionPicker = State<String?>(initialValue: nil)
-    private var focused = FocusState<Bool>()
+    private var composer = State(initialValue: TeamComposerField.Reference())
+    private var caret = State<NSRange?>(initialValue: nil)
+    private var choiceIndex = State(initialValue: 0)
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -25,11 +28,25 @@ struct TeamPanel: View {
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear { focusSoon() }
+        .onReceive(NotificationCenter.default.publisher(for: NSTextView.didChangeSelectionNotification)) { note in
+            guard let editor = note.object as? NSTextView, editor === composer.wrappedValue.editor else { return }
+            caret.wrappedValue = editor.selectedRange()
+        }
+        .onChange(of: team.input) { _, text in
+            choiceIndex.wrappedValue = 0
+            if let editor = composer.wrappedValue.editor, editor.string == text {
+                caret.wrappedValue = editor.selectedRange()
+            } else { caret.wrappedValue = nil }
+        }
+        .onChange(of: team.target) { _, _ in caret.wrappedValue = nil; choiceIndex.wrappedValue = 0 }
         .onChange(of: team.focusToken) { _, _ in focusSoon() }
     }
 
     private func focusSoon() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [focused] in focused.wrappedValue = true }
+        let reference = composer.wrappedValue
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            if let field = reference.field, reference.editor == nil { field.window?.makeFirstResponder(field) }
+        }
     }
 
     // MARK: Cột trái
@@ -206,6 +223,7 @@ struct TeamPanel: View {
     private func messageRow(_ m: TeamMessage, isLatestKnock: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 5) {
+                if m.mentions?.contains(team.device) == true { Image(systemName: "at").foregroundStyle(.mint).help(L("Nhắc đến bạn", "Mentioned you")) }
                 if m.knock { Image(systemName: "hand.wave.fill").font(.system(size: 9)).foregroundStyle(AlertCard.color(.yellow)) }
                 if m.bot == "rai" { Image(systemName: "sparkles").font(.system(size: 10)).foregroundStyle(.mint) }
                 Text(m.bot == "rai" ? L("Rái trả lời ", "Rái replied to ") + m.fromName : (m.mine ? L("Bạn", "You") : m.fromName)).font(.ui(10, weight: .semibold))
@@ -246,6 +264,10 @@ struct TeamPanel: View {
                 }
             }
             if let name = m.fileName {
+                if let url = m.fileURL, url.isFileURL,
+                   UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true {
+                    TeamImagePreview(url: url)
+                }
                 fileRow(m, name: name)
             } else {
                 Text(m.bot == "rai" ? Self.linkedAnswer(m.text) : AttributedString(m.text)).font(.ui(12)).foregroundStyle(.white.opacity(m.mine ? 0.7 : 0.92))
@@ -377,29 +399,91 @@ struct TeamPanel: View {
             Label(L("Rái đang nghĩ…", "Rái is thinking…"), systemImage: "sparkles")
                 .font(.ui(10)).foregroundStyle(.mint)
         }
-        if team.raiQuestion != nil {
-            if team.raiConsentPending {
-                Text(team.usesTeamRai ? L("Mac admin sẽ gửi câu hỏi này tới api.anthropic.com bằng key của admin. Rái có thể tra web để kiểm chứng thông tin mới.", "The admin Mac will send this question to api.anthropic.com using its API key and may search the web for current information.") : L("Roost sẽ gửi câu hỏi này tới api.anthropic.com bằng API key Rái của bạn. Rái có thể tra web để kiểm chứng thông tin mới.",
-                       "Roost will send this question to api.anthropic.com using your Rái API key. Rái may search the web for current information."))
-                    .font(.ui(10)).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
-            }
+        if team.raiQuestion != nil && !team.usesTeamRai && team.raiContextCount > 0 {
+            smallChip(L("Gửi kèm \(team.raiContextCount) tin gần nhất", "Include \(team.raiContextCount) recent messages"),
+                      symbol: team.raiContext == nil ? "square" : "checkmark.square.fill") { team.toggleRaiContext() }
+        }
+        let choices = suggestions
+        if !choices.isEmpty {
             HStack(spacing: 5) {
-                if !team.usesTeamRai && team.raiContextCount > 0 {
-                    smallChip(L("Gửi kèm \(team.raiContextCount) tin gần nhất", "Include \(team.raiContextCount) recent messages"),
-                              symbol: team.raiContext == nil ? "square" : "checkmark.square.fill") { team.toggleRaiContext() }
+                ScrollViewReader { reader in
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 4) {
+                            ForEach(Array(choices.enumerated()), id: \.element.id) { index, choice in
+                                Button { completeMention(choice) } label: {
+                                    Text("@" + choice.handle).font(.ui(10, weight: .medium)).lineLimit(1)
+                                        .padding(.horizontal, 7).padding(.vertical, 3)
+                                        .background(Capsule().fill(.white.opacity(index == choiceIndex.wrappedValue ? 0.22 : 0.08)))
+                                }
+                                .id(index).buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .scrollIndicators(.hidden)
+                    .onChange(of: choiceIndex.wrappedValue) { _, index in reader.scrollTo(index) }
                 }
-                if team.raiConsentPending {
-                    smallChip(L("Đồng ý gửi", "Agree and send"), symbol: nil) { team.confirmRaiConsent() }
-                    smallChip(L("Huỷ", "Cancel"), symbol: nil) { team.resetRaiOptions() }
-                }
-            }
-        } else if let token = team.input.components(separatedBy: .whitespacesAndNewlines).last,
-                  token.hasPrefix("@"), "@rai".hasPrefix(token.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)) {
-            smallChip("@Rái", symbol: "sparkles") {
-                team.input = String(team.input.dropLast(token.count)) + "@Rái "
-                focusSoon()
+                Text(choices.count > 1 ? "← →  Tab ⇥" : "Tab ⇥").font(.ui(9)).foregroundStyle(.secondary)
             }
         }
+    }
+
+    private func mentionToken(at selection: NSRange?) -> (range: Range<String.Index>, query: String)? {
+        let text = team.input
+        let selection = selection ?? NSRange(location: text.utf16.count, length: 0)
+        guard selection.length == 0, let position = Range(selection, in: text)?.lowerBound,
+              let token = TeamMention.matches(in: text).first(where: { $0.range.lowerBound < position && position <= $0.range.upperBound }) else { return nil }
+        return (token.range, String(text[text.index(after: token.range.lowerBound)..<position]))
+    }
+
+    private var suggestions: [TeamMention] {
+        guard let token = mentionToken(at: caret.wrappedValue) else { return [] }
+        return matching(token.query)
+    }
+
+    private func matching(_ query: String) -> [TeamMention] {
+        let prefix = TeamMention.folded(query)
+        return team.mentionChoices.filter { prefix.isEmpty || TeamMention.folded($0.handle).hasPrefix(prefix) }
+    }
+
+    private func completeMention(_ choice: TeamMention) {
+        let editor = composer.wrappedValue.editor
+        let editing = editor?.string == team.input
+        guard let token = mentionToken(at: editing ? editor?.selectedRange() : caret.wrappedValue) else { return }
+        let text = team.input
+        let suffix = text[token.range.upperBound...]
+        let replacement = "@" + choice.handle + (suffix.first?.isWhitespace == true ? "" : " ")
+        if editing, let editor {
+            editor.insertText(replacement, replacementRange: NSRange(token.range, in: text))
+            if suffix.first?.isWhitespace == true { editor.setSelectedRange(NSRange(location: editor.selectedRange().location + String(suffix.prefix(1)).utf16.count, length: 0)) }
+        } else {
+            team.input = text.replacingCharacters(in: token.range, with: replacement)
+            focusSoon()
+        }
+        choiceIndex.wrappedValue = 0
+    }
+
+    private func composerCommand(_ editor: NSTextView, _ selector: Selector) -> Bool {
+        switch selector {
+        case #selector(NSResponder.insertNewline(_:)): team.sendInput(); return true
+        case #selector(NSResponder.cancelOperation(_:)): team.dismiss(); return true
+        default: break
+        }
+        guard let token = mentionToken(at: editor.selectedRange()) else { return false }
+        let choices = matching(token.query)
+        guard !choices.isEmpty else { return false }
+        let index = min(choiceIndex.wrappedValue, choices.count - 1)
+        switch selector {
+        case #selector(NSResponder.insertTab(_:)):
+            completeMention(choices[index])
+        case #selector(NSResponder.moveLeft(_:)), #selector(NSResponder.moveBackward(_:)), #selector(NSResponder.moveUp(_:)):
+            guard choices.count > 1 else { return false }
+            choiceIndex.wrappedValue = (index + choices.count - 1) % choices.count
+        case #selector(NSResponder.moveRight(_:)), #selector(NSResponder.moveForward(_:)), #selector(NSResponder.moveDown(_:)):
+            guard choices.count > 1 else { return false }
+            choiceIndex.wrappedValue = (index + 1) % choices.count
+        default: return false
+        }
+        return true
     }
 
     private var inputRow: some View {
@@ -411,13 +495,9 @@ struct TeamPanel: View {
             .buttonStyle(.plain)
             .disabled(!team.canSendFile)
             .help(L("Gửi file (mã hoá đầu cuối, tối đa 90 MB)", "Send a file (end-to-end encrypted, up to 90 MB)"))
-            TextField(placeholder, text: $team.input)
-                .textFieldStyle(.plain)
-                .font(.ui(12))
-                .foregroundStyle(.white)
-                .focused(focused.projectedValue)
-                .onSubmit { team.sendInput() }
-                .onExitCommand { team.dismiss() }
+            TeamComposerField(text: $team.input, placeholder: placeholder, reference: composer.wrappedValue,
+                              command: composerCommand)
+                .frame(maxWidth: .infinity)
             if team.target != nil {
                 Button {
                     if let peer = team.target, let activity = team.activities[peer], activity.kind == "focus", activity.active {
@@ -470,5 +550,35 @@ struct TeamPanel: View {
             .buttonStyle(.plain)
         }
         .padding(.top, 8)
+    }
+}
+
+private struct TeamImagePreview: View {
+    let url: URL
+    private var thumbnailState = State<NSImage?>(initialValue: nil)
+    private let size = CGSize(width: 220, height: 112)
+
+    var body: some View {
+        Group {
+            if let image = thumbnailState.wrappedValue, image.size.width > 0, image.size.height > 0 {
+                let scale = min(size.width / image.size.width, size.height / image.size.height, 1)
+                Button {
+                    TrayQuickLook.shared.show([url])
+                } label: {
+                    Image(nsImage: image)
+                        .resizable()
+                        .frame(width: image.size.width * scale, height: image.size.height * scale)
+                        .clipShape(RoundedRectangle(cornerRadius: 7))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L("Xem ảnh lớn", "View full image") + " " + url.lastPathComponent)
+            } else {
+                Color.clear.frame(width: 0, height: 0)
+            }
+        }
+        .task(id: url) {
+            let thumbnail = await FileThumbnails.load(url, size: size)
+            if !Task.isCancelled { thumbnailState.wrappedValue = thumbnail }
+        }
     }
 }

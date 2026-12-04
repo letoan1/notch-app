@@ -32,6 +32,7 @@ struct TeamMessage: Identifiable, Equatable, Codable {
     var receiptSent: Bool?
     var bot: String?
     var reactionOrder: [String: Int]?
+    var mentions: [String]?
     var knock = false
     /// Chỉ tin được xác nhận là gửi cả team mới được chia sẻ lại.
     var shareable = false
@@ -94,12 +95,10 @@ final class TeamLink: ObservableObject {
         get { drafts[target] ?? "" }
         set {
             drafts[target] = newValue.isEmpty ? nil : newValue
-            raiConsentPending = false
             raiErrors[target] = nil
             if raiQuestion == nil { raiContext = nil }
         }
     }
-    @Published private(set) var raiConsentPending = false
     @Published private(set) var raiContext: [TeamMessage]?
     @Published private var raiJobs: [String?: Task<Void, Never>] = [:]
     @Published private var raiErrors: [String?: String] = [:]
@@ -117,14 +116,19 @@ final class TeamLink: ObservableObject {
     private var recentRaiRequests: [String: Date] = [:]
     private var waitingForAdmin: [String: CheckedContinuation<Result<String, RaiAPI.Failure>, Never>] = [:]
     var usesTeamRai: Bool { !isAdmin && !RaiAssistant.shared.hasKey && (target == nil || target == root) }
-    private var raiConsentKey: String { usesTeamRai ? "team.raiHostConsent.v2" : "team.raiConsent.v2" }
     var raiThinking: Bool { raiJobs[target] != nil }
     var raiError: String? { raiErrors[target] }
 
     var raiQuestion: String? {
         let text = String(input.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxText))
-        guard let mention = text.range(of: #"(?<![\w@])@rái(?!\w)"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
-        return text.replacingCharacters(in: mention, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let mention = TeamMention.matches(in: text).first(where: { $0.handle.lowercased() == "rái" }) else { return nil }
+        return text.replacingCharacters(in: mention.range, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var mentionChoices: [TeamMention] {
+        guard target == nil else { return [.rai] }
+        let choices = TeamMention.choices(members.map { (id: $0.device, name: $0.name) })
+        return choices.filter { $0 == .rai || $0.id != device }
     }
 
     private var contextCandidates: [TeamMessage] {
@@ -136,11 +140,9 @@ final class TeamLink: ObservableObject {
     var raiContextCount: Int { raiContext?.count ?? contextCandidates.count }
     func toggleRaiContext() {
         raiContext = raiContext == nil ? contextCandidates : nil
-        raiConsentPending = false
     }
     func resetRaiOptions() {
         raiContext = nil
-        raiConsentPending = false
     }
 
     var visibleMessages: [TeamMessage] { messages.filter { $0.peer == target } }
@@ -533,8 +535,9 @@ final class TeamLink: ObservableObject {
             guard let text = body["text"] as? String else { return }
             let clean = String(text.prefix(Self.maxText))
             guard !clean.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            let mentions = (body["mentions"] as? [String])?.filter { audience?.contains($0) == true }
             append(TeamMessage(id: id, from: from, fromName: sender.name, peer: peer, text: clean, date: ts,
-                               mine: false, audience: audience, bot: body["bot"] as? String == "rai" ? "rai" : nil, knock: knock, shareable: body["direct"] as? Bool == false && !knock))
+                               mine: false, audience: audience, bot: body["bot"] as? String == "rai" ? "rai" : nil, mentions: mentions, knock: knock, shareable: body["direct"] as? Bool == false && !knock))
             acknowledge = historyError == nil
             if isMuted(peer) && !(knock && allowMutedKnocks) { return }
             if knock {
@@ -542,7 +545,9 @@ final class TeamLink: ObservableObject {
                           text: clean.replacingOccurrences(of: "\n", with: " "), duration: 20, action: .teamMessage(peer), urgent: true)
             } else {
                 // Một thẻ cho mỗi người gửi: tin mới thay tin cũ (vào lại sau khi offline lâu không bị cả trăm thẻ).
-                postAlert(key: "msg:" + from, title: body["bot"] as? String == "rai" ? L("Rái trả lời ", "Rái replied to ") + sender.name : sender.name, text: clean.replacingOccurrences(of: "\n", with: " "),
+                let title = mentions?.contains(device) == true ? L("\(sender.name) nhắc đến bạn", "\(sender.name) mentioned you")
+                    : body["bot"] as? String == "rai" ? L("Rái trả lời ", "Rái replied to ") + sender.name : sender.name
+                postAlert(key: "msg:" + from, title: title, text: clean.replacingOccurrences(of: "\n", with: " "),
                           duration: 8, action: .teamMessage(peer))
             }
         case "sent":
@@ -786,12 +791,6 @@ final class TeamLink: ObservableObject {
             && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    func confirmRaiConsent() {
-        guard raiConsentPending, canSend, raiQuestion != nil else { return }
-        UserDefaults.standard.set(true, forKey: raiConsentKey)
-        sendInput()
-    }
-
     func sendInput() {
         guard canSend else { return }
         let text = String(input.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxText))
@@ -807,15 +806,15 @@ final class TeamLink: ObservableObject {
                 raiErrors[peer] = L("Thêm API key trong Cài đặt › Rái để hỏi.", "Add an API key in Settings › Rái to ask.")
                 return
             }
-            guard UserDefaults.standard.bool(forKey: raiConsentKey) else {
-                raiConsentPending = true
-                return
-            }
         }
         let shared = usesTeamRai
         let context = shared ? [] : (raiContext ?? [])
-        guard post(["text": text], to: to, message: {
-            TeamMessage(id: $0, from: self.device, fromName: self.cleanName, peer: peer, text: text, date: Date(), mine: true)
+        let handles = Set(TeamMention.matches(in: text).map { TeamMention.folded($0.handle) })
+        let tagged = mentionChoices.filter { $0 != .rai && handles.contains(TeamMention.folded($0.handle)) }.map(\.id)
+        var body: [String: Any] = ["text": text]
+        if !tagged.isEmpty { body["mentions"] = tagged }
+        guard post(body, to: to, message: {
+            TeamMessage(id: $0, from: self.device, fromName: self.cleanName, peer: peer, text: text, date: Date(), mine: true, mentions: tagged)
         }) else { return }
         input = ""
         if let question { askRai(question, context: context, peer: peer, audience: to, shared: shared) }
@@ -1029,6 +1028,7 @@ final class TeamLink: ObservableObject {
             append(row)
             return
         }
+        row.fileURL = url
         row.fileState = .uploading
         append(row)
         Task { @MainActor in
@@ -1053,6 +1053,7 @@ final class TeamLink: ObservableObject {
             if self.post(body, to: to, message: { id in
                 var m = TeamMessage(id: id, from: self.device, fromName: self.cleanName, peer: peer, text: "", date: Date(), mine: true)
                 m.fileName = name; m.fileState = .sent
+                m.fileURL = url
                 return m
             }) {
                 self.messages.removeAll { $0.id == localID }

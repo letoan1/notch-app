@@ -1194,6 +1194,23 @@ private struct AboutPane: View {
                         .disabled(!updater.canCheck)
                 }
             }
+            if let url = Bundle.main.url(forResource: "ReleaseNotes", withExtension: "json"),
+               let data = try? Data(contentsOf: url),
+               let notes = try? JSONDecoder().decode([String: [String]].self, from: data),
+               let items = notes[L("vi", "en")] {
+                SSection(L("Có gì mới trong ", "What's new in ") + version) {
+                    SBlock(divider: false, padding: 14) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(items, id: \.self) { item in
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text("•").foregroundStyle(.secondary)
+                                    Text(item).fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             SSection(L("Tài nguyên", "Resources")) {
                 SRow("sparkles.rectangle.stack", L("Hướng dẫn cài đặt", "Setup guide"),
                      detail: L("Cấp quyền và nối với Claude Code.", "Permissions and the Claude Code hook."), divider: false) {

@@ -77,7 +77,9 @@ echo "→ $DMG ($(du -h "$DMG" | cut -f1))"
 BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Info.plist)
 FEED=$(mktemp -d)
 cp "$DMG" "$FEED/"
+python3 scripts/release-notes.py "Resources/ReleaseNotes/$VERSION.json" "$FEED/Roost-$VERSION.html" "$OUT/release-notes.md"
 .build/artifacts/sparkle/Sparkle/bin/generate_appcast \
+  --embed-release-notes \
   --download-url-prefix "https://github.com/letoan1/notch-app/releases/download/v$VERSION/" \
   -o "$OUT/appcast.xml" "$FEED"
 rm -rf "$FEED"
