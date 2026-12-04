@@ -1,0 +1,10 @@
+{
+  "vi": [
+    "Khi video trong trình duyệt đã tạm dừng nhưng Spotify vẫn phát, notch tự hiển thị bài đang phát trên Spotify.",
+    "Trong giao diện Beret, bấm biểu tượng ứng dụng ở góc ảnh bìa để chuyển giữa các nguồn đang phát."
+  ],
+  "en": [
+    "When a browser video is paused and Spotify is still playing, the notch now shows the current Spotify track.",
+    "In the Beret theme, click an app icon in the corner of the artwork to switch between playback sources."
+  ]
+}
