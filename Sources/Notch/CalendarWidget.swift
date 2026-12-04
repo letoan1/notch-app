@@ -305,15 +305,16 @@ struct JoinButton: View {
     var body: some View {
         Button { NSWorkspace.shared.open(meeting.url) } label: {
             HStack(spacing: 3) {
-                Image(systemName: "video.fill")
+                if Theme.isBeret { BeretIcon(symbol: "camera.fill", size: 13) }
+                else { Image(systemName: "video.fill") }
                 Text(meeting.provider)
             }
             .font(.ui(10, weight: .semibold))
-            .foregroundStyle(Theme.isVanGogh ? VG.ink : prominent ? .white : blue)
+            .foregroundStyle(Theme.isBeret ? Beret.cream : Theme.isVanGogh ? VG.ink : prominent ? .white : blue)
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
-            .background(Theme.isVanGogh
-                        ? AnyView(Capsule().fill(VG.yellow).overlay(Capsule().stroke(VG.ink, lineWidth: 1.2)))
+            .background(Theme.isBeret ? AnyView(Capsule().fill(Beret.sage.opacity(0.13)))
+                        : Theme.isVanGogh ? AnyView(Capsule().fill(VG.yellow).overlay(Capsule().stroke(VG.ink, lineWidth: 1.2)))
                         : AnyView(ThemedBackground(fill: prominent ? blue : blue.opacity(0.18))))
             .contentShape(Capsule())
         }
@@ -341,7 +342,7 @@ private struct EventRow: View {
                     .font(.ui(12, weight: .bold))
                     .foregroundStyle(tone(0.9))
                     .lineLimit(1)
-                Text(timeText)
+                Text(item.timeText(isToday: isToday))
                     .font(.ui(11).monospacedDigit())
                     .foregroundStyle(tone(0.5))
             }
@@ -359,11 +360,14 @@ private struct EventRow: View {
         return !item.allDay && item.start.addingTimeInterval(-600) <= now && item.end > now
     }
 
-    private var timeText: String {
-        if item.allDay { return L("Cả ngày", "All day") }
+}
+
+extension CalendarStore.Item {
+    func timeText(isToday: Bool) -> String {
+        if allDay { return L("Cả ngày", "All day") }
         let f = DateFormatter()
         f.dateFormat = "HH:mm"
-        if isToday, item.start <= Date() { return L("Đang diễn ra · đến \(f.string(from: item.end))", "Now · until \(f.string(from: item.end))") }
-        return "\(f.string(from: item.start)) – \(f.string(from: item.end))"
+        if isToday, start <= Date() { return L("Đang diễn ra · đến \(f.string(from: end))", "Now · until \(f.string(from: end))") }
+        return "\(f.string(from: start)) – \(f.string(from: end))"
     }
 }

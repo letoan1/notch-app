@@ -363,7 +363,7 @@ private struct AppearancePane: View {
                              "Each theme has its own take on every tab and its own pet.")) {
                 SBlock(divider: false) {
                     HStack(spacing: 12) {
-                        ForEach(Theme.allCases) { theme in
+                        ForEach(Theme.selectable) { theme in
                             SChoiceCard(title: theme.title, selected: settings.theme == theme, height: 74,
                                         action: { settings.theme = theme }) {
                                 ThemeSwatch(theme: theme)
@@ -572,6 +572,17 @@ struct ThemeSwatch: View {
 
     var body: some View {
         switch theme {
+        case .beret:
+            ZStack {
+                Color(red: 0.78, green: 0.86, blue: 0.90)
+                notch(fill: Beret.surface) {
+                    HStack {
+                        Beret.art("mascot")
+                        Spacer()
+                        Beret.art("teapot")
+                    }.padding(.vertical, 2)
+                }
+            }
         case .standard:
             ZStack {
                 SWallpaper()
@@ -1081,6 +1092,7 @@ private struct PetPane: View {
     /// Thú cưng riêng của giao diện đang dùng.
     private var themePet: (String, String) {
         switch settings.theme {
+        case .beret: return ("🎨", "Béret")
         case .standard: return ("🦊", L("Cáo nhỏ", "Little fox"))
         case .pixel: return ("🦖", L("Khủng long pixel", "Pixel dino"))
         case .cassette: return ("📼", "Walkman")

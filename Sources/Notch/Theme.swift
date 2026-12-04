@@ -4,12 +4,15 @@ import SwiftUI
 
 /// Giao diện. Đọc thẳng UserDefaults để gọi được từ mọi nơi.
 enum Theme: String, CaseIterable, Identifiable {
-    case standard, pixel, cassette, vangogh
+    case standard, pixel, cassette, vangogh, beret
+
+    static var selectable: [Theme] { allCases.filter { $0 != .vangogh } }
 
     var id: String { rawValue }
     var title: String {
         switch self {
         case .standard: return L("Mặc định", "Default")
+        case .beret: return "Béret"
         case .pixel: return "Pixel 8-bit"
         case .cassette: return "Cassette"
         case .vangogh: return "Van Gogh"
@@ -17,13 +20,15 @@ enum Theme: String, CaseIterable, Identifiable {
     }
 
     static var current: Theme { Theme(rawValue: UserDefaults.standard.string(forKey: "theme") ?? "") ?? .standard }
+    static var isBeret: Bool { current == .beret }
     static var isPixel: Bool { current == .pixel }
     static var isCassette: Bool { current == .cassette }
     static var isVanGogh: Bool { current == .vangogh }
 
-    /// Đăng ký font VT323 (OFL, đóng gói trong app) cho process.
+    /// Register the bundled OFL theme fonts for this process.
     static func registerFonts() {
-        if let url = Bundle.main.url(forResource: "VT323-Regular", withExtension: "ttf") {
+        for name in ["VT323-Regular", "PatrickHandSC-Regular"] {
+            guard let url = Bundle.main.url(forResource: name, withExtension: "ttf") else { continue }
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
     }
@@ -40,6 +45,7 @@ extension Font {
     /// Font giao diện: SF ở theme mặc định, VT323 (pixel, đủ dấu tiếng Việt) ở theme Pixel.
     static func ui(_ size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
         switch Theme.current {
+        case .beret where design != .monospaced: return Beret.font(size, weight: weight)
         case .pixel: return .custom("VT323", size: size * 1.4)
         case .vangogh where design != .monospaced:
             // New York (serif hệ thống): dấu tiếng Việt gọn, không nặng như Baskerville đậm.
@@ -88,7 +94,9 @@ struct TabBackground: View {
     let selected: Bool
 
     var body: some View {
-        if Theme.isCassette {
+        if Theme.isBeret {
+            Capsule().fill(selected ? Beret.accent.opacity(0.18) : .clear)
+        } else if Theme.isCassette {
             RoundedRectangle(cornerRadius: 3).fill(selected ? CassettePalette.keyDown : CassettePalette.key)
                 .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color(red: 0.48, green: 0.42, blue: 0.32)))
                 .offset(y: selected ? 1.5 : 0)
@@ -170,7 +178,9 @@ struct ThemedIcon: View {
     ]
 
     var body: some View {
-        if Theme.isPixel, let rows = Self.pixelRows[symbol] {
+        if Theme.isBeret {
+            BeretIcon(symbol: symbol, dot: dot)
+        } else if Theme.isPixel, let rows = Self.pixelRows[symbol] {
             PixelShape(rows: rows).fill(ForegroundStyle()).frame(width: 15, height: 15)
         } else if Theme.isVanGogh, let kind = VGIcon.kind(for: symbol) {
             VGIcon(kind: kind)

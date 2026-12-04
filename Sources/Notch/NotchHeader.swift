@@ -20,6 +20,9 @@ struct HeaderPalette {
         case .vangogh:
             return .init(fill: VG.night.opacity(0.78), border: VG.yellow.opacity(0.55), text: VG.cream,
                          secondary: VG.muted, track: VG.cream.opacity(0.2), radius: 11)
+        case .beret:
+            return .init(fill: Beret.surface, border: Beret.sage.opacity(0.4), text: Beret.cream,
+                         secondary: Beret.accent, track: Beret.sage.opacity(0.6), radius: 9)
         case .standard:
             return .init(fill: .white.opacity(0.08), border: .white.opacity(0.1), text: .white,
                          secondary: .white.opacity(0.5), track: .white.opacity(0.16), radius: 11)
@@ -62,7 +65,10 @@ struct HeaderStatusPill: View {
                 if showsAwake {
                     RoostMenuButton(key: "awake", items: KeepAwakeMenu.items) {
                         HStack(spacing: 3) {
-                            Image(systemName: "cup.and.saucer.fill").font(.system(size: 10, weight: .semibold))
+                            Group {
+                                if Theme.isBeret { BeretIcon(symbol: "cup.and.saucer.fill") }
+                                else { Image(systemName: "cup.and.saucer.fill") }
+                            }.font(.system(size: 10, weight: .semibold))
                             if awake.endsAt != nil {
                                 TimelineView(.everyMinute) { ctx in
                                     Text(awake.remainingText(now: ctx.date) ?? "")
@@ -96,7 +102,14 @@ struct HeaderStatusPill: View {
         let l = tighter
         let used = l?.usedPercent ?? 0
         let needle = used >= 90 ? "100" : used >= 60 ? "67" : used >= 40 ? "50" : used >= 15 ? "33" : "0"
-        Image(systemName: "gauge.with.dots.needle.\(needle)percent")
+        let symbol = "gauge.with.dots.needle.\(needle)percent"
+        Group {
+            if Theme.isBeret {
+                BeretIcon(symbol: symbol, size: 17, meterInk: l.map { ClaudeUsage.color($0) } ?? Beret.blue)
+            } else {
+                Image(systemName: symbol)
+            }
+        }
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(l.map { ClaudeUsage.color($0) } ?? p.secondary)
             .frame(width: 18, height: 18)

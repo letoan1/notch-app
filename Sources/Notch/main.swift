@@ -60,11 +60,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 // (kể cả màn chào: cờ "onboarded" phải có trước).
 // Roost --karaoke-selftest <file nhạc> <thư mục ra>: tự kiểm âm thanh karaoke rồi thoát (không mở giao diện).
 KaraokeSelfTest.runIfRequested()
+KaraokeSelfTest.runTapTestIfRequested()
+
+let instanceLock: RoostInstanceLock? = {
+    do {
+        guard let lock = try RoostInstanceLock.acquireForCurrentUser() else { exit(EXIT_SUCCESS) }
+        return lock
+    } catch {
+        NSLog("Roost could not acquire its instance lock: %@", error.localizedDescription)
+        return nil
+    }
+}()
+
 // NSLog của app không vào log hệ thống: ghi ra ~/Library/Logs/Roost.log (chỉ dòng chẩn đoán karaoke, mở lại app thì làm mới).
 if !CommandLine.arguments.contains(where: { $0.hasSuffix("selftest") }) {
     freopen(NSHomeDirectory() + "/Library/Logs/Roost.log", "w", stderr)
 }
-KaraokeSelfTest.runTapTestIfRequested()
 RoostMigration.run()
 
 // pkill / build.sh gửi SIGTERM: thoát qua NSApp.terminate để dọn tiến trình con (MediaRemote stream).
@@ -76,4 +87,4 @@ sigterm.resume()
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
-app.run()
+withExtendedLifetime(instanceLock) { app.run() }

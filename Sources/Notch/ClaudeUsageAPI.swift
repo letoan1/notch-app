@@ -283,7 +283,7 @@ private struct UsageStyleSet {
         case .vangogh:
             return .init(bg: VG.night, border: VG.yellow.opacity(0.85), text: VG.cream,
                          secondary: VG.muted, track: VG.cream.opacity(0.18), radius: 12)
-        case .standard:
+        case .standard, .beret:
             return .init(bg: Color(white: 0.1), border: .white.opacity(0.12), text: .white,
                          secondary: .white.opacity(0.55), track: .white.opacity(0.15), radius: 12)
         }

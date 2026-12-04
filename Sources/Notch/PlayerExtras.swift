@@ -186,6 +186,14 @@ struct ModeButton: View {
                 .overlay(alignment: .bottom) {
                     if on { Circle().fill(.white).frame(width: 4, height: 4).offset(y: 4) }
                 }
+        } else if Theme.isBeret {
+            BeretIcon(symbol: symbol, size: side * 0.72)
+                .opacity(on || hover.wrappedValue ? 1 : 0.78)
+                .frame(width: side, height: side)
+                .background(Capsule().fill(on ? Beret.sage.opacity(0.48) : .clear))
+                .overlay(alignment: .bottom) {
+                    if on { Circle().fill(Beret.accent).frame(width: 3, height: 3) }
+                }
         } else if Theme.isPixel {
             glyph
                 .foregroundStyle(on ? Color.black : PixelPalette.border.opacity(0.75))

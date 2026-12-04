@@ -40,7 +40,7 @@ struct NotchRootView: View {
         // Nội dung có kích thước cố định ở trạng thái cuối; khung shape lớn dần và "lộ" nó ra
         // thay vì layout lại chữ ở mỗi frame animation.
         ZStack(alignment: .top) {
-            shape.fill(Theme.isCassette ? CassettePalette.background : Color.black)
+            shape.fill(Theme.isBeret && model.expanded ? Beret.surface : Theme.isCassette ? CassettePalette.background : Color.black)
             if Theme.isVanGogh && model.expanded {
                 // Cố định ở kích thước cuối: khung lớn dần chỉ "lộ" tranh ra, không co giãn ảnh mỗi khung hình.
                 VGPanelBackground()
@@ -363,7 +363,7 @@ struct ExpandedView: View {
                 ForEach(settings.enabledTabs, id: \.self) { tab in
                     switch tab {
                     case .media:
-                        TabPill(symbol: settings.showMedia ? "music.note" : "calendar", label: nil,
+                        TabPill(symbol: settings.showMedia ? "music.note" : "calendar", title: tab.title,
                                 selected: model.tab == .media) {
                             model.tab = .media
                             qr.panelOpen = false
@@ -372,7 +372,7 @@ struct ExpandedView: View {
                             team.close()
                         }
                     case .tray:
-                        TabPill(symbol: "tray.full.fill", label: nil, selected: model.tab == .tray,
+                        TabPill(symbol: "tray.full.fill", title: tab.title, selected: model.tab == .tray,
                                 badge: tray.files.isEmpty ? nil : tray.files.count) {
                             model.tab = .tray
                             qr.panelOpen = false
@@ -381,7 +381,7 @@ struct ExpandedView: View {
                             team.close()
                         }
                     case .mirror:
-                        TabPill(symbol: "camera.fill", label: nil, selected: model.tab == .mirror) {
+                        TabPill(symbol: "camera.fill", title: tab.title, selected: model.tab == .mirror) {
                             model.tab = .mirror
                             qr.panelOpen = false
                             chirp.panelOpen = false
@@ -389,7 +389,7 @@ struct ExpandedView: View {
                             team.close()
                         }
                     case .sound:
-                        TabPill(symbol: "speaker.wave.2.fill", label: nil, selected: model.tab == .sound) {
+                        TabPill(symbol: "speaker.wave.2.fill", title: tab.title, selected: model.tab == .sound) {
                             model.tab = .sound
                             qr.panelOpen = false
                             chirp.panelOpen = false
@@ -397,7 +397,7 @@ struct ExpandedView: View {
                             team.close()
                         }
                     case .system:
-                        TabPill(symbol: "cpu", label: nil, selected: model.tab == .system) {
+                        TabPill(symbol: "cpu", title: tab.title, selected: model.tab == .system) {
                             model.tab = .system
                             qr.panelOpen = false
                             chirp.panelOpen = false
@@ -536,6 +536,8 @@ struct ExpandedView: View {
                     Group {
                         if lyrics.showInNotch, LyricsStore.supports(lyrics.track) {
                             NotchLyricsView(media: media)
+                        } else if Theme.isBeret {
+                            BeretPlayer(media: media)
                         } else if Theme.isCassette {
                             CassettePlayerView(media: media)
                         } else if Theme.isVanGogh, let track = media.track {
@@ -559,12 +561,14 @@ struct ExpandedView: View {
                     .frame(maxWidth: settings.showCalendar ? nil : .infinity)
                     }
                     if settings.showMedia && settings.showCalendar {
-                        Rectangle().fill(Theme.isVanGogh ? VG.muted.opacity(0.3) : .white.opacity(0.08))
+                        Rectangle().fill(Theme.isBeret ? Beret.sage.opacity(0.28) : Theme.isVanGogh ? VG.muted.opacity(0.3) : .white.opacity(0.08))
                             .frame(width: 1)
                             .padding(.bottom, 16)
                     }
                     if settings.showCalendar {
-                        if Theme.isCassette {
+                        if Theme.isBeret {
+                            BeretCalendar(calendar: calendar)
+                        } else if Theme.isCassette {
                             TearOffCalendar(calendar: calendar)
                         } else {
                             CalendarWidget(calendar: calendar)
@@ -694,18 +698,15 @@ struct QueueStrip: View {
 }
 
 struct TabPill: View {
-    let symbol: String?
-    let label: String?
+    let symbol: String
+    let title: String
     let selected: Bool
     var badge: Int? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 4) {
-                if let symbol { ThemedIcon(symbol: symbol) }
-                if let label { Text(label) }
-            }
+            ThemedIcon(symbol: symbol)
             .font(.ui(11, weight: .semibold))
             .foregroundStyle(Theme.isCassette ? CassettePalette.ink
                              : Theme.isVanGogh ? (selected ? VG.ink : VG.cream)
@@ -732,6 +733,9 @@ struct TabPill: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .help(title)
     }
 }
 
@@ -827,7 +831,10 @@ struct ProgressRow: View {
     private var drag = State<Double?>(initialValue: nil)
     private var hover = State(initialValue: false)
 
-    init(track: Track, accent: Color, seek: ((Double) -> Void)? = nil) {
+    let beretStyle: Bool
+
+    init(track: Track, accent: Color, seek: ((Double) -> Void)? = nil, beretStyle: Bool = false) {
+        self.beretStyle = beretStyle
         self.track = track
         self.accent = accent
         self.seek = seek
@@ -889,7 +896,7 @@ struct ProgressRow: View {
             }
         }
         .font(.ui(11, weight: .medium).monospacedDigit())
-        .foregroundStyle(Theme.isVanGogh ? VG.muted : .white.opacity(0.55))
+        .foregroundStyle(beretStyle ? Beret.cream : Theme.isVanGogh ? VG.muted : .white.opacity(0.55))
     }
 
     @ViewBuilder private func bar(dragging: Double?, active: Bool) -> some View {
@@ -907,6 +914,7 @@ struct ProgressRow: View {
             }
         } else {
             LiveProgressBar(track: track, accent: accent, knob: active, override: dragging)
+                .background(beretStyle ? Beret.accent.opacity(0.16) : .clear, in: Capsule())
         }
     }
 

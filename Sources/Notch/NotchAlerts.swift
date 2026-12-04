@@ -353,7 +353,7 @@ struct AlertCard: View {
         case .cassette: return CassettePalette.label
         case .pixel: return PixelPalette.border
         case .vangogh: return VG.cream
-        case .standard: return .white
+        case .standard, .beret: return .white
         }
     }
     private var titleFont: Font {
@@ -368,7 +368,7 @@ struct AlertCard: View {
         case .cassette: return .typewriter(11)
         case .pixel: return .ui(10)
         case .vangogh: return .ui(12).italic()
-        case .standard: return .ui(12)
+        case .standard, .beret: return .ui(12)
         }
     }
 

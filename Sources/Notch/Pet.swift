@@ -115,6 +115,7 @@ final class PetLayerView: NSView {
         self.lastToken = lastToken
         switch Theme.current {
         case _ where SettingsStore.shared.petCharacter == .rai: character = RaiPet()
+        case .beret: character = BeretPet()
         case .pixel: character = PixelDino()
         case .cassette: character = Walkman()
         case .standard: character = Fox()
@@ -130,6 +131,7 @@ final class PetLayerView: NSView {
         layer?.addSublayer(holder)
 
         let font: NSFont = switch Theme.current {
+        case .beret: NSFont(name: "PatrickHandSC-Regular", size: 10) ?? .systemFont(ofSize: 10)
         case .pixel: NSFont(name: "VT323", size: 14) ?? .monospacedSystemFont(ofSize: 9, weight: .heavy)
         case .cassette: NSFont(name: "Marker Felt", size: 11) ?? .systemFont(ofSize: 10)
         case .standard: .systemFont(ofSize: 9, weight: .heavy)
@@ -987,5 +989,70 @@ final class VanGoghPainter: PetBase {
         dab.add(group, forKey: "fling")
         actor.add(once("transform.rotation.z", [0, flipped ? 0.18 : -0.18, 0], times: [0, 0.3, 1], duration: 0.6), forKey: "flick")
         return (1.0, nil)
+    }
+}
+
+final class BeretPet: PetBase {
+    private var pupils: [CAShapeLayer] = []
+    private var whites: [CAShapeLayer] = []
+    private var lids: [CAShapeLayer] = []
+    private let mouth = CALayer()
+
+    init() {
+        super.init(size: CGSize(width: 23, height: 28), head: CGRect(x: 6, y: 9, width: 14, height: 7), pixel: false)
+        let body = CGMutablePath()
+        body.move(to: CGPoint(x: 3, y: 23))
+        body.addQuadCurve(to: CGPoint(x: 6, y: 9), control: CGPoint(x: 2, y: 15))
+        body.addQuadCurve(to: CGPoint(x: 20, y: 11), control: CGPoint(x: 15, y: 2))
+        body.addQuadCurve(to: CGPoint(x: 21, y: 25), control: CGPoint(x: 23, y: 18))
+        body.addQuadCurve(to: CGPoint(x: 15, y: 26), control: CGPoint(x: 19, y: 29))
+        body.addQuadCurve(to: CGPoint(x: 9, y: 26), control: CGPoint(x: 12, y: 29))
+        body.addQuadCurve(to: CGPoint(x: 3, y: 23), control: CGPoint(x: 4, y: 29))
+        body.closeSubpath()
+        actor.addSublayer(shape(body, fill: NSColor(red: 0.94, green: 0.49, blue: 0.22, alpha: 1)))
+
+        let hat = centered(shape(CGPath(ellipseIn: CGRect(x: -10, y: -4.2, width: 20, height: 8.4), transform: nil),
+                                 fill: NSColor(Beret.blue)), at: CGPoint(x: 10.8, y: 5.8), size: 21)
+        hat.setAffineTransform(CGAffineTransform(rotationAngle: -0.28))
+        actor.addSublayer(hat)
+
+        for center in [CGPoint(x: 10, y: 13.6), CGPoint(x: 15.8, y: 13.2)] {
+            let white = centered(shape(CGPath(ellipseIn: CGRect(x: -2, y: -2.3, width: 4, height: 4.6), transform: nil),
+                                       fill: .white), at: center, size: 5)
+            let pupil = shape(CGPath(ellipseIn: CGRect(x: -1, y: -1.25, width: 2, height: 2.5), transform: nil), fill: .black)
+            white.addSublayer(pupil)
+            actor.addSublayer(white)
+            let lid = centered(shape(arc(3.4, -1.4), fill: nil, stroke: .brown, width: 1),
+                               at: center, size: 5)
+            actor.addSublayer(lid)
+            pupils.append(pupil)
+            whites.append(white)
+            lids.append(lid)
+        }
+        mouth.bounds = CGRect(x: 0, y: 0, width: 6.5, height: 3.4)
+        mouth.position = CGPoint(x: 13, y: 18.6)
+        mouth.cornerRadius = 1.7
+        mouth.backgroundColor = NSColor(red: 0.39, green: 0.18, blue: 0.1, alpha: 1).cgColor
+        mouth.addSublayer(shape(CGPath(rect: CGRect(x: 3, y: 0.1, width: 1.6, height: 1.3), transform: nil), fill: .white))
+        actor.addSublayer(mouth)
+        render()
+    }
+
+    override func render() {
+        let closed = eyes == .closed || eyes == .happy
+        whites.forEach { $0.isHidden = closed }
+        lids.forEach { $0.isHidden = !closed }
+        let offset = min(1, max(-1, lookX)) * 0.85
+        pupils.forEach { $0.position = CGPoint(x: offset, y: eyes == .wide ? -0.25 : 0.15) }
+        mouth.setAffineTransform(CGAffineTransform(scaleX: mouthOpen ? 0.8 : 1, y: mouthOpen ? 1.4 : 1))
+    }
+
+    override func moodAnimations(_ mood: PetMood) {
+        switch mood {
+        case .idle, .sleep:
+            root.add(loop("transform.scale.y", [1, 0.96, 1], times: [0, 0.5, 1], duration: 2.4), forKey: "breathe")
+        case .dance, .alert:
+            root.add(loop("transform.translation.y", [0, 2, 0], times: [0, 0.5, 1], duration: 0.55), forKey: "bounce")
+        }
     }
 }

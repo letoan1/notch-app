@@ -4,18 +4,21 @@ import SwiftUI
 /// Màu chữ lời theo giao diện.
 enum LyricsStyle {
     static var active: Color {
+        if Theme.isBeret { return Beret.cream }
         if Theme.isPixel { return PixelPalette.pink }
         if Theme.isCassette { return CassettePalette.label }
         if Theme.isVanGogh { return VG.yellow }
         return .white
     }
     static var dim: Color {
+        if Theme.isBeret { return Beret.cream.opacity(0.57) }
         if Theme.isPixel { return PixelPalette.dim }
         if Theme.isCassette { return CassettePalette.line.opacity(0.7) }
         if Theme.isVanGogh { return VG.muted.opacity(0.75) }
         return .white.opacity(0.38)
     }
     static var ink: Color {
+        if Theme.isBeret { return Beret.cream }
         if Theme.isPixel { return PixelPalette.border }
         if Theme.isCassette { return CassettePalette.label }
         if Theme.isVanGogh { return VG.cream }
@@ -30,12 +33,17 @@ struct LyricsToggleButton: View {
 
     var body: some View {
         Button { withAnimation(.easeInOut(duration: 0.25)) { store.showInNotch.toggle() } } label: {
-            Image(systemName: store.showInNotch ? "quote.bubble.fill" : "quote.bubble")
+            Group {
+                if Theme.isBeret { BeretIcon(symbol: "quote.bubble", size: 18) }
+                else { Image(systemName: store.showInNotch ? "quote.bubble.fill" : "quote.bubble") }
+            }
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(store.showInNotch ? background : LyricsStyle.ink.opacity(hover.wrappedValue ? 1 : 0.7))
                 .frame(width: 24, height: 22)
                 .background {
-                    if Theme.isPixel {
+                    if Theme.isBeret {
+                        Capsule().fill(Beret.sage.opacity(store.showInNotch || hover.wrappedValue ? 0.55 : 0))
+                    } else if Theme.isPixel {
                         Rectangle().fill(store.showInNotch ? PixelPalette.pink : .clear)
                             .overlay(Rectangle().strokeBorder(PixelPalette.dim, lineWidth: 2))
                     } else if Theme.isCassette {

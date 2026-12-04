@@ -220,7 +220,10 @@ struct HeadphoneBatteryGlyph: View {
                 }
                 .frame(width: size, height: size)
             } else {
-                Image(systemName: audio.symbol ?? "headphones")
+                Group {
+                    if Theme.isBeret { BeretIcon(symbol: "headphones") }
+                    else { Image(systemName: audio.symbol ?? "headphones") }
+                }
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(ink)
             }

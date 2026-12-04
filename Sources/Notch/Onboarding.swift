@@ -252,7 +252,7 @@ private struct OnboardingView: View {
                          "Each theme has its own take on every tab and its own pet. Change it any time in Settings › Appearance.")) {
             SBlock(divider: false) {
                 HStack(spacing: 12) {
-                    ForEach(Theme.allCases) { theme in
+                    ForEach(Theme.selectable) { theme in
                         SChoiceCard(title: theme.title, selected: settings.theme == theme, height: 74,
                                     action: { settings.theme = theme }) {
                             ThemeSwatch(theme: theme)

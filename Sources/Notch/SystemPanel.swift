@@ -119,7 +119,7 @@ struct SystemPalette {
                          track: CassettePalette.label.opacity(0.15), divider: CassettePalette.shellEdge)
         case .vangogh:
             return .init(text: VG.cream, secondary: VG.muted, track: VG.cream.opacity(0.18), divider: VG.muted.opacity(0.3))
-        case .standard:
+        case .standard, .beret:
             return .init(text: .white, secondary: .white.opacity(0.5), track: .white.opacity(0.14), divider: .white.opacity(0.08))
         }
     }

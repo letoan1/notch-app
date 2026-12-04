@@ -58,6 +58,15 @@ final class CalendarStore: ObservableObject {
     /// Chiều chuyển tuần gần nhất (+1 sau, -1 trước): tuần mới trượt vào từ phía tương ứng.
     @Published private(set) var lastShift = 1
 
+    func selectDate(_ date: Date) {
+        let cal = Calendar.current
+        let day = cal.startOfDay(for: date)
+        let distance = cal.dateComponents([.day], from: cal.startOfDay(for: Date()), to: day).day ?? 0
+        let offset = Int((Double(distance) / 7).rounded())
+        if offset != weekOffset { shiftWeek(offset - weekOffset) }
+        selectedDay = day
+    }
+
     func shiftWeek(_ delta: Int) {
         lastShift = delta > 0 ? 1 : -1
         weekOffset += delta

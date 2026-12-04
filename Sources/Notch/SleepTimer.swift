@@ -306,7 +306,12 @@ struct SleepTimerButton: View {
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color(red: 0.48, green: 0.42, blue: 0.32)))
         } else {
             HStack(spacing: 3) {
-                Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
+                if Theme.isBeret {
+                    BeretIcon(symbol: symbol)
+                        .background(timer.active ? Beret.sage : .clear, in: Circle())
+                } else {
+                    Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
+                }
                 if timer.endsAt != nil, !timer.endOfTrack {
                     TimelineView(.periodic(from: timer.minuteAnchor, by: 60)) { ctx in
                         Text(timer.remainingText(now: ctx.date) ?? "")
@@ -314,7 +319,7 @@ struct SleepTimerButton: View {
                     }
                 }
             }
-            .foregroundStyle(timer.active ? KeepAwakeButton.activeColor
+            .foregroundStyle(Theme.isBeret ? Beret.accent : timer.active ? KeepAwakeButton.activeColor
                              : KeepAwakeButton.idleColor.opacity(hover.wrappedValue ? 1 : 0.8))
             .frame(minWidth: 22, minHeight: 22)
         }

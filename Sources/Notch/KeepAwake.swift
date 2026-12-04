@@ -287,6 +287,7 @@ struct KeepAwakeButton: View {
     static var activeColor: Color {
         switch Theme.current {
         case .pixel: return PixelPalette.pink
+        case .beret: return Beret.sage
         case .cassette: return CassettePalette.band
         case .vangogh: return VG.yellow
         case .standard: return Color(red: 1, green: 0.72, blue: 0.3)

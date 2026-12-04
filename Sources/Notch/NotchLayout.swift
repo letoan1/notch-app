@@ -379,7 +379,7 @@ struct NotchLayoutEditor: View {
                         chip(action, dark: true, small: true)
                             .onDrop(of: [.text], isTargeted: nil) { _ in drop(.toolbar, before: action) }
                     }
-                    Image(systemName: "gearshape").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+                    layoutIcon("gearshape").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
                         .frame(width: 20, height: 22)
                 }
                 .padding(.horizontal, 5)
@@ -458,6 +458,11 @@ struct NotchLayoutEditor: View {
         .onDrop(of: [.text], isTargeted: targetBinding(.unused)) { _ in drop(.unused) }
     }
 
+    @ViewBuilder private func layoutIcon(_ symbol: String) -> some View {
+        if Theme.isBeret { BeretIcon(symbol: symbol) }
+        else { AppSymbol(name: symbol) }
+    }
+
     /// Một mục kéo được: nút tròn đen (trên notch) hoặc chip có chữ (trong khay).
     @ViewBuilder
     private func chip(_ action: NotchAction, dark: Bool, small: Bool, labeled: Bool = false) -> some View {
@@ -465,7 +470,7 @@ struct NotchLayoutEditor: View {
         Group {
             if labeled {
                 HStack(spacing: 6) {
-                    AppSymbol(name: action.symbol).font(.system(size: 11.5, weight: .medium))
+                    layoutIcon(action.symbol).font(.system(size: 11.5, weight: .medium))
                     Text(action.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
                 }
                 .padding(.horizontal, 12)
@@ -474,7 +479,7 @@ struct NotchLayoutEditor: View {
                 .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1)))
                 .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
             } else {
-                AppSymbol(name: action.symbol)
+                layoutIcon(action.symbol)
                     .font(.system(size: small ? 10.5 : 12.5, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: small ? 22 : 30, height: small ? 22 : 30)
