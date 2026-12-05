@@ -340,6 +340,7 @@ struct ExpandedView: View {
     @ObservedObject var chirp = ChirpClient.shared
     @ObservedObject var rai = RaiAssistant.shared
     @ObservedObject var team = TeamLink.shared
+    @ObservedObject var projects = ProjectWorkspaces.shared
     @ObservedObject var model: NotchModel
     @ObservedObject var media: NowPlaying
     @ObservedObject var permissions: PermissionCenter
@@ -365,6 +366,7 @@ struct ExpandedView: View {
                     case .media:
                         TabPill(symbol: settings.showMedia ? "music.note" : "calendar", title: tab.title,
                                 selected: model.tab == .media) {
+                            projects.close()
                             model.tab = .media
                             qr.panelOpen = false
                             chirp.panelOpen = false
@@ -374,14 +376,19 @@ struct ExpandedView: View {
                     case .tray:
                         TabPill(symbol: "tray.full.fill", title: tab.title, selected: model.tab == .tray,
                                 badge: tray.files.isEmpty ? nil : tray.files.count) {
+                            projects.close()
                             model.tab = .tray
                             qr.panelOpen = false
                             chirp.panelOpen = false
                             rai.close()
                             team.close()
                         }
+                        .onDrop(of: team.panelOpen ? [] : [.fileURL] + DropSaver.types, isTargeted: nil) { providers in
+                            acceptDrop(providers, intoTray: true)
+                        }
                     case .mirror:
                         TabPill(symbol: "camera.fill", title: tab.title, selected: model.tab == .mirror) {
+                            projects.close()
                             model.tab = .mirror
                             qr.panelOpen = false
                             chirp.panelOpen = false
@@ -390,6 +397,7 @@ struct ExpandedView: View {
                         }
                     case .sound:
                         TabPill(symbol: "speaker.wave.2.fill", title: tab.title, selected: model.tab == .sound) {
+                            projects.close()
                             model.tab = .sound
                             qr.panelOpen = false
                             chirp.panelOpen = false
@@ -398,6 +406,7 @@ struct ExpandedView: View {
                         }
                     case .system:
                         TabPill(symbol: "cpu", title: tab.title, selected: model.tab == .system) {
+                            projects.close()
                             model.tab = .system
                             qr.panelOpen = false
                             chirp.panelOpen = false
@@ -498,6 +507,9 @@ struct ExpandedView: View {
             } else if live.panelOpen && !model.dropTargeted {
                 LivePanel()
                     .transition(.opacity)
+            } else if projects.panelOpen && !model.dropTargeted {
+                ProjectWorkspacePanel()
+                    .transition(.opacity)
             } else if settings.showTray && (model.tab == .tray || model.dropTargeted) {
                 if Theme.isCassette {
                     CassetteTrayView(tray: tray, targeted: model.dropTargeted)
@@ -593,6 +605,7 @@ struct ExpandedView: View {
         }
         .onChange(of: usageAPI.panelOpen) { _, open in
             guard open, settings.showAI else { return }
+            projects.close()
             model.tab = .ai
             qr.panelOpen = false
             chirp.panelOpen = false
@@ -600,21 +613,36 @@ struct ExpandedView: View {
             rai.close()
             usageAPI.panelOpen = false
         }
+        .onChange(of: qr.panelOpen) { _, open in if open { projects.close() } }
+        .onChange(of: chirp.panelOpen) { _, open in if open { projects.close() } }
+        .onChange(of: live.panelOpen) { _, open in if open { projects.close() } }
         .onAppear { shown.wrappedValue = true }
         // Neo lên trên: tab nào thấp hơn thì hàng tab cũng không bị đẩy xuống.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        // Thả file vào bất kỳ đâu trên notch đang mở đều vào khay.
-        .onDrop(of: team.panelOpen ? [] : [.fileURL] + DropSaver.types, isTargeted: Binding(
+        // Thả thư mục tạo dự án, thả ngay lên tab Khay để cất như file.
+        .onDrop(of: team.panelOpen ? [] : [.fileURL] + (settings.showTray ? DropSaver.types : []), isTargeted: Binding(
             get: { model.dropTargeted },
             set: { model.dropTargeted = $0 }
         )) { providers in
-            guard settings.showTray else { return false }
-            Haptics.tap(.alignment)
-            // Điểm thả (toạ độ màn hình) = nơi file bắt đầu bay vào khay.
-            tray.accept(providers, at: NSEvent.mouseLocation)
-            model.tab = .tray
-            return true
+            acceptDrop(providers, intoTray: tray.draggingFiles || NSEvent.modifierFlags.contains(.option))
         }
+    }
+
+    private func acceptDrop(_ providers: [NSItemProvider], intoTray: Bool) -> Bool {
+        guard !intoTray || settings.showTray else { return false }
+        if !settings.showTray,
+           let urls = NSPasteboard(name: .drag).readObjects(forClasses: [NSURL.self],
+                                                           options: [.urlReadingFileURLsOnly: true]) as? [URL],
+           !urls.isEmpty, !urls.contains(where: ProjectWorkspaces.isProjectFolder) {
+            return false
+        }
+        model.dropTargeted = false
+        Haptics.tap(.alignment)
+        tray.accept(providers, at: NSEvent.mouseLocation, acceptsFiles: settings.showTray,
+                    onFolders: intoTray ? nil : { projects.addFolders($0) })
+        if settings.showTray { model.tab = .tray }
+        if intoTray { projects.close() }
+        return true
     }
 }
 

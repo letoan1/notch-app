@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Combine
+import Carbon.HIToolbox
 
 /// Cửa sổ trong suốt phủ vùng notch, nằm trên menu bar.
 final class NotchPanel: NSPanel {
@@ -120,6 +121,14 @@ final class NotchController {
     private let raiHotKey = HotKey(id: 2)
     /// Phím tắt tra nhanh của Rái (id 3, 4 đã dùng cho thẻ xin quyền).
     private let lookupHotKey = HotKey(id: 5)
+    private let projectHotKey = HotKey(id: 6)
+    private let projectLaunchKeys: [(destination: ProjectWorkspaces.Destination, key: HotKey, code: UInt32)] = [
+        (.editor, HotKey(id: 7), UInt32(kVK_ANSI_1)),
+        (.terminal, HotKey(id: 8), UInt32(kVK_ANSI_2)),
+        (.link, HotKey(id: 9), UInt32(kVK_ANSI_3)),
+        (.task, HotKey(id: 10), UInt32(kVK_ANSI_4)),
+    ]
+    private var projectLaunchKeysRegistered = false
     private var cancellables = Set<AnyCancellable>()
     /// Menu chuột phải đang mở: giữ notch, không thu lại (thu lại sẽ đóng menu).
     private var menuTracking = false
@@ -163,7 +172,10 @@ final class NotchController {
         }.store(in: &cancellables)
 
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            MainActor.assumeIsolated { self?.handleKey(event) ?? event }
+            MainActor.assumeIsolated {
+                guard let self else { return event }
+                return self.handleKey(event)
+            }
         }
         // Yêu cầu của Claude tới lúc chuột đứng yên vẫn phải mở notch.
         permissions.$requests.receive(on: DispatchQueue.main).sink { [weak self] _ in
@@ -198,6 +210,7 @@ final class NotchController {
         }
         setUpRai()
         setUpTeam()
+        setUpProjects()
         for (name, tracking) in [(NSMenu.didBeginTrackingNotification, true),
                                  (NSMenu.didEndTrackingNotification, false)] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -370,10 +383,11 @@ final class NotchController {
             MainActor.assumeIsolated {
                 guard let self, self.active != nil else { return }
                 if RaiAssistant.shared.panelOpen {
+                    ProjectWorkspaces.shared.close()
                     TeamLink.shared.close()
                     self.updateKeyFocus()
                     if self.model.expanded { self.panel.makeKey() }
-                } else if self.model.expanded, self.pinned {
+                } else if self.model.expanded, self.pinned, !ProjectWorkspaces.shared.panelOpen {
                     self.setExpanded(false)
                 }
                 self.tick()
@@ -418,9 +432,10 @@ final class NotchController {
             MainActor.assumeIsolated {
                 guard let self, self.active != nil else { return }
                 if TeamLink.shared.panelOpen {
+                    ProjectWorkspaces.shared.close()
                     self.updateKeyFocus()
                     if self.model.expanded { self.panel.makeKey() }
-                } else if self.model.expanded, self.pinned, !self.teamReopening {
+                } else if self.model.expanded, self.pinned, !self.teamReopening, !ProjectWorkspaces.shared.panelOpen {
                     // Mở bằng thẻ (notch đang ghim): đóng màn TeamLink thì thu notch, giống Rái.
                     // Đang mở lại từ trạng thái cất thì không: lần tắt đó chỉ là dọn màn cũ.
                     self.setExpanded(false)
@@ -513,6 +528,66 @@ final class NotchController {
         }
     }
 
+    private func setUpProjects() {
+        let projects = ProjectWorkspaces.shared
+        projects.toggleInNotch = { [weak self] in
+            if ProjectWorkspaces.shared.panelOpen {
+                self?.setExpanded(false)
+            } else {
+                self?.showProjects()
+            }
+        }
+        projects.showInNotch = { [weak self] in self?.showProjects() }
+        projects.dismissInNotch = { [weak self] in
+            if ProjectWorkspaces.shared.panelOpen { self?.setExpanded(false) }
+        }
+        projectHotKey.onPress = {
+            MainActor.assumeIsolated { ProjectWorkspaces.shared.toggleInNotch?() }
+        }
+        projectHotKey.register(keyCode: UInt32(kVK_ANSI_P), modifiers: UInt32(controlKey | optionKey))
+        for (destination, key, _) in projectLaunchKeys {
+            key.onPress = { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, self.projectsWantKey, self.panel.isKeyWindow,
+                          ProjectWorkspaces.shared.draft == nil else { return }
+                    ProjectWorkspaces.shared.open(destination)
+                }
+            }
+        }
+
+        projects.$panelOpen.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }.store(in: &cancellables)
+        projects.$draft.map { $0 != nil }.removeDuplicates().dropFirst()
+            .receive(on: DispatchQueue.main).sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.syncProjectLaunchKeys() }
+            }.store(in: &cancellables)
+        NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: nil,
+                                               queue: .main) { [weak self] note in
+            MainActor.assumeIsolated {
+                guard let self, note.object as? NSWindow === self.panel, self.projectsWantKey else { return }
+                self.setExpanded(false)
+            }
+        }
+    }
+
+    private func showProjects() {
+        guard permissions.current == nil, !model.welcome, !model.welcomePending else { return }
+        if !model.expanded {
+            if settings.displayMode == .mouse { layout() }
+            activateSlotUnderMouse()
+            setExpanded(true)
+        }
+        ProjectWorkspaces.shared.present()
+        RaiAssistant.shared.close()
+        TeamLink.shared.close(animated: false, sync: false)
+        VietQRStore.shared.panelOpen = false
+        ChirpClient.shared.panelOpen = false
+        LiveActivityCenter.shared.panelOpen = false
+        tick()
+        panel.makeKey()
+    }
+
     private static var primaryScreen: NSScreen { NSScreen.screens.first ?? NSScreen.main! }
 
     private static func screen(containing point: NSPoint) -> NSScreen? {
@@ -585,9 +660,10 @@ final class NotchController {
         let isQuestion = !questions.isEmpty
         // Rái cần chỗ cho câu trả lời: notch cao như thẻ câu hỏi. Màn chi tiết của thẻ Claude cũng vậy.
         // TeamLink: giữ chiều cao tới khi màn này tắt hẳn (sau khi notch thu xong), không hạ giữa lúc đang thu.
-        let raiOpen = (RaiAssistant.shared.panelOpen && model.expanded || TeamLink.shared.panelOpen) && permissions.current == nil
+        let auxiliaryOpen = (model.expanded && (RaiAssistant.shared.panelOpen || ProjectWorkspaces.shared.panelOpen)
+                             || TeamLink.shared.panelOpen) && permissions.current == nil
         let detail = permissions.detailOpen && !isQuestion
-        if model.tall != (isQuestion || raiOpen || detail) { model.tall = isQuestion || raiOpen || detail }
+        if model.tall != (isQuestion || auxiliaryOpen || detail) { model.tall = isQuestion || auxiliaryOpen || detail }
         let questionHeight = isQuestion ? Self.questionBodyHeight(questions) : detail ? 252 : NotchModel.tallBodyHeight
         if model.tall, model.tallHeight != questionHeight { model.tallHeight = questionHeight }
         let wantMirror = model.tab == .mirror
@@ -639,6 +715,13 @@ final class NotchController {
                          width: size.width + orbL + orbR, height: size.height + model.topGap)
             .insetBy(dx: -margin.0, dy: -margin.1)
         lastHot = hot
+        if projectsWantKey && !fileDragActive {
+            if pressBegan, !hot.contains(mouse), !RoostMenu.shared.isNotchMenuOpen {
+                setExpanded(false)
+            }
+            scheduleHover(leftDown ? Self.fastPoll : nil)
+            return
+        }
 
         // Thẻ thông báo đang hiện: rê chuột lên thì giữ thẻ, bấm thì chạy hành động (không mở notch).
         if let alert = model.alert, !model.expanded {
@@ -691,21 +774,40 @@ final class NotchController {
 
     /// Khay đang có file được chọn (notch mở, tab khay, không có thẻ Claude).
     private var trayWantsKey: Bool {
-        model.expanded && model.tab == .tray && permissions.current == nil && !tray.selection.isEmpty
+        model.expanded && model.tab == .tray && permissions.current == nil
+            && !ProjectWorkspaces.shared.panelOpen && !tray.selection.isEmpty
     }
 
-    /// Panel chỉ nhận bàn phím khi Claude hỏi (ô "Khác…") hoặc khay đang chọn file.
+    private var projectsWantKey: Bool {
+        model.expanded && permissions.current == nil && ProjectWorkspaces.shared.panelOpen
+    }
+
+    private func syncProjectLaunchKeys() {
+        // Panel không kích hoạt Roost. Phím Command có thể được chuyển cho app đang ở phía trước.
+        let shouldRegister = projectsWantKey && panel.isKeyWindow && ProjectWorkspaces.shared.draft == nil
+        guard projectLaunchKeysRegistered != shouldRegister else { return }
+        projectLaunchKeysRegistered = shouldRegister
+        for (_, key, code) in projectLaunchKeys {
+            if shouldRegister {
+                key.register(keyCode: code, modifiers: UInt32(cmdKey))
+            } else {
+                key.unregister()
+            }
+        }
+    }
+
     private func updateKeyFocus() {
         guard active != nil else { return }
+        defer { syncProjectLaunchKeys() }
         let isQuestion = permissions.current?.questions?.isEmpty == false || permissions.detailOpen
         // Tab Ngân hàng có ô nhập số tiền: cho phép nhận bàn phím khi bấm vào ô, nhưng không tự giành focus.
         let bank = model.expanded && VietQRStore.shared.panelOpen
         let rai = model.expanded && (RaiAssistant.shared.panelOpen || TeamLink.shared.panelOpen)
-        let wantsKey = isQuestion || rai || (trayWantsKey && !TrayQuickLook.shared.isActive)
+        let wantsKey = isQuestion || rai || projectsWantKey || (trayWantsKey && !TrayQuickLook.shared.isActive)
         panel.allowsKey = wantsKey
         // Quick Look đang mở (kể cả lúc còn chạy hiệu ứng hiện ra): không giành key, nếu không nó tự đóng.
         if bank, panel.isKeyWindow { keyFromBank = true }
-        if trayWantsKey, !panel.isKeyWindow, !TrayQuickLook.shared.isActive {
+        if (trayWantsKey || projectsWantKey), !panel.isKeyWindow, !TrayQuickLook.shared.isActive {
             panel.makeKey()
         } else if !wantsKey, !bank, panel.isKeyWindow, !(keyFromBank && model.expanded) {
             // Key có được từ màn hình Ngân hàng: chỉ trả khi notch đã thu (ẩn/hiện panel lúc đang mở = notch tắt rồi mở lại).
@@ -735,7 +837,9 @@ final class NotchController {
 
     /// Space = Xem nhanh, Esc = bỏ chọn, ⌘A = chọn hết (trong khay).
     private func handleKey(_ event: NSEvent) -> NSEvent? {
-        guard event.window === panel, trayWantsKey else { return event }
+        guard event.window === panel else { return event }
+        if projectsWantKey { return handleProjectKey(event) }
+        guard trayWantsKey else { return event }
         switch event.keyCode {
         case 49 where event.isARepeat:
             return nil   // giữ Space: không bật / tắt liên tục
@@ -751,6 +855,52 @@ final class NotchController {
         default:
             return event
         }
+    }
+
+    private func handleProjectKey(_ event: NSEvent) -> NSEvent? {
+        guard !RoostMenu.shared.isNotchMenuOpen,
+              (panel.firstResponder as? NSTextView)?.hasMarkedText() != true else { return event }
+        let projects = ProjectWorkspaces.shared
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if event.keyCode == UInt16(kVK_Tab), modifiers.isEmpty || modifiers == .shift {
+            let backwards = modifiers == .shift
+            if projects.draft != nil {
+                projects.moveDraftFocus(backwards: backwards)
+            } else {
+                projects.moveDestination(backwards: backwards)
+            }
+            return nil
+        }
+        if modifiers.isEmpty {
+            switch Int(event.keyCode) {
+            case kVK_Escape:
+                if projects.draft != nil { projects.cancelEdit() } else { setExpanded(false) }
+                return nil
+            case kVK_Return, kVK_ANSI_KeypadEnter:
+                if !event.isARepeat {
+                    if projects.draft != nil { projects.saveEdit() } else { projects.open(projects.keyboardDestination) }
+                }
+                return nil
+            case kVK_UpArrow where projects.draft == nil:
+                projects.moveSelection(-1)
+                return nil
+            case kVK_DownArrow where projects.draft == nil:
+                projects.moveSelection(1)
+                return nil
+            default: break
+            }
+        }
+        if modifiers == .command, projects.draft == nil {
+            if let shortcut = projectLaunchKeys.first(where: { $0.code == UInt32(event.keyCode) }) {
+                if !event.isARepeat { projects.open(shortcut.destination) }
+                return nil
+            }
+            if event.keyCode == UInt16(kVK_ANSI_E) {
+                if !event.isARepeat { projects.edit() }
+                return nil
+            }
+        }
+        return event
     }
 
     // MARK: - File bay vào khay
@@ -983,7 +1133,7 @@ final class NotchController {
     /// Trả nil = đã xử lý (nuốt event), trả event = để hệ thống xử lý tiếp.
     private func handleScroll(_ event: NSEvent) -> NSEvent? {
         guard event.window === panel, model.expanded, model.tab == .media,
-              permissions.current == nil, calendar.access == .granted
+              permissions.current == nil, !ProjectWorkspaces.shared.panelOpen, calendar.access == .granted
         else { return event }
 
         // Chỉ vùng lịch: bên phải cột nhạc (340pt), dưới hàng tab.
@@ -1200,6 +1350,8 @@ final class NotchController {
             if VietQRStore.shared.panelOpen { VietQRStore.shared.panelOpen = false }
             if ChirpClient.shared.panelOpen { ChirpClient.shared.panelOpen = false }
             if LiveActivityCenter.shared.panelOpen { LiveActivityCenter.shared.panelOpen = false }
+            ProjectWorkspaces.shared.close()
+            syncProjectLaunchKeys()
             RaiAssistant.shared.close()
             // Màn TeamLink thu cùng notch, chỉ cất đi; tắt lúc notch mở lại (đổi gì ngay sau khi thu là notch nháy).
             if TeamLink.shared.panelOpen { TeamLink.shared.parked = true }

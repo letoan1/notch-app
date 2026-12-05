@@ -5,13 +5,14 @@ import AppKit
 // hoặc không dùng (ẩn hẳn). Nút Cài đặt luôn có ở cuối thanh công cụ. Mỗi cột tối đa 3 nút.
 
 enum NotchAction: String, CaseIterable, Codable, Identifiable {
-    case rai, team, keepAwake, focusTimer, usage, vietQR, chirp, lyrics, headphones, cleanKeyboard, quit
+    case rai, team, projects, keepAwake, focusTimer, usage, vietQR, chirp, lyrics, headphones, cleanKeyboard, quit
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .rai: return L("Hỏi Rái", "Ask Rái")
         case .team: return "TeamLink"
+        case .projects: return L("Bàn làm việc theo dự án", "Project workspaces")
         case .keepAwake: return L("Giữ máy thức", "Keep awake")
         case .focusTimer: return L("Đồng hồ tập trung", "Focus timer")
         case .usage: return L("Mức dùng Claude", "Claude usage")
@@ -28,6 +29,7 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .rai: return "text.bubble"
         case .team: return "person.2"
+        case .projects: return "folder"
         case .keepAwake: return "cup.and.saucer"
         case .focusTimer: return "timer"
         case .usage: return "gauge.with.dots.needle.33percent"
@@ -56,6 +58,7 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .rai: RaiAssistant.shared.toggle()
         case .team: TeamLink.shared.toggle()
+        case .projects: ProjectWorkspaces.shared.toggleInNotch?()
         case .keepAwake: KeepAwakeMenu.pop()
         case .focusTimer: FocusTimerMenu.pop()
         case .usage:
@@ -81,7 +84,7 @@ enum LayoutSlot: String { case left, right, toolbar, unused }
 struct NotchLayout: Codable, Equatable {
     static let maxOrbs = 3
 
-    var left: [NotchAction] = []
+    var left: [NotchAction] = [.projects]
     var right: [NotchAction] = [.focusTimer]
     var toolbar: [NotchAction] = [.rai, .usage, .keepAwake, .chirp]
 
@@ -254,7 +257,7 @@ struct NotchOrb: View {
         .buttonStyle(.plain)
         .onHover { hover.wrappedValue = $0 }
         .animation(.spring(response: 0.25, dampingFraction: 0.7), value: hover.wrappedValue)
-        .help(action.title)
+        .help(action == .projects ? "\(action.title) (\(ProjectWorkspaces.shortcut))" : action.title)
     }
 
     @ViewBuilder private func content(_ p: HeaderPalette) -> some View {

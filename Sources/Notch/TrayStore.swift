@@ -104,7 +104,8 @@ final class TrayStore: ObservableObject {
     /// Thả file lên notch (toạ độ màn hình) → NotchController chạy hiệu ứng bay vào rồi mới thêm vào khay.
     var onDrop: (([URL], NSPoint) -> Void)?
 
-    func accept(_ providers: [NSItemProvider], at point: NSPoint? = nil) {
+    func accept(_ providers: [NSItemProvider], at point: NSPoint? = nil, acceptsFiles: Bool = true,
+                onFolders: (([URL]) -> Void)? = nil) {
         let group = DispatchGroup()
         let loaded = DroppedURLs()
         for (i, provider) in providers.enumerated() {
@@ -114,7 +115,7 @@ final class TrayStore: ObservableObject {
                     if let url, url.isFileURL { loaded.append(i, url) }
                     group.leave()
                 }
-            } else {
+            } else if acceptsFiles {
                 // Ảnh, link, đoạn chữ kéo từ trình duyệt / app khác: lưu thành file rồi mới vào khay.
                 group.enter()
                 DropSaver.save(provider) { url in
@@ -127,7 +128,16 @@ final class TrayStore: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 // Giữ đúng thứ tự thả; bỏ file đã có trong khay.
-                let urls = loaded.sorted.map(\.standardizedFileURL)
+                var urls = loaded.sorted.map(\.standardizedFileURL)
+                if let onFolders {
+                    let folders = urls.filter(ProjectWorkspaces.isProjectFolder)
+                    if !folders.isEmpty {
+                        let folderSet = Set(folders)
+                        urls.removeAll(where: folderSet.contains)
+                        onFolders(folders)
+                    }
+                }
+                guard acceptsFiles else { return }
                 let fresh = urls.filter { !self.files.contains($0) }
                 if let point, let onDrop = self.onDrop, !fresh.isEmpty {
                     onDrop(fresh, point)

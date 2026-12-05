@@ -13,6 +13,7 @@ struct BeretIcon: View {
         "speaker.wave.2.fill": "sound", "cpu": "system", "gearshape": "settings", "gearshape.fill": "settings",
         "cup.and.saucer": "coffee", "cup.and.saucer.fill": "coffee-hot", "power": "power",
         "text.bubble": "chat", "person.2": "team", ChirpMark.symbol: "chirp",
+        "folder": "project", "folder.fill": "project",
         "quote.bubble": "lyrics", "quote.bubble.fill": "lyrics", "moon.zzz": "sleep", "moon.zzz.fill": "sleep",
         "shuffle": "shuffle", "repeat": "repeat", "repeat.1": "repeat-one", "timer": "timer",
         "pause.circle.fill": "pause", "pause.fill": "pause", "play.fill": "play",
