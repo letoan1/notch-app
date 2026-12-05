@@ -910,7 +910,7 @@ struct AlertsPane: View {
             SSection(L("Báo trên notch", "Notch alerts"),
                      note: L("Mất mạng chỉ báo khi kéo dài hơn vài giây, Wi-Fi chập chờn thoáng qua sẽ không làm phiền bạn. Cắm sạc luôn được báo.",
                              "Connection loss only shows when it lasts more than a few seconds. Plugging in the charger is always shown."),
-                     reset: { alerts.battery = true; alerts.capsLock = true; alerts.inputSource = true; alerts.network = true; alerts.hud = true; alerts.push = true; alerts.live = true }) {
+                     reset: { alerts.battery = true; alerts.capsLock = true; alerts.inputSource = true; alerts.network = true; alerts.hud = true; alerts.push = true; alerts.live = true; alerts.iphoneLive = true }) {
                 SToggleRow(icon: "battery.25percent", title: L("Pin yếu và pin đầy", "Low and full battery"),
                            detail: L("Báo ở 20% và 10%, và khi sạc đầy.", "At 20% and 10%, and when charging finishes."),
                            divider: false, isOn: $alerts.battery)
@@ -932,6 +932,11 @@ struct AlertsPane: View {
                            detail: L("Đơn giao hàng, tỷ số, build đang chạy nằm trên cánh notch và tự cập nhật tới khi xong.",
                                      "Deliveries, scores and running builds sit beside the notch and update until they finish."),
                            isOn: $alerts.live)
+                SToggleRow(icon: "iphone.radiowaves.left.and.right", title: L("Live Activity từ iPhone", "Live Activities from iPhone"),
+                           detail: L("Grab, Shopee và app khác đang có Live Activity trên iPhone hiện trên cánh notch, kèm thời gian đã chạy. macOS không cho đọc nội dung như giờ giao.",
+                                     "Grab, Shopee and other apps with a Live Activity on your iPhone show beside the notch with the time elapsed. macOS doesn't share details like the delivery time."),
+                           isOn: $alerts.iphoneLive)
+                    .disabled(!alerts.live)
                 SToggleRow(icon: "speaker.wave.2", title: L("Thay HUD âm lượng và độ sáng", "Replace the volume and brightness HUD"),
                            detail: perms.accessibilityTrusted
                                ? L("Âm lượng, độ sáng màn hình và đèn bàn phím hiện gọn ở hai bên notch.",
