@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/letoan1/notch-app/releases/download/v1.5.1/Roost-1.5.1.dmg"><b>Tải Roost cho Mac (.dmg)</b></a>
+  <a href="https://github.com/letoan1/notch-app/releases/download/v1.6.0/Roost-1.6.0.dmg"><b>Tải Roost cho Mac (.dmg)</b></a>
   &nbsp;·&nbsp;
   <a href="site/index.html">Trang giới thiệu</a>
   &nbsp;·&nbsp;

@@ -1,0 +1,18 @@
+{
+  "vi": [
+    "Notch mượt hơn và nhẹ hơn: gần như không tốn CPU khi chuột ở xa, mở app nhanh hơn, không còn khựng vài giây lúc khởi động.",
+    "Không gian dự án: mở nhanh thư mục, terminal và trình soạn thảo của từng dự án ngay trên notch.",
+    "Thú cưng trên màn hình (Premium): mèo đi lại, phản ứng khi bạn gõ phím và nhún theo nhạc, có thêm nhiều bộ lông mới.",
+    "Thanh độ sáng hiện đúng màn hình khi dùng BetterDisplay.",
+    "Không còn báo đổi bộ gõ khi macOS tự chuyển lúc nhập mật khẩu.",
+    "Giao diện Béret: thẻ xin quyền của Claude không còn che hàng tab phía trên."
+  ],
+  "en": [
+    "Smoother, lighter notch: almost no CPU while the pointer is far away, and faster launch without the few-second stall.",
+    "Project workspaces: open each project's folder, terminal and editor right from the notch.",
+    "Desktop pet (Premium): a cat that walks around, reacts to your typing and bounces to music, with several new coats.",
+    "The brightness bar now appears on the right screen when using BetterDisplay.",
+    "No more input source alerts when macOS switches it by itself for password fields.",
+    "Béret theme: the Claude permission card no longer covers the tab row."
+  ]
+}
