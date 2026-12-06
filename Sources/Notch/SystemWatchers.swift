@@ -171,11 +171,14 @@ final class CapsLockWatcher {
 
 /// Bộ gõ tiếng Việt có sẵn của macOS (Telex, VNI...) bật hay tắt. Nghe thông báo đổi bộ gõ của hệ thống,
 /// không poll. Chỉ báo khi chuyển giữa Việt và không Việt (đổi hai bàn phím tiếng Anh thì im).
+/// macOS cũng tự đổi bộ gõ tạm thời (ô mật khẩu, Secure Keyboard Entry, app chỉ nhận chữ Latin, IM khởi động lại)
+/// và gửi cùng thông báo đó: chờ ổn định rồi chỉ báo khi lựa chọn đã lưu của người dùng cũng đổi theo.
 @MainActor
 final class InputSourceWatcher {
     var onChange: ((Bool) -> Void)?
     private var last = InputSourceWatcher.isVietnamese()
     private var observer: NSObjectProtocol?
+    private var pending: DispatchWorkItem?
 
     func start() {
         guard observer == nil else { return }
@@ -183,16 +186,47 @@ final class InputSourceWatcher {
             forName: NSNotification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String),
             object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.report() }
+            MainActor.assumeIsolated { self?.schedule() }
         }
     }
 
+    /// Gộp các thông báo dồn dập, đọc lại sau khi hệ thống ổn định (đổi qua lại nhanh thì im).
+    private func schedule() {
+        pending?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.report() }
+        }
+        pending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)
+    }
+
     private func report() {
+        pending = nil
+        // Ô mật khẩu ép bàn phím Latin: không phải người dùng đổi, giữ nguyên trạng thái cũ.
+        if IsSecureEventInputEnabled() { return }
         let vi = Self.isVietnamese()
         guard vi != last else { return }
+        // Lựa chọn đã lưu không đổi theo: đổi tạm do hệ thống, bỏ qua.
+        if let chosen = Self.selectedIsVietnamese(), chosen != vi { return }
         last = vi
         guard AlertSettings.shared.inputSource else { return }
         onChange?(vi)
+    }
+
+    /// Bộ gõ người dùng đã chọn (com.apple.HIToolbox AppleSelectedInputSources), chỉ đổi khi người dùng chọn.
+    /// nil nếu không đọc được.
+    static func selectedIsVietnamese() -> Bool? {
+        let app = "com.apple.HIToolbox" as CFString
+        CFPreferencesAppSynchronize(app)
+        guard let list = CFPreferencesCopyAppValue("AppleSelectedInputSources" as CFString, app) as? [[String: Any]]
+        else { return nil }
+        let keyboard = list.filter { ($0["InputSourceKind"] as? String) != "Non Keyboard Input Method" }
+        guard !keyboard.isEmpty else { return nil }
+        return keyboard.contains { item in
+            ["Bundle ID", "Input Mode", "KeyboardLayout Name"].contains {
+                (item[$0] as? String)?.contains("Vietnamese") == true
+            }
+        }
     }
 
     /// Ngôn ngữ đầu tiên của bộ gõ hiện tại là "vi", hoặc mã bộ gõ là của VietnameseIM.
