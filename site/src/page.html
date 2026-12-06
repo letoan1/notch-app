@@ -431,14 +431,30 @@ footer a:hover{color:var(--paper)}
   .row:hover{padding-left:12px}
   .final{padding-top:90px}
 }
+/* opening: the app icon flies into the notch, the notch opens into the page */
+.splash{position:fixed;inset:0;z-index:100;overflow:hidden;cursor:pointer}
+.iris{position:absolute;top:0;left:50%;width:170px;height:32px;transform:translateX(-50%);border-radius:0 0 16px 16px;background:#000;box-shadow:0 0 0 200vmax var(--ink);transition:width .55s cubic-bezier(.3,1.35,.5,1),height .55s cubic-bezier(.3,1.35,.5,1),border-radius .5s,background-color .35s}
+.iris-in{height:100%;display:flex;align-items:center;justify-content:center;gap:12px;color:#fff;font:800 24px/1 var(--display);font-stretch:condensed;text-transform:uppercase;opacity:0;transition:opacity .25s}
+.iris-in img{width:34px;height:34px;border-radius:9px}
+.flyicon{position:absolute;left:50%;top:50%;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:26px;opacity:0;transform:scale(.7);transition:transform .7s cubic-bezier(.6,0,.2,1),opacity .4s;box-shadow:0 0 80px 10px rgba(255,91,31,.35)}
+.splash.p0 .flyicon{opacity:1;transform:scale(1);transition:transform .6s cubic-bezier(.2,1.4,.4,1),opacity .4s}
+.splash.p1 .flyicon{opacity:0;transform:translateY(calc(-50vh + 40px)) scale(.3)}
+.splash.p1 .iris{width:min(360px,80vw);height:78px;border-radius:0 0 30px 30px;transition-delay:.35s}
+.splash.p1 .iris-in{opacity:1;transition-delay:.6s}
+.splash.p2 .iris{width:100vw;height:100vh;border-radius:0;background-color:transparent;transition:width .85s cubic-bezier(.7,0,.15,1),height .85s cubic-bezier(.7,0,.15,1),border-radius .85s,background-color .45s .15s}
+.splash.p2 .iris-in{opacity:0;transition-delay:0s}
+.splash .skip{position:absolute;right:22px;bottom:20px;color:rgba(255,255,255,.45);transition:opacity .3s}
+.splash.p2 .skip{opacity:0}
 @media (prefers-reduced-motion:reduce){
+  .splash{display:none}
   *,*::before,*::after{animation:none!important;transition:none!important}
   .rv,.fit>span,.big span{opacity:1;transform:none}
 }
 </style>
-<noscript><style>.rv,.fit>span,.big span{opacity:1;transform:none}.fit{font-size:11vw;white-space:normal;width:auto}.big{font-size:24vw}</style></noscript>
+<noscript><style>.splash{display:none}.rv,.fit>span,.big span{opacity:1;transform:none}.fit{font-size:11vw;white-space:normal;width:auto}.big{font-size:24vw}</style></noscript>
 </head>
 <body>
+<div class="splash" id="splash" aria-hidden="true"><div class="iris"><div class="iris-in"><img src="{{root}}assets/icon-192.webp" alt="">Roost</div></div><img class="flyicon" src="{{root}}assets/icon-192.webp" alt=""><span class="skip mono">[[Bấm để bỏ qua||Click to skip]]</span></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></symbol>
   <symbol id="i-cam" viewBox="0 0 24 24"><path d="m23 7-7 5 7 5V7Z"/><rect x="1" y="5" width="15" height="14" rx="2"/></symbol>
@@ -812,7 +828,20 @@ const h1=$('#h1'),hero=$('#hero'),hrow=$('.hrow'),big=$('#big');
 const fit=()=>{const w=h1.clientWidth,ls=$$('.fit',h1);ls.forEach(l=>{l.style.fontSize='100px';l.style.fontSize=Math.floor(100*w/l.offsetWidth*.99)+'px'});
   if(pin){const W=Math.min(1040,innerWidth*.72),avail=innerHeight-W*.2611-74-hrow.offsetHeight-80,h=h1.offsetHeight;if(h>avail){const k=avail/h;ls.forEach(l=>l.style.fontSize=parseFloat(l.style.fontSize)*k+'px')}}
   big.style.fontSize='100px';big.style.fontSize=Math.floor(100*(big.clientWidth-20)/[...big.children].reduce((s,c)=>s+c.offsetWidth,0)*.94)+'px'};
-fit();(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{fit();requestAnimationFrame(()=>document.body.classList.add('ready'))});
+// opening: icon in the middle of a dark screen flies up into the notch, the notch opens into the whole page;
+// the headline rises as it opens. Click skips. ?introSlow plays it 4x slower for checking.
+const splash=$('#splash'),SLOW=/[?&]introSlow/.test(location.search)?4:1;
+const opened=new Promise(done=>{
+  if(reduce||location.hash){splash.remove();return done()}
+  const ts=[],end=()=>{ts.forEach(clearTimeout);splash.remove();done()};
+  requestAnimationFrame(()=>requestAnimationFrame(()=>splash.classList.add('p0')));
+  ts.push(setTimeout(()=>{splash.classList.remove('p0');splash.classList.add('p1')},750*SLOW));
+  ts.push(setTimeout(()=>splash.classList.add('p2'),1900*SLOW));
+  ts.push(setTimeout(done,2150*SLOW));
+  ts.push(setTimeout(end,2850*SLOW));
+  splash.addEventListener('click',end);
+});
+fit();Promise.all([document.fonts?document.fonts.ready:null,opened]).then(()=>{fit();requestAnimationFrame(()=>document.body.classList.add('ready'))});
 let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{fit();sizeHs();tick()},120)});
 
 // notch tabs in the hero swap the real capture
