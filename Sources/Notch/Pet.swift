@@ -320,6 +320,8 @@ class PetBase {
     var mouthOpen = false
     var lookX: CGFloat = 0
     private(set) var mood: PetMood = .idle
+    /// Tăng mỗi lần đổi mood / làm trò: bước hẹn giờ của trò cũ thấy khác thì bỏ (không kéo thú cưng về tư thế cũ).
+    private var actionToken = 0
     var ink: NSColor { .white }
     /// Nhu cầu và đồ mặc (chỉ Rái dùng, xem RaiCare).
     var need: PetNeed = .none
@@ -363,7 +365,17 @@ class PetBase {
     func clearParts() {}
     func special() -> (CFTimeInterval, String?) { (0.5, nil) }
 
+    /// Bước sau của một trò; bỏ qua nếu thú cưng đã đổi mood hoặc sang trò khác.
+    func later(_ delay: CFTimeInterval, _ step: @escaping (PetBase) -> Void) {
+        let token = actionToken
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, self.actionToken == token else { return }
+            step(self)
+        }
+    }
+
     func apply(_ mood: PetMood) {
+        actionToken += 1
         self.mood = mood
         root.removeAllAnimations()
         actor.removeAllAnimations()
@@ -386,6 +398,7 @@ class PetBase {
 
     /// Trả về (thời lượng, chữ bong bóng, màu chữ).
     func react(_ kind: PetReaction) -> (CFTimeInterval, String?, NSColor?) {
+        actionToken += 1
         actor.removeAllAnimations()
         root.removeAllAnimations()
         clearParts()
@@ -420,8 +433,8 @@ class PetBase {
             return (1.4, nil, nil)
         case .lookAround:
             look(-1)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self.look(1) }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { self.look(0) }
+            later(0.8) { $0.look(1) }
+            later(1.6) { $0.look(0) }
             return (2.3, "?", nil)
         case .special:
             let (d, text) = special()
@@ -907,10 +920,9 @@ final class Fox: PetBase {
         let squash = NSValue(caTransform3D: CATransform3DMakeScale(1.12, 0.86, 1))
         let id = NSValue(caTransform3D: CATransform3DIdentity)
         actor.add(once("transform", [id, squash, squash, id], times: [0, 0.3, 0.55, 0.7], duration: 1.4), forKey: "crouch")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
-            guard let self else { return }
-            self.eyes = .happy; self.render()
-            self.hop(6, count: 1, period: 0.45)
+        later(0.9) { pet in
+            pet.eyes = .happy; pet.render()
+            pet.hop(6, count: 1, period: 0.45)
         }
         wag(0.2, 0.35, smooth: true)
         return (1.7, "!")

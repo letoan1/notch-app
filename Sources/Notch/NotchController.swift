@@ -135,6 +135,8 @@ final class NotchController {
     private var menuTracking = false
     /// Mở bằng phím tắt: giữ mở tới khi bấm lại phím tắt hoặc chuột vào rồi rời notch.
     private var pinned = false
+    /// Tăng mỗi lần notch đổi mở ↔ đóng: hẹn giờ gắn với một lần mở / đóng thấy khác thì bỏ.
+    private var expandGeneration = 0
     private var hoverStart: Date?
     private var mouseMonitors: [Any] = []
 
@@ -456,11 +458,13 @@ final class NotchController {
                 self.pinned = true
                 self.setExpanded(true)
             }
+            let generation = self.expandGeneration
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     self.teamReopening = false
-                    guard self.model.expanded else { return }
+                    // Notch đã đóng (dù mở lại) trong lúc chờ: đừng bật TeamLink lên lần mở khác.
+                    guard self.expandGeneration == generation, self.model.expanded else { return }
                     TeamLink.shared.present()
                     self.updateKeyFocus()
                     self.panel.makeKey()
@@ -1419,7 +1423,9 @@ final class NotchController {
                 model.tab = tab
             }
         }
+        if model.expanded != value { expandGeneration += 1 }
         model.expanded = value
+        let generation = expandGeneration
         if value {
             AlertClickShield.shared.hide()
             if model.alert != nil { for slot in slots { slot.model.alert = nil } }
@@ -1444,7 +1450,8 @@ final class NotchController {
             // Đợi hiệu ứng đóng chạy xong mới đưa lịch về hôm nay (tránh vẽ lại giữa chừng).
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                 MainActor.assumeIsolated {
-                    guard let self, !self.model.expanded else { return }
+                    // Đã mở lại (dù đóng tiếp) trong lúc chờ: không vẽ lại lịch giữa lần đóng sau.
+                    guard let self, self.expandGeneration == generation, !self.model.expanded else { return }
                     self.calendar.resetToToday()
                 }
             }
