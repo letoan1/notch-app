@@ -227,29 +227,17 @@ final class DesktopPetView: NSView {
     }
 
     func show(_ skin: DesktopPet.Skin) {
-        switch skin {
-        case .classicBlack:
+        do {
+            let data = skin.data
+            if skin.resource != nil && data == nil { throw CocoaError(.fileNoSuchFile) }
+            try scene.showSkin(data, id: skin.skinID)
+        } catch {
+            NSLog("Could not load the bundled %@ skin: %@", skin.rawValue, error.localizedDescription)
             scene.showClassicBlack()
-        case .goldenShaded:
-            showBundledSkin("Golden-Shaded", apply: scene.showGoldenShaded(from:))
-        case .gingerTabby:
-            showBundledSkin("Ginger-Tabby", apply: scene.showGingerTabby(from:))
         }
         artworkPose = nil
         scene.invalidateDrawnPose()
         wake()
-    }
-
-    private func showBundledSkin(_ resource: String, apply: (Data) throws -> Void) {
-        do {
-            guard let url = Bundle.main.url(forResource: resource, withExtension: "kurocat") else {
-                throw CocoaError(.fileNoSuchFile)
-            }
-            try apply(Data(contentsOf: url))
-        } catch {
-            NSLog("Could not load the bundled %@ skin: %@", resource, error.localizedDescription)
-            scene.showClassicBlack()
-        }
     }
 
     func wake(at now: CFTimeInterval = CACurrentMediaTime()) {

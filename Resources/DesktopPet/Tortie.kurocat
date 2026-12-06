@@ -1,0 +1,86 @@
+{
+  "formatVersion": 1,
+  "name": "Tortie",
+  "author": "Roost",
+  "headSurface": "dome",
+  "idleLegs": "chest",
+  "palette": {
+    "body": "#3E2925",
+    "bodyShade": "#33211E",
+    "legs": "#3E2925",
+    "paws": "#3E2925",
+    "earOuter": "#3E2925",
+    "earInner": "#7A4A40",
+    "nose": "#C98272",
+    "mouth": "#24161340",
+    "iris": "#E8AA2E",
+    "pupil": "#1A100D",
+    "tail": "#D9782F",
+    "tailTip": "#3E2925",
+    "whiskers": "#D8C3B6A8",
+    "crease": "#B79A8C80",
+    "outline": "#FFF3E8E0"
+  },
+  "shape": {
+    "bodyWidth": 1.04,
+    "headScale": 1.04,
+    "cheekFullness": 1.06,
+    "earPointiness": 1.0,
+    "tailThickness": 1.05
+  },
+  "regions": [
+    {
+      "space": "rightEar", "fill": "#D9782F",
+      "anchors": [{"x": -80, "y": 20}, {"x": 80, "y": 20}, {"x": 0, "y": -130}]
+    },
+    {
+      "space": "head", "fill": "#D9782F",
+      "anchors": [
+        {"x": 2, "y": -70},
+        {"x": 70, "y": -70},
+        {"x": 70, "y": 2},
+        {"x": 36, "y": -8, "inX": 50, "inY": 0, "outX": 28, "outY": -12},
+        {"x": 18, "y": -18, "inX": 26, "inY": -14, "outX": 8, "outY": -22},
+        {"x": 4, "y": -36, "inX": 6, "inY": -26, "outX": 2, "outY": -48}
+      ]
+    },
+    {
+      "space": "head", "fill": "#C9692A", "alpha": 0.9,
+      "anchors": [
+        {"x": -46, "y": 4},
+        {"x": -30, "y": 0, "inX": -38, "inY": -2, "outX": -26, "outY": 4},
+        {"x": -28, "y": 14, "inX": -24, "inY": 10, "outX": -32, "outY": 18},
+        {"x": -46, "y": 18}
+      ]
+    },
+    {
+      "space": "body", "fill": "#D9782F",
+      "anchors": [
+        {"x": -70, "y": -96},
+        {"x": -8, "y": -96},
+        {"x": -6, "y": -64, "inX": -2, "inY": -82, "outX": -10, "outY": -54},
+        {"x": -26, "y": -40, "inX": -14, "inY": -44, "outX": -38, "outY": -36},
+        {"x": -70, "y": -42}
+      ]
+    },
+    {
+      "space": "body", "fill": "#D9782F",
+      "anchors": [
+        {"x": 16, "y": -30},
+        {"x": 30, "y": -36, "inX": 22, "inY": -36, "outX": 40, "outY": -36},
+        {"x": 70, "y": -30},
+        {"x": 70, "y": 30},
+        {"x": 20, "y": 30},
+        {"x": 14, "y": -6, "inX": 12, "inY": 8, "outX": 16, "outY": -18}
+      ]
+    },
+    {
+      "space": "leftArm", "fill": "#D9782F",
+      "anchors": [{"x": 8, "y": -14}, {"x": 46, "y": -14}, {"x": 40, "y": 14}, {"x": 4, "y": 14}]
+    }
+  ],
+  "marks": [
+    {"space": "tail", "kind": "stroke", "color": "#3E2925", "alpha": 0.85, "width": 5, "points": [[42,-8],[45,7]]},
+    {"space": "tail", "kind": "stroke", "color": "#3E2925", "alpha": 0.8, "width": 4.5, "points": [[62,-8],[65,7]]}
+  ]
+}

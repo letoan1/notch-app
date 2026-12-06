@@ -7,6 +7,7 @@ Roost: app notch cho macOS (SwiftUI + AppKit), build không cần Xcode. Đọc 
 - `./build.sh install`: build release, ký bằng chứng chỉ tự ký "Roost Release Signing" (không có thì "Notch Local Signing"), cài vào `/Applications/Roost.app` rồi mở lại. Build release mất 5–7 phút (cả module biên dịch một lần).
 - `scripts/make-dmg.sh`: đóng gói `dist/Roost-<ver>.dmg` universal (arm64 + x86_64), ký bằng "Roost Release Signing" (không bao giờ ad-hoc: ad-hoc làm người dùng mất quyền sau mỗi bản cập nhật), chưa notarize. Phiên bản lấy từ `CFBundleShortVersionString` trong `Info.plist`.
 - `scripts/bump-cask.sh`: sau khi đăng GitHub Release, sửa version + sha256 trong cask Homebrew (`../homebrew-tap`, repo `letoan1/homebrew-tap`, push qua SSH) để `brew install --cask letoan1/tap/roost` lấy bản mới.
+- `swift scripts/premium-key.swift "Tên"`: ký key Roost Premium (mở desktop pet) cho bạn bè; khoá ký nằm trong Keychain máy chủ app, app chỉ chứa khoá công khai. Xem `docs/PREMIUM.md`.
 - `scripts/demo-claude.sh [--question]`: gửi yêu cầu Claude giả lên notch để thử thẻ xin quyền / câu hỏi.
 - `scripts/demo-push.sh`: thử lệnh `roost push` (thẻ tiến độ cập nhật theo `--id`).
 - `scripts/demo-portal.sh pair|send|clip`: thử Portal (nhận file từ iPhone) bằng curl.

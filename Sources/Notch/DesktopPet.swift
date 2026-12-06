@@ -2,16 +2,49 @@ import AppKit
 import Carbon.HIToolbox
 import Combine
 import CoreGraphics
+import KuroCatEngine
 import SwiftUI
 
 @MainActor
 final class DesktopPet: ObservableObject {
     static let shared = DesktopPet()
 
-    enum Skin: String, CaseIterable {
+    enum Skin: String, CaseIterable, Identifiable {
         case classicBlack = "Classic Black"
         case goldenShaded = "Golden Shaded"
         case gingerTabby = "Ginger Tabby"
+        case mochiCalico = "Mochi Calico"
+        case tuxedo = "Tuxedo"
+        case blueSmoke = "Blue Smoke"
+        case peachCream = "Peach Cream"
+        case tortie = "Tortie"
+
+        var id: String { rawValue }
+
+        /// Bundled `.kurocat` file; Classic Black is built into the engine.
+        var resource: String? {
+            self == .classicBlack ? nil : rawValue.replacingOccurrences(of: " ", with: "-")
+        }
+
+        var skinID: String { rawValue.lowercased().replacingOccurrences(of: " ", with: "-") }
+
+        var data: Data? {
+            guard let resource, let url = Bundle.main.url(forResource: resource, withExtension: "kurocat") else { return nil }
+            return try? Data(contentsOf: url)
+        }
+
+        var blurb: String {
+            switch self {
+            case .classicBlack: L("Mèo mun mắt xanh chanh, kiểu gốc của KuroCat", "The original jet black cat with lime eyes")
+            case .goldenShaded: L("Lông vàng ánh khói, mặt tròn hiền lành", "Smoky golden coat and a gentle round face")
+            case .gingerTabby: L("Cam vằn từ tai tới đuôi, mang tất trắng", "Orange stripes from ears to tail, white socks")
+            case .mochiCalico: L("Tam thể cam đen trên nền trắng, rất mê bàn phím", "Orange and black patches on snow white, loves your keyboard")
+            case .tuxedo: L("Áo đen yếm trắng, không bỏ sót phím nào", "Black and white like a suit, never misses a keystroke")
+            case .blueSmoke: L("Xám xanh khói, mắt xanh lá, trầm tính", "Smoky blue grey with green eyes, quiet and polite")
+            case .peachCream: L("Lông kem đào, má bầu, ngủ ngay khi bạn ngừng gõ", "Peach cream fur and chubby cheeks, naps when you stop typing")
+            case .tortie: L("Nâu sô cô la loang gừng, mắt hổ phách, có ý kiến về code của bạn", "Dark chocolate splashed with ginger, amber eyes and opinions about your code")
+            }
+        }
     }
 
     enum Size: Int, CaseIterable {
@@ -39,6 +72,7 @@ final class DesktopPet: ObservableObject {
     private var sharingChange: AnyCancellable?
     private var musicChange: AnyCancellable?
     private var clockChange: AnyCancellable?
+    private var premiumChange: AnyCancellable?
     private var musicSource: String?
     private var lastPosition: CGPoint?
     private var pointerMonitors: [Any] = []
@@ -73,6 +107,9 @@ final class DesktopPet: ObservableObject {
         sharingChange = SettingsStore.shared.$hideInScreenShare.sink { [weak self] hidden in
             self?.panel?.sharingType = hidden ? .none : .readOnly
         }
+        premiumChange = Premium.shared.$owner.dropFirst().sink { [weak self] _ in
+            DispatchQueue.main.async { self?.refresh() }
+        }
         refresh()
     }
 
@@ -96,6 +133,7 @@ final class DesktopPet: ObservableObject {
 
     func requestInput() {
         defaults.set(true, forKey: "desktopPet.inputRequested")
+        guard Premium.shared.unlocked else { return }
         if CGPreflightListenEventAccess() || CGRequestListenEventAccess() {
             startInput()
         } else if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
@@ -114,7 +152,8 @@ final class DesktopPet: ObservableObject {
     }
 
     private func refresh() {
-        guard enabled, !paused else {
+        // Desktop pet is a Premium feature.
+        guard enabled, !paused, Premium.shared.unlocked else {
             stopInput()
             stopPointerTracking()
             panel?.orderOut(nil)
@@ -273,21 +312,43 @@ final class DesktopPet: ObservableObject {
 
 struct DesktopPetSettings: View {
     @ObservedObject private var pet = DesktopPet.shared
+    @ObservedObject private var premium = Premium.shared
 
     var body: some View {
-        SSection(L("Thú cưng trên desktop", "Desktop pet")) {
-            SRow("cat", L("Chọn thú cưng", "Choose a pet"),
-                 detail: L("Rê chuột qua trán để vuốt ve.", "Rub its forehead with the pointer to pet it.")) {
-                SPicker(Binding(get: { pet.skin }, set: { pet.selectSkin($0) }),
-                        DesktopPet.Skin.allCases, title: { $0.rawValue })
+        if premium.unlocked {
+            unlockedBody
+        } else {
+            DesktopPetPremiumCard()
+        }
+    }
+
+    private var unlockedBody: some View {
+        SSection(L("Thú cưng trên desktop", "Desktop pet"),
+                 note: L("Rê chuột qua trán để vuốt ve.", "Rub its forehead with the pointer to pet it.")) {
+            SBlock(divider: false) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 10)], spacing: 10) {
+                    ForEach(DesktopPet.Skin.allCases) { skin in
+                        SChoiceCard(title: skin.rawValue, subtitle: skin.blurb, selected: pet.skin == skin, height: 104,
+                                    action: { pet.selectSkin(skin) }) {
+                            DesktopPetPreview(skin: skin)
+                        }
+                    }
+                }
             }
             SRow("arrow.up.left.and.arrow.down.right", L("Kích thước", "Size")) {
                 SPicker(Binding(get: { pet.size }, set: { pet.selectSize($0) }),
                         DesktopPet.Size.allCases, title: { "\($0.rawValue)%" })
             }
             SToggleRow(icon: "macwindow", title: L("Hiện ở góc màn hình", "Show in screen corner"),
-                       divider: pet.enabled,
+                       divider: true,
                        isOn: Binding(get: { pet.enabled }, set: { pet.setEnabled($0) }))
+            if let owner = premium.owner {
+                SRow("crown", L("Premium", "Premium"), detail: L("Key của \(owner)", "Key for \(owner)"),
+                     divider: pet.enabled) {
+                    Button(L("Gỡ key", "Remove key")) { premium.deactivate() }
+                        .buttonStyle(SButtonStyle(.link))
+                }
+            }
             if pet.enabled {
                 SRow("keyboard", L("Gõ và bấm chuột theo bạn", "Mirror keys and clicks"),
                      detail: L("Cần quyền Giám sát đầu vào. Hoạt ảnh chỉ dùng mã vị trí phím đang nhấn.",
@@ -299,5 +360,73 @@ struct DesktopPetSettings: View {
                 }
             }
         }
+    }
+}
+
+/// Ảnh mèo ngồi trước bàn phím trên nền xanh đêm, render một lần mỗi skin rồi giữ lại.
+private struct DesktopPetPreview: View {
+    let skin: DesktopPet.Skin
+
+    @MainActor private static var cache: [DesktopPet.Skin: NSImage] = [:]
+
+    @MainActor private static func image(for skin: DesktopPet.Skin) -> NSImage? {
+        if let cached = cache[skin] { return cached }
+        let canvas = DesktopPetView.size
+        guard let cg = RoostCatScene.previewImage(skin.data, id: skin.skinID, pixelWidth: 360) else { return nil }
+        let image = NSImage(cgImage: cg, size: canvas)
+        cache[skin] = image
+        return image
+    }
+
+    var body: some View {
+        ZStack {
+            Color(red: 0.17, green: 0.22, blue: 0.36)
+            if let image = Self.image(for: skin) {
+                Image(nsImage: image).resizable().interpolation(.high).scaledToFit()
+                    .padding(.top, 4)
+            }
+        }
+    }
+}
+
+/// Màn khoá khi chưa có Premium: cả tính năng là Premium, nên nhãn nằm ở tiêu đề chứ không ở một con mèo.
+/// Chưa có chỗ nhập key trên giao diện; `Premium.activate` để dành cho sau.
+private struct DesktopPetPremiumCard: View {
+    var body: some View {
+        SSection(L("Thú cưng trên desktop", "Desktop pet")) {
+            SBlock(divider: false) {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 10) {
+                        ForEach([DesktopPet.Skin.gingerTabby, .mochiCalico, .tuxedo]) { skin in
+                            DesktopPetPreview(skin: skin)
+                                .frame(height: 78)
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 8) {
+                            Text(L("Một chú mèo ngồi gõ phím cùng bạn", "A cat that types right along with you"))
+                                .font(.system(size: 14, weight: .semibold))
+                            Label("Premium", systemImage: "crown.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(Capsule().fill(SUI.accent))
+                        }
+                        perk(L("\(DesktopPet.Skin.allCases.count) bộ lông để chọn, thêm dần theo bản cập nhật",
+                               "\(DesktopPet.Skin.allCases.count) coats to choose from, with more in updates"))
+                        perk(L("Gõ phím và bấm chuột theo bạn, nhún theo nhạc", "Mirrors your keys and clicks and bobs to your music"))
+                        perk(L("Vuốt ve, bế đi chỗ khác, ngủ gật khi máy rảnh", "Pet it, carry it around, watch it doze when you rest"))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func perk(_ text: String) -> some View {
+        Label(text, systemImage: "checkmark")
+            .font(.system(size: 12.5))
+            .foregroundStyle(.secondary)
     }
 }

@@ -137,18 +137,48 @@ public final class RoostCatScene {
         CatSettings.shared.roostSkin = .builtIn(.classicBlack)
     }
 
-    public func showGingerTabby(from data: Data) throws {
-        var skin = try SkinSpec.parse(data)
-        skin.id = "roost:ginger-tabby"
-        skin.roundEyes = true
-        CatSettings.shared.roostSkin = skin
+    /// Wears a bundled `.kurocat` skin; `nil` data means Classic Black.
+    public func showSkin(_ data: Data?, id: String) throws {
+        CatSettings.shared.roostSkin = try Self.skin(data, id: id)
     }
 
-    public func showGoldenShaded(from data: Data) throws {
+    private static func skin(_ data: Data?, id: String) throws -> SkinSpec {
+        guard let data else { return .builtIn(.classicBlack) }
         var skin = try SkinSpec.parse(data)
-        skin.id = "roost:golden-shaded"
+        skin.id = "roost:" + id
         skin.roundEyes = true
+        return skin
+    }
+
+    /// Renders a settled sitting pose for the skin picker, without touching the live pet's state.
+    public static func previewImage(_ data: Data?, id: String, pixelWidth: Int) -> CGImage? {
+        guard let skin = try? skin(data, id: id) else { return nil }
+        let saved = CatSettings.shared.roostSkin
         CatSettings.shared.roostSkin = skin
+        defer { CatSettings.shared.roostSkin = saved }
+
+        let physics = CatPhysics()
+        let frame = CGRect(origin: .zero, size: size)
+        let input = ScriptedFrameInput(now: 0, activeKeys: [], orderedKeys: [],
+                                       mouseScreenPos: CGPoint(x: frame.midX + 30, y: frame.midY - 40),
+                                       mouseVelocity: .zero, leftMouseDown: false, rightMouseDown: false,
+                                       lastMouseMoveTime: 0, lastMouseClickTime: 0, lastKeyActivityTime: 0)
+        var frameInput = input
+        for i in 1...45 {
+            frameInput.now = Double(i) / 60
+            physics.step(dt: 1.0 / 60, windowFrameInScreen: frame, scripted: frameInput)
+        }
+
+        let width = max(1, pixelWidth)
+        let height = max(1, Int((CGFloat(width) * size.height / size.width).rounded()))
+        guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+                                      | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+        ctx.translateBy(x: 0, y: CGFloat(height))
+        ctx.scaleBy(x: CGFloat(width) / size.width, y: -CGFloat(height) / size.height)
+        CatRenderer.draw(in: ctx, physics: physics, showPermissionPill: false, isPreview: true)
+        return ctx.makeImage()
     }
 
     public func key(_ code: UInt16, pressed: Bool, now: CFTimeInterval = CACurrentMediaTime()) {
