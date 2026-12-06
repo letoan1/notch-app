@@ -656,10 +656,14 @@ final class NotchController {
 
     // MARK: - Sự kiện chuột
 
-    /// Lần tick gần nhất (systemUptime): chuột 120 Hz không cần quá một tick mỗi khung 60 Hz.
+    /// Lần tick gần nhất (systemUptime): chuột 120 Hz không cần tick theo từng sự kiện.
     private var lastTickAt: TimeInterval = 0
     private var tickQueued = false
-    private static let tickSpacing: TimeInterval = 1.0 / 60
+    /// Giữ chuột / kéo file / đang chờ độ trễ hover: 60 Hz cho đúng lúc. Còn lại (notch mở, chuột sát notch) 30 Hz,
+    /// bằng nhịp poll khi mở; trễ thêm tối đa ~17 ms, không thấy được bên cạnh closeGrace 80 ms.
+    private var tickSpacing: TimeInterval {
+        wasLeftDown || fileDragActive || hoverStart != nil ? 1.0 / 60 : 1.0 / 30
+    }
     /// Chuột cách vùng notch xa hơn chừng này thì notch thu gọn không cần biết (đủ rộng cho cánh nở ra khi có nhạc).
     private static let nearMargin: CGFloat = 160
 
@@ -687,10 +691,10 @@ final class NotchController {
             && !TeamLink.shared.panelOpen
     }
 
-    /// Gộp tick: tối đa một lần mỗi khung 60 Hz, lần dồn lại chạy ở cuối khung.
+    /// Gộp tick theo `tickSpacing`; lần dồn lại chạy ở cuối khoảng.
     private func requestTick() {
         guard !tickQueued else { return }
-        let wait = lastTickAt + Self.tickSpacing - ProcessInfo.processInfo.systemUptime
+        let wait = lastTickAt + tickSpacing - ProcessInfo.processInfo.systemUptime
         guard wait > 0 else { return tick() }
         tickQueued = true
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in

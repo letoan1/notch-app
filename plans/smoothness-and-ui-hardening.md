@@ -194,6 +194,9 @@ Repo chưa có test target và build chỉ có Command Line Tools; logic cần k
 - Chạy `perf-check.sh` tự động trước `scripts/make-dmg.sh`.
 
 ### Known Limitations
+- Mức sàn của monitor chuột toàn cục (đo 2026-12-06, chuột giả 120 Hz): một app rỗng chỉ có `addGlobalMonitorForEvents(.mouseMoved)` tốn 0,8–2,1% tuỳ lần đo. Thêm loại sự kiện, monitor cục bộ, `flagsChanged` hay một panel ở đỉnh màn hình không làm tăng thêm. Phần này là AppKit/SkyLight giải mã sự kiện từ WindowServer, sửa `tick()` không giảm được. Vì vậy ngưỡng 1,5% cho "rê chuột xa" chỉ đạt được nếu bỏ hẳn monitor `mouseMoved` khi chuột ở xa (cần một nguồn báo "chuột tới gần" khác, chưa có cách không dùng timer).
+- Sau Phase 1, rê chuột xa: 4,3% khi bật thú cưng trên notch, 3,2% khi tắt; phần riêng của Roost ~1,2%, thú cưng ~1,1% (vẽ lại khi hướng nhìn đổi bậc).
+- `CountdownBadge` (`ClaudeCardParts.swift:63`) đã chỉ vẽ lại huy hiệu, không cần sửa. Cassette (`Cassette.swift:49`): bộ đếm và lượng băng hai trục đều đổi theo giây, thu phạm vi không lợi. Lời bài hát 60 fps chỉ chạy cho dòng đang hát khi nhạc phát; chưa đo (cần có nhạc).
 - Số đo phụ thuộc máy (M2) và màn hình (60 Hz); máy 120 Hz sẽ có nhiều sự kiện chuột hơn.
 - Còn ~8% khi rê chuột lúc desktop pet bật nằm ở `NotchController` (đã thấy trong lần tối ưu pet); Phase 1 xử lý luôn phần này.
 - Không có cách đo hitch theo khung hình nếu không có Instruments; watchdog chỉ bắt chỗ chặn main > 50 ms.
