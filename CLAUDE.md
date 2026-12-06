@@ -12,6 +12,7 @@ Roost: app notch cho macOS (SwiftUI + AppKit), build không cần Xcode. Đọc 
 - `scripts/demo-push.sh`: thử lệnh `roost push` (thẻ tiến độ cập nhật theo `--id`).
 - `scripts/demo-portal.sh pair|send|clip`: thử Portal (nhận file từ iPhone) bằng curl.
 - `scripts/demo-team.sh`: máy TeamLink giả chạy Node (tạo team, mời, nghe, gửi tin/file/gõ cửa); server thử: `cd server/team-link && npm run dev`.
+- `scripts/perf-check.sh [số mẫu]`: đo CPU của Roost đang chạy theo kịch bản (rảnh, rê chuột xa / gần notch, hover mở notch, gõ phím) và so với ngưỡng; di chuột giả rồi trả về chỗ cũ, Terminal cần quyền Trợ năng.
 - Chỉ có Command Line Tools, SDK macOS 27. Không có `xcrun metal`, không có plugin macro của Xcode.
 
 ## Quy tắc code
