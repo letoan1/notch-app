@@ -49,6 +49,7 @@ final class NotchSlot {
     let panel = NotchPanel(contentRect: NSRect(origin: .zero, size: NotchController.canvas))
     let model = NotchModel()
     var screen: NSScreen
+    var peekToken = 0
 
     private var bankSink: AnyCancellable?
 
@@ -1045,10 +1046,14 @@ final class NotchController {
         network.start()
         capsLock.onChange = { [weak self] on in self?.showPeek(.capsLock(on)) }
         inputSource.onChange = { [weak self] vi in self?.showPeek(.inputSource(vi), duration: 1.6) }
-        SystemHUD.shared.show = { [weak self] hud in
-            guard let self, !self.model.expanded,
-                  self.slots.contains(where: { !$0.model.expanded && !$0.model.minimal && $0.model.alert == nil }) else { return false }
-            self.showPeek(.hud(hud), duration: 1.6)
+        SystemHUD.shared.show = { [weak self] hud, display in
+            guard let self, display != nil || !self.model.expanded,
+                  self.slots.contains(where: { slot in
+                      (display == nil || slot.screen.displayID == display)
+                          && !slot.model.expanded && !slot.model.minimal && slot.model.alert == nil
+                          && !slot.model.welcome && !slot.model.welcomePending
+                  }) else { return false }
+            self.showPeek(.hud(hud), duration: 1.6, display: display)
             return true
         }
         SystemHUD.shared.start()
@@ -1099,7 +1104,7 @@ final class NotchController {
         PortalServer.shared.sync()
     }
 
-    private func showPeek(_ peek: NotchModel.Peek, duration: TimeInterval = 3.2) {
+    private func showPeek(_ peek: NotchModel.Peek, duration: TimeInterval = 3.2, display: CGDirectDisplayID? = nil) {
         if settings.showPet {
             switch peek {
             case .charge: PetState.shared.react(.charge)
@@ -1110,16 +1115,18 @@ final class NotchController {
             case .capsLock, .inputSource, .hud: break
             }
         }
-        guard !model.expanded else { return }
+        guard display != nil || !model.expanded else { return }
         peekToken += 1
         let token = peekToken
         for slot in slots where !slot.model.expanded && !slot.model.minimal {
+            guard display == nil || slot.screen.displayID == display else { continue }
+            slot.peekToken = token
             slot.model.peek = peek
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self] in
             MainActor.assumeIsolated {
-                guard let self, self.peekToken == token else { return }
-                for slot in self.slots { slot.model.peek = nil }
+                guard let self else { return }
+                for slot in self.slots where slot.peekToken == token { slot.model.peek = nil }
             }
         }
     }

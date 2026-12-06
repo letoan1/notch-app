@@ -29,10 +29,15 @@ final class SystemHUD {
     static let shared = SystemHUD()
 
     /// Hiện HUD lên notch. Trả false nếu notch không hiện được lúc này (để hệ thống tự hiện).
-    var show: ((HUDPeek) -> Bool)?
+    var show: ((HUDPeek, CGDirectDisplayID?) -> Bool)?
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var axObserver: NSObjectProtocol?
+    private var betterDisplayLaunchObserver: NSObjectProtocol?
+    private var betterDisplayHUDObserver: NSObjectProtocol?
+
+    private nonisolated static let betterDisplayBundleID = "pro.betterdisplay.BetterDisplay"
+    private static let betterDisplayHUD = Notification.Name("com.betterdisplay.BetterDisplay.osd")
 
     private static let step = 1.0 / 16
     private static let fineStep = 1.0 / 64
@@ -43,15 +48,64 @@ final class SystemHUD {
             forName: NSNotification.Name("com.apple.accessibility.api"), object: nil, queue: .main) { _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { MainActor.assumeIsolated { SystemHUD.shared.sync() } }
         }
+        betterDisplayLaunchObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { note in
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.bundleIdentifier == Self.betterDisplayBundleID else { return }
+            // Đợi BetterDisplay đăng ký nhận yêu cầu tích hợp.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                MainActor.assumeIsolated { SystemHUD.shared.betterDisplayDidLaunch() }
+            }
+        }
         sync()
     }
 
     func sync() {
+        syncBetterDisplayHUD()
         if AlertSettings.shared.hud && FaceUnlockService.isAccessibilityTrusted { enable() } else { disable() }
     }
 
-    private func enable() {
-        if let tap { CGEvent.tapEnable(tap: tap, enable: true); return }
+    private func syncBetterDisplayHUD() {
+        let center = DistributedNotificationCenter.default()
+        if AlertSettings.shared.hud {
+            guard betterDisplayHUDObserver == nil else { return }
+            betterDisplayHUDObserver = center.addObserver(
+                forName: Self.betterDisplayHUD, object: nil, queue: .main) { note in
+                guard let json = note.object as? String else { return }
+                MainActor.assumeIsolated { SystemHUD.shared.handleBetterDisplayHUD(json) }
+            }
+            requestBetterDisplayHUD()
+        } else if let betterDisplayHUDObserver {
+            center.removeObserver(betterDisplayHUDObserver)
+            self.betterDisplayHUDObserver = nil
+        }
+    }
+
+    private func requestBetterDisplayHUD() {
+        guard betterDisplayHUDObserver != nil,
+              !NSRunningApplication.runningApplications(withBundleIdentifier: Self.betterDisplayBundleID).isEmpty
+        else { return }
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name("com.betterdisplay.BetterDisplay.request"),
+            object: #"{"commands":["set"],"parameters":{"osdIntegrationNotification":"on"}}"#,
+            userInfo: nil, deliverImmediately: true)
+    }
+
+    private func betterDisplayDidLaunch() {
+        requestBetterDisplayHUD()
+        if AlertSettings.shared.hud && FaceUnlockService.isAccessibilityTrusted {
+            enable(reinsert: true)
+        }
+    }
+
+    private func handleBetterDisplayHUD(_ json: String) {
+        guard AlertSettings.shared.hud, let display = DisplayBrightness.builtin,
+              let level = BetterDisplayBrightnessHUD.level(from: json, display: display) else { return }
+        _ = show?(HUDPeek(kind: .brightness, level: level), display)
+    }
+
+    private func enable(reinsert: Bool = false) {
+        if !reinsert, let tap { CGEvent.tapEnable(tap: tap, enable: true); return }
         let mask = CGEventMask(1 << 14)  // NX_SYSDEFINED
         // Tap mức HID chạy trước mọi tap mức session (BetterDisplay, MonitorControl… cũng bắt phím độ sáng
         // và tự hiện OSD riêng). Không tạo được thì lùi về mức session như trước.
@@ -60,6 +114,7 @@ final class SystemHUD {
                               eventsOfInterest: mask, callback: hudTapCallback, userInfo: nil)
         }
         guard let t = make(.cghidEventTap) ?? make(.cgSessionEventTap) else { return }
+        disable()
         let src = CFMachPortCreateRunLoopSource(nil, t, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), src, .commonModes)
         CGEvent.tapEnable(tap: t, enable: true)
@@ -106,7 +161,7 @@ final class SystemHUD {
             CA.setVolume(id, output: true, Float(level))
             if muted { CA.setMuted(id, output: true, false); muted = false }
         }
-        return show?(HUDPeek(kind: .volume, level: level, muted: muted)) ?? false
+        return show?(HUDPeek(kind: .volume, level: level, muted: muted), nil) ?? false
     }
 
     private func brightness(up: Bool, down: Bool, delta: Double) -> Bool {
@@ -115,8 +170,9 @@ final class SystemHUD {
         guard DisplayBrightness.mouseDisplay == display else { return false }
         guard down else { return false }
         let level = min(max(((current + (up ? delta : -delta)) / delta).rounded() * delta, 0), 1)
+        guard show?(HUDPeek(kind: .brightness, level: level), display) == true else { return false }
         DisplayBrightness.set(display, level)
-        return show?(HUDPeek(kind: .brightness, level: level)) ?? false
+        return true
     }
 
     private func keyboard(key: Int32, down: Bool, delta: Double) -> Bool {
@@ -128,7 +184,21 @@ final class SystemHUD {
         default: level = min(max(((current + (key == 21 ? delta : -delta)) / delta).rounded() * delta, 0), 1)
         }
         KeyboardBacklight.set(level)
-        return show?(HUDPeek(kind: .keyboard, level: level)) ?? false
+        return show?(HUDPeek(kind: .keyboard, level: level), nil) ?? false
+    }
+}
+
+private struct BetterDisplayBrightnessHUD: Decodable {
+    let displayID: CGDirectDisplayID
+    let systemIconID: Int
+    let value: Double
+    let maxValue: Double
+
+    static func level(from json: String, display: CGDirectDisplayID) -> Double? {
+        guard let hud = try? JSONDecoder().decode(Self.self, from: Data(json.utf8)),
+              hud.displayID == display, hud.systemIconID == 1,
+              hud.value.isFinite, hud.maxValue.isFinite, hud.maxValue > 0 else { return nil }
+        return min(max(hud.value, 0), hud.maxValue) / hud.maxValue
     }
 }
 
@@ -172,7 +242,7 @@ enum DisplayBrightness {
     static var mouseDisplay: CGDirectDisplayID? {
         let p = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(p, $0.frame, false) }
-        return (screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+        return screen?.displayID
     }
 
     static func get(_ id: CGDirectDisplayID) -> Double? {
