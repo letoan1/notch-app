@@ -728,8 +728,15 @@ final class NotchController {
         let auxiliaryOpen = (model.expanded && (RaiAssistant.shared.panelOpen || ProjectWorkspaces.shared.panelOpen)
                              || TeamLink.shared.panelOpen) && permissions.current == nil
         let detail = permissions.detailOpen && !isQuestion
-        if model.tall != (isQuestion || auxiliaryOpen || detail) { model.tall = isQuestion || auxiliaryOpen || detail }
-        let questionHeight = isQuestion ? Self.questionBodyHeight(questions) : detail ? 252 : NotchModel.tallBodyHeight
+        // Béret: chữ viết tay cao hơn, thẻ xin quyền có thể không vừa thân thường (đẩy hàng tab lên mất):
+        // nâng thân notch đúng bằng chiều cao đo được của thẻ.
+        let cardHeight = model.permissionCardHeight.rounded(.up)
+        let roomyCard = Theme.isBeret && permissions.current != nil && !isQuestion && !detail
+            && cardHeight > NotchModel.normalBodyHeight
+        let wantTall = isQuestion || auxiliaryOpen || detail || roomyCard
+        if model.tall != wantTall { model.tall = wantTall }
+        let questionHeight = isQuestion ? Self.questionBodyHeight(questions) : detail ? 252
+            : roomyCard ? min(cardHeight, 252) : NotchModel.tallBodyHeight
         if model.tall, model.tallHeight != questionHeight { model.tallHeight = questionHeight }
         let wantMirror = model.tab == .mirror
         if model.mirrorMode != wantMirror { model.mirrorMode = wantMirror }

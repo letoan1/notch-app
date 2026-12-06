@@ -89,6 +89,8 @@ final class NotchModel: ObservableObject {
     @Published var tall = false
     /// Chiều cao thân notch cho thẻ câu hỏi (đổi theo số hàng lựa chọn).
     @Published var tallHeight: CGFloat = NotchModel.tallBodyHeight
+    /// Béret: chiều cao tự nhiên của thẻ xin quyền (chữ viết tay cao hơn), để thân notch cao vừa đủ.
+    var permissionCardHeight: CGFloat = 0
     /// Tab gương: cao hơn bình thường một chút cho khung camera.
     @Published var mirrorMode = false
     /// Màn hình này đang có app toàn màn hình: chỉ còn notch đen, không cánh / thú cưng / thông báo nhanh.
