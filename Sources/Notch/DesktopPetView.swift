@@ -19,6 +19,9 @@ final class DesktopPetView: NSView {
     private var displayLink: CADisplayLink?
     private var idleTimer: Timer?
     private var latestActivity = CACurrentMediaTime()
+    private var lastDirectInput: CFTimeInterval = 0
+    private var frameRate: Float = 0
+    private var lowResMotion = false
     private var goingToSleep = false
     private var lastPointer: (position: CGPoint, time: CFTimeInterval)?
     private var pendingPointer: (position: CGPoint, time: CFTimeInterval, canPet: Bool)?
@@ -31,6 +34,7 @@ final class DesktopPetView: NSView {
     private var deskWasMoving = true
     private var artworkPose: CGPoint?
     private var holdingMusicArtwork = false
+    private var quietRendering = false
     private let focusClock = DesktopPetClock(frame: .zero)
     private var clockTimer: Timer?
 
@@ -49,6 +53,7 @@ final class DesktopPetView: NSView {
             clockTimer = nil
             carry = nil
             artworkPose = nil
+            scene.invalidateDrawnPose()
             deskLayer.removeFromSuperlayer()
             petLayer.removeFromSuperlayer()
             scene.setCarried(false)
@@ -144,7 +149,8 @@ final class DesktopPetView: NSView {
         guard carry.destination != nil || hypot(dx, dy) >= 3 else { return }
         carry.destination = CGPoint(x: carry.origin.x + dx, y: carry.origin.y + dy)
         self.carry = carry
-        wake()
+        lastDirectInput = CACurrentMediaTime()
+        wake(at: lastDirectInput)
     }
 
     private func moveCarriedWindow(_ window: NSWindow, to origin: CGPoint) {
@@ -177,6 +183,7 @@ final class DesktopPetView: NSView {
         scene.setMusicPlaying(source != nil)
         scene.setMusicPulse(0)
         artworkPose = nil
+        scene.invalidateDrawnPose()
         wake()
     }
 
@@ -200,13 +207,15 @@ final class DesktopPetView: NSView {
     func key(_ code: CGKeyCode, pressed: Bool) {
         scene.key(code, pressed: pressed)
         artworkPose = nil
-        wake()
+        lastDirectInput = CACurrentMediaTime()
+        wake(at: lastDirectInput)
     }
 
     func mouse(_ button: Int, pressed: Bool) {
         scene.mouse(button, pressed: pressed)
         artworkPose = nil
-        wake()
+        lastDirectInput = CACurrentMediaTime()
+        wake(at: lastDirectInput)
     }
 
     func reset() {
@@ -227,6 +236,7 @@ final class DesktopPetView: NSView {
             showBundledSkin("Ginger-Tabby", apply: scene.showGingerTabby(from:))
         }
         artworkPose = nil
+        scene.invalidateDrawnPose()
         wake()
     }
 
@@ -248,26 +258,30 @@ final class DesktopPetView: NSView {
         idleTimer = nil
         if goingToSleep || displayLink == nil {
             goingToSleep = false
-            startFrames(at: 60)
+            startFrames(at: 30)
         }
     }
 
     private func startFrames(at rate: Float) {
         guard window != nil else { return }
+        let range = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
         if let displayLink {
-            displayLink.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+            guard frameRate != rate else { return }
+            displayLink.preferredFrameRateRange = range
         } else {
             scene.resumeFrames(at: CACurrentMediaTime())
             let link = displayLink(target: self, selector: #selector(tick))
-            link.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+            link.preferredFrameRateRange = range
             link.add(to: .main, forMode: .common)
             displayLink = link
         }
+        frameRate = rate
     }
 
     private func stopFrames() {
         displayLink?.invalidate()
         displayLink = nil
+        frameRate = 0
     }
 
     override func viewDidChangeBackingProperties() {
@@ -278,10 +292,17 @@ final class DesktopPetView: NSView {
     private func layoutArtwork() {
         guard let window, bounds.width > 0, bounds.height > 0 else { return }
         // Keep Retina raster work bounded as the pet is enlarged.
-        let scale = max(1, min(window.backingScaleFactor * 0.75, 1.5 * Self.size.width / bounds.width))
+        let fullScale = max(1, min(window.backingScaleFactor * 0.75, 1.5 * Self.size.width / bounds.width))
+        // While the pet moves, rasterize a bit coarser; it redraws sharp once it settles.
+        let scale = lowResMotion ? max(1, fullScale * 0.84) : fullScale
         let anchor = CGPoint(x: RoostCatScene.seatAnchor.x / Self.size.width,
                              y: RoostCatScene.seatAnchor.y / Self.size.height)
-        guard petLayer.bounds.size != bounds.size || petLayer.contentsScale != scale else { return }
+        // Draw in the display's color space so Core Animation does not convert every frame.
+        let space = window.screen?.colorSpace?.cgColorSpace ?? DesktopPetDrawingLayer.sRGB
+        guard petLayer.bounds.size != bounds.size || petLayer.contentsScale != scale
+                || petLayer.colorSpace != space else { return }
+        deskLayer.colorSpace = space
+        petLayer.colorSpace = space
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         deskLayer.frame = bounds
@@ -294,6 +315,7 @@ final class DesktopPetView: NSView {
         petLayer.setAffineTransform(.identity)
         CATransaction.commit()
         artworkPose = nil
+        scene.invalidateDrawnPose()
         deskLayer.setNeedsDisplay()
         petLayer.setNeedsDisplay()
     }
@@ -306,7 +328,7 @@ final class DesktopPetView: NSView {
                 guard let self else { return }
                 self.idleTimer = nil
                 self.goingToSleep = true
-                self.startFrames(at: 20)
+                self.startFrames(at: 15)
             }
         }
         self.idleTimer = idleTimer
@@ -336,6 +358,20 @@ final class DesktopPetView: NSView {
         updateHitTarget(canvasPoint(at: pointer))
         let quietFor = now - latestActivity
         renderFrame(quietMusic: musicPlaying && quietFor >= Self.settleTime && carry == nil && !scene.hasHeldInput)
+        if !goingToSleep {
+            // Upstream cadence: 60 fps only for direct input, a nearby pointer or self-driven motion.
+            let pointerNear = now - latestActivity < 0.12 && frame.insetBy(dx: -24, dy: -24).contains(pointer)
+            let active = now - lastDirectInput < 0.8 || scene.hasHeldInput || pointerNear || scene.hasMotion
+            // Carrying stays at 60 so the window follows the hand; typing and petting run at 30.
+            let rate: Float = carry != nil ? 60 : active ? 30
+                : scene.isAsleep ? 15 : scene.hasMusicNotes ? 30 : 20
+            startFrames(at: rate)
+            let moving = carry != nil || now - latestActivity < 0.3 || scene.hasHeldInput
+            if moving != lowResMotion {
+                lowResMotion = moving
+                layoutArtwork()
+            }
+        }
         if goingToSleep {
             if quietFor >= RoostCatScene.idleAnimationEnd, !scene.hasTransientAnimation {
                 stopFrames()
@@ -368,6 +404,14 @@ final class DesktopPetView: NSView {
             return
         }
 
+        // Skip frames whose pose moved less than a fraction of a point on screen.
+        let layoutChanged = split != splitLayers || holdMusicArtwork != holdingMusicArtwork
+            || quiet != quietRendering || petLayer.affineTransform() != .identity
+            || (!quiet && scene.hasMusicNotes)
+        let dirty = scene.dirtyLayers(size: bounds.size)
+        guard layoutChanged || dirty.any else { return }
+        let repaintPet = layoutChanged || !split || dirty.foreground
+
         if split && (split != splitLayers || deskWasMoving || !stationaryDesk) {
             deskLayer.setNeedsDisplay()
         }
@@ -377,23 +421,27 @@ final class DesktopPetView: NSView {
 
         artworkPose = holdMusicArtwork ? scene.musicPose : nil
         holdingMusicArtwork = holdMusicArtwork
+        quietRendering = quiet
         scene.setQuietMusicRendering(quiet)
         petLayer.setAffineTransform(.identity)
-        petLayer.setNeedsDisplay()
+        if repaintPet { petLayer.setNeedsDisplay() }
+        scene.markDrawn(size: bounds.size, foreground: repaintPet)
     }
 }
 
 private final class DesktopPetDrawingLayer: CALayer {
+    static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
     var paint: ((CGContext) -> Void)?
+    var colorSpace: CGColorSpace = DesktopPetDrawingLayer.sRGB
     private var bitmap: CGContext?
 
     override func display() {
         guard let paint, !bounds.isEmpty else { return }
         let width = Int(ceil(bounds.width * contentsScale))
         let height = Int(ceil(bounds.height * contentsScale))
-        if bitmap?.width != width || bitmap?.height != height {
+        if bitmap?.width != width || bitmap?.height != height || bitmap?.colorSpace != colorSpace {
             bitmap = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-                               bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                               bytesPerRow: 0, space: colorSpace,
                                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
                                    | CGBitmapInfo.byteOrder32Little.rawValue)
         }

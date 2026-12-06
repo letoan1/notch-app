@@ -184,6 +184,7 @@ final class DesktopPet: ObservableObject {
         panel.setFrame(CGRect(x: x, y: y,
                               width: width, height: height), display: true)
         panel.orderFrontRegardless()
+        view?.needsLayout = true  // may have moved to a display with another color space
         view?.wake()
     }
 

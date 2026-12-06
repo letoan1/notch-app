@@ -34,6 +34,56 @@ public final class RoostCatScene {
             || physics.scruffDrag.value > 0.01 || physics.musicIntensity > 0.01
     }
 
+    /// Upstream `hasMotion`: something on screen animates on its own, so keep the full frame rate.
+    public var hasMotion: Bool {
+        let p = physics
+        let asleep = p.sleepiness >= 0.95
+        return p.sparkles.contains { !$0.isSleepZ } || !p.floatingKeycaps.isEmpty || p.isSkinSwapping
+            || !p.keyGlow.isEmpty || !p.tabletTrail.isEmpty || p.kbSparkTimer > 0.005
+            || p.petHeadIntensity > 0.02 || p.petBodyIntensity > 0.02
+            || p.huntIntensity.value > 0.02 || p.scruffDrag.value > 0.02 || p.isChangingLie
+            || abs(p.scruffSwing.value) > 0.01 || abs(p.scruffSwingY.value) > 0.01
+            || abs(p.scruffTailSwing.value) > 0.01
+            || abs(p.kbImpactY.value) > 0.01 || abs(p.kbImpactTilt.value) > 0.01
+            || p.angerIntensity.value > 0.02 || p.dizzyIntensity.value > 0.02
+            || p.scruffDizzyIntensity.value > 0.02 || p.mousePressMiddle.value > 0.02
+            // Unlike upstream, music alone stays at the 30 fps idle cadence (notes still draw every frame).
+            || p.isYawning || (!asleep && p.isBlinking)
+    }
+
+    public var isAsleep: Bool { physics.sleepiness >= 0.95 }
+
+    /// Music notes drift by musicPhase, which the pose diff does not see: they need every frame.
+    public var hasMusicNotes: Bool { physics.musicIntensity > 0.01 && !physics.reuseQuietGeometry }
+
+    private var drawnPose: RenderedPose?
+    private var drawnForeground: RenderedPose?
+
+    private func pose(size: CGSize) -> RenderedPose {
+        let settings = CatSettings.shared
+        return RenderedPose(physics: physics, settings: settings, skin: settings.activeSkin, size: size,
+                            showPermissionPill: false, permissionPillText: "")
+    }
+
+    /// Which layers need repainting since the last frame drawn, at this on-screen size.
+    public func dirtyLayers(size: CGSize) -> (any: Bool, foreground: Bool) {
+        let current = pose(size: size)
+        let any = drawnPose.map { current.visiblyDiffers(from: $0) } ?? true
+        let foreground = drawnForeground.map { current.foregroundDiffers(from: $0) } ?? true
+        return (any, foreground)
+    }
+
+    public func markDrawn(size: CGSize, foreground: Bool) {
+        let current = pose(size: size)
+        drawnPose = current
+        if foreground { drawnForeground = current }
+    }
+
+    public func invalidateDrawnPose() {
+        drawnPose = nil
+        drawnForeground = nil
+    }
+
     public func canGrab(at point: CGPoint) -> Bool {
         CatRenderer.hitTest(point: point, physics: physics, showPermissionPill: false) == .head
     }
