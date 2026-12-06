@@ -160,11 +160,13 @@ final class NotchController {
         }.store(in: &cancellables)
         // Chuột theo sự kiện (không cần quyền Accessibility): notch thu gọn + chuột đứng yên = không thức dậy.
         let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .leftMouseDown, .leftMouseUp, .rightMouseDown]
-        if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick() }
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
+            let type = event.type
+            MainActor.assumeIsolated { self?.mouseEvent(type) }
         }) { mouseMonitors.append(global) }
         if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
-            MainActor.assumeIsolated { self?.tick() }
+            let type = event.type
+            MainActor.assumeIsolated { self?.mouseEvent(type) }
             return event
         }) { mouseMonitors.append(local) }
         // Chọn file trong khay → panel nhận bàn phím (Space = Xem nhanh), bỏ chọn → trả lại.
@@ -275,7 +277,7 @@ final class NotchController {
         media.$track.receive(on: DispatchQueue.main).sink { [weak self] track in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.updatePet()
+                self.updatePetMood(force: true)
                 // Đổi bài khi đang phát → nhảy mừng.
                 let title = track?.title
                 if let title, title != self.lastTitle, self.lastTitle != nil, track?.isPlaying == true, self.settings.showPet {
@@ -298,7 +300,7 @@ final class NotchController {
         PetState.shared.startIdleActions()
         // Kiểm tra "rảnh lâu → ngủ" thưa: 30s/lần.
         petTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.updatePet() }
+            MainActor.assumeIsolated { self?.updatePetMood(force: true) }
         }
         petTimer?.tolerance = 5
         screenshots.onNew = { [weak self] url, thumb in
@@ -609,6 +611,7 @@ final class NotchController {
 
     /// Dựng slot theo cài đặt: 1 notch, hoặc mỗi màn hình 1 notch. Giữ lại panel cũ khi được.
     private func layout() {
+        lastHot = .zero  // vùng cũ có thể ở màn hình khác: tick sau tính lại
         let all = settings.displayMode == .all
         let screens = all ? NSScreen.screens : [targetScreen()]
         var pool = slots
@@ -651,12 +654,69 @@ final class NotchController {
         active = next
     }
 
+    // MARK: - Sự kiện chuột
+
+    /// Lần tick gần nhất (systemUptime): chuột 120 Hz không cần tick theo từng sự kiện.
+    private var lastTickAt: TimeInterval = 0
+    private var tickQueued = false
+    /// Giữ chuột / kéo file / đang chờ độ trễ hover: 60 Hz cho đúng lúc. Còn lại (notch mở, chuột sát notch) 30 Hz,
+    /// bằng nhịp poll khi mở; trễ thêm tối đa ~17 ms, không thấy được bên cạnh closeGrace 80 ms.
+    private var tickSpacing: TimeInterval {
+        wasLeftDown || fileDragActive || hoverStart != nil ? 1.0 / 60 : 1.0 / 30
+    }
+    /// Chuột cách vùng notch xa hơn chừng này thì notch thu gọn không cần biết (đủ rộng cho cánh nở ra khi có nhạc).
+    private static let nearMargin: CGFloat = 160
+
+    /// Mọi sự kiện chuột đi qua đây. Notch thu gọn, không thẻ, chuột còn xa: chỉ cập nhật mắt thú cưng,
+    /// bỏ qua `tick()` (trước đây mỗi sự kiện chạy cả tick, ~6% CPU khi rê chuột).
+    private func mouseEvent(_ type: NSEvent.EventType) {
+        // Bấm / thả chuột: tick ngay, không gộp (không được lỡ lần bấm).
+        guard type == .mouseMoved || type == .leftMouseDragged else { return tick() }
+        guard type == .mouseMoved, quietWhenFar else { return requestTick() }
+        let mouse = NSEvent.mouseLocation
+        let near = lastHot.isEmpty || lastHot.insetBy(dx: -Self.nearMargin, dy: -Self.nearMargin).contains(mouse)
+        // Ra khỏi màn hình của notch: để tick chuyển slot / dời notch ("Theo con trỏ").
+        guard !near, screen.frame.contains(mouse) else { return requestTick() }
+        capsLock.check()  // dự phòng khi không có quyền Trợ năng (monitor flagsChanged không chạy)
+        updatePetLook(mouse)
+        if PetState.shared.mood == .sleep { updatePetMood(force: true) }  // chuột động là thức dậy ngay
+    }
+
+    /// Notch đang ở trạng thái mà tick không có gì để làm khi chuột ở xa (khớp với các nhánh trong `tick()`).
+    private var quietWhenFar: Bool {
+        !model.expanded && model.alert == nil && !model.welcome && !model.welcomePending
+            && permissions.current == nil && !permissions.detailOpen
+            && hoverStart == nil && !wasLeftDown && !fileDragActive && !panel.isKeyWindow
+            && !menuTracking && !RoostMenu.shared.isNotchMenuOpen && !TrayQuickLook.shared.isActive
+            && !TeamLink.shared.panelOpen
+    }
+
+    /// Gộp tick theo `tickSpacing`; lần dồn lại chạy ở cuối khoảng.
+    private func requestTick() {
+        guard !tickQueued else { return }
+        let wait = lastTickAt + tickSpacing - ProcessInfo.processInfo.systemUptime
+        guard wait > 0 else { return tick() }
+        tickQueued = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.tickQueued = false
+                self.tick()
+            }
+        }
+    }
+
     private func tick() {
+        lastTickAt = ProcessInfo.processInfo.systemUptime
         capsLock.check()
         // Lời chào đang hiện: không mở / đóng notch theo chuột, không timer (nút trên thẻ tự nhận click).
         if model.welcome || model.welcomePending { scheduleHover(nil); return }
         activateSlotUnderMouse()
-        updatePet()
+        let mouse = NSEvent.mouseLocation
+        // Cánh tính tối đa một lần mỗi tick, dùng chung cho thú cưng và vùng bắt.
+        var wing: CGFloat? = settings.showPet && !model.expanded ? wingLayout().width : nil
+        updatePetLook(mouse, wing: wing ?? 0)  // notch mở thì vị trí thú cưng không phụ thuộc cánh
+        updatePetMood()
         let questions = permissions.current?.questions ?? []
         let isQuestion = !questions.isEmpty
         // Rái cần chỗ cho câu trả lời: notch cao như thẻ câu hỏi. Màn chi tiết của thẻ Claude cũng vậy.
@@ -696,14 +756,14 @@ final class NotchController {
         let wasDown = wasLeftDown
         let leftDown = updateDragState()
         let pressBegan = leftDown && !wasDown
-        let mouse = NSEvent.mouseLocation
         recordPointer(mouse)
         // "Theo con trỏ": notch nhảy sang màn hình có chuột (chỉ khi đang thu gọn).
         if settings.displayMode == .mouse, !model.expanded,
            let under = Self.screen(containing: mouse), under.displayID != screen.displayID {
             layout()
+            wing = nil  // slot đang hoạt động có thể đã đổi
         }
-        let size = model.shapeSize(wing: wingLayout().width)
+        let size = model.shapeSize(wing: wing ?? wingLayout().width)
         let f = screen.frame
         // Đang kéo file thì nới vùng bắt rộng hơn cho dễ "ném" vào notch.
         let margin: (CGFloat, CGFloat) = fileDragActive && !model.expanded ? (40, 30) : (4, 4)
@@ -996,19 +1056,36 @@ final class NotchController {
     private var lastTitle: String?
     private var lastTrayCount = Int.max
 
-    /// Mood thú cưng theo sự kiện: Claude hỏi > có nhạc > rảnh lâu thì ngủ > ngồi chơi.
-    /// Mắt nhìn theo con trỏ.
-    private func updatePet() {
+    /// Hoành độ thú cưng ở lần tick gần nhất; đường chuột nhanh dùng lại, không tính bố cục.
+    private var petX: CGFloat?
+    private var lastMoodAt: TimeInterval = 0
+
+    /// Mắt nhìn theo con trỏ. Có `wing` (từ tick) thì tính lại vị trí thú cưng, không thì dùng vị trí đã nhớ.
+    private func updatePetLook(_ mouse: NSPoint, wing: CGFloat? = nil) {
         guard settings.showPet, active != nil else { return }
-        let f = screen.frame
-        let petX: CGFloat
-        if model.expanded {
-            petX = f.midX + (NotchModel.expandedWidth / 2 - 95) * NotchModel.scale
-        } else {
-            let w = model.shapeSize(wing: wingLayout().width).width
-            petX = f.midX + model.shapeOffsetX + w / 2 - model.topRadius - model.petWing / 2
+        if let wing {
+            let f = screen.frame
+            if model.expanded {
+                petX = f.midX + (NotchModel.expandedWidth / 2 - 95) * NotchModel.scale
+            } else {
+                let w = model.shapeSize(wing: wing).width
+                petX = f.midX + model.shapeOffsetX + w / 2 - model.topRadius - model.petWing / 2
+            }
         }
-        PetState.shared.setLook((NSEvent.mouseLocation.x - petX) / 220)
+        guard let petX else { return }
+        PetState.shared.setLook((mouse.x - petX) / 220)
+    }
+
+    /// Mood thú cưng: Claude hỏi > có nhạc > rảnh lâu thì ngủ > ngồi chơi.
+    /// Từ tick thì tối đa một lần mỗi giây, trừ khi Claude hỏi / nhạc vừa đổi; timer 30 s và đổi bài thì `force`.
+    private func updatePetMood(force: Bool = false) {
+        guard settings.showPet, active != nil else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        let current = PetState.shared.mood
+        let alert = permissions.current != nil
+        let stale = (current == .alert) != alert || (!alert && (current == .dance) != media.isPlaying)
+        guard force || stale || now - lastMoodAt >= 1 else { return }
+        lastMoodAt = now
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState,
                                                            eventType: CGEventType(rawValue: ~0)!)
         let mood: PetMood = permissions.current != nil ? .alert
@@ -1208,7 +1285,7 @@ final class NotchController {
         hoverTimer = nil
         guard let interval else { return }
         let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick() }
+            MainActor.assumeIsolated { self?.requestTick() }  // gộp với tick theo sự kiện chuột
         }
         timer.tolerance = interval * 0.2
         hoverTimer = timer
