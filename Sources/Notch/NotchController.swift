@@ -1058,6 +1058,7 @@ final class NotchController {
         }
         SystemHUD.shared.start()
         PermissionWatch.shared.start()
+        PhoneLiveActivities.shared.sync()
         PRBaseWatch.shared.start()
         capsLock.start()
         inputSource.start()

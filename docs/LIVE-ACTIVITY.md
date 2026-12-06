@@ -91,6 +91,22 @@ Ví dụ Python ở `examples/live/socket.py`.
 
 Bảo mật: socket nằm trong thư mục quyền 0700 nên chỉ tiến trình của chính người dùng ghi được. Không mở cổng mạng nào. Dịch vụ ở xa (CI, webhook) cần một script trên máy để chuyển tiếp, như `examples/live/gh-ci.sh`.
 
+## Live Activity từ iPhone
+
+Từ macOS Tahoe, Mac nhận Live Activity của iPhone qua Continuity (Cài đặt > Thông báo > Allow Live Activities from iPhone). Roost hiện chúng trên cánh notch như mọi hoạt động khác (ID `iphone:<UUID>`): icon và tên app (Grab, Shopee…), thời gian đã chạy, bấm vào thì mở iPhone Mirroring. Hết đơn thì chuyển xanh rồi tự gỡ. Tắt ở Cài đặt > Thông báo > Live Activity từ iPhone.
+
+Giới hạn: macOS không cho app ngoài đọc nội dung (ETA, tài xế, trạng thái). Dữ liệu chỉ tới `liveactivitiesd` và `MenuBarAgent` của Apple, cần entitlement riêng; cây Accessibility không có gì vì phần vẽ là scene của `WidgetRenderer_Activities`. Roost chỉ biết app nào, lúc bắt đầu, cập nhật, kết thúc, đọc từ log:
+
+```bash
+/usr/bin/log stream --style ndjson --predicate 'process == "liveactivitiesd" AND subsystem == "com.apple.activitykit"'
+```
+
+- Bắt đầu: `Starting activity: id: <UUID>; … deviceID: remote(…); contentSources: [push(… topic: com.grabtaxi.iphone) …]`
+- Cập nhật: `Updating activity: <UUID>`
+- Kết thúc: `Stopping activity: <UUID>`, `Activity discarded: <UUID>`, `Ephemeral activity ended <UUID>` (bắt thêm vài động từ dự phòng). Lỡ mất thì tự gỡ sau 3 giờ không cập nhật.
+
+`log stream` chặn chờ sự kiện, CPU ~0%, không cần sudo (tài khoản admin). Lúc mở app, Roost đọc lại `log show --last 4h` để bắt đơn đang chạy. Apple đổi câu chữ log ở bản macOS sau thì phần này hỏng (không ảnh hưởng phần khác).
+
 ## Giới hạn
 
 - Tối đa 6 hoạt động cùng lúc; vượt thì bỏ cái đã xong trước, rồi cái cũ nhất.
