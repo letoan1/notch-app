@@ -34,6 +34,23 @@ Máy đo: MacBook Air M2 (Mac14,2), macOS 27.2.1, màn hình có notch. Trong l�
 
 Hook debug tạm (đổi tab, đổi giao diện qua distributed notification) đã gỡ trước lần build cuối. `./build.sh install` thành công, app chạy lại, socket có mặt, `leaks` báo 0.
 
+## Đo lại 2026-12-06 (nhánh `perf/smoothness`, plan `plans/smoothness-and-ui-hardening.md`)
+
+Đo bằng `scripts/perf-check.sh 12` (chuột / phím giả, 12 mẫu, bỏ mẫu đầu), MacBook Air M2, đợi app chạy ổn định trước khi đo. Desktop pet tắt trừ dòng cuối.
+
+| Kịch bản | Trước | Sau Phase 1–2 | Ghi chú |
+|---|---|---|---|
+| Rảnh | 0,4% | 0,0% | |
+| Rê chuột xa notch | 5,9% | 4,3–4,5% | 3,2% khi tắt thú cưng trên notch. Monitor chuột toàn cục tự nó tốn 0,8–2,1% (app rỗng) |
+| Rê chuột sát notch | 11,0% | 8,6% | Tick 30 Hz |
+| Hover mở notch | 10,5% | 8,2% | Phần lớn là AppKit nhận sự kiện từ WindowServer |
+| Gõ phím | 0,4% | 0,4% | |
+| Desktop pet bật: gõ / rê chuột | | 13% / 22% | Nằm trong `CatRenderer`, không đổi trong đợt này |
+
+Main thread lúc mở app (`ROOST_WATCHDOG=1`): bị chặn 2,7–4,3 s (đọc Keychain trên main) → khoảng 0,3 s qua 3 lần mở.
+
+Ngưỡng 1,5% cho "rê chuột xa" và "hover mở notch" trong `perf-check.sh` chưa đạt: phần còn lại là chi phí nhận sự kiện chuột toàn cục, xem mục Known Limitations của plan.
+
 ## 1. CPU
 
 Cách đo: script `measure.sh` gọi `top -l N -s 1 -pid <Roost> -pid <perl> -stats pid,cpu,idlew,power,mem`, bỏ mẫu đầu, lấy trung bình 20-25 mẫu (1 mẫu/giây) sau khi để yên vài giây. Kèm `footprint` và `ps -o rss`. Mở/đóng notch bằng notification `io.github.letoan1.roost.toggle`. Đổi tab, giao diện, thú cưng bằng hook debug tạm. Khi notch mở bằng notification mà chuột đứng yên, vòng poll 60 Hz không chạy. Vì vậy với các trạng thái mở, tôi đo cả hai trường hợp: có poll (giống lúc chuột đang ở trên notch) và không poll.

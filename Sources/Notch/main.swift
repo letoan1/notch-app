@@ -17,6 +17,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.controller = controller
         _ = AppUpdater.shared
         DesktopPet.shared.start(media: controller.media)
+        // Chế độ chụp giao diện: không lời chào, không đồng bộ mạng; chụp xong tự thoát.
+        if let dir = ProcessInfo.processInfo.environment["ROOST_SNAPSHOT_DIR"], !dir.isEmpty {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                MainActor.assumeIsolated { controller.runSnapshots(to: URL(fileURLWithPath: dir)) }
+            }
+            return
+        }
         // Lời chào trên notch trước; nút "Bắt đầu" (hoặc thẻ tự thu) mới mở màn hướng dẫn lần đầu.
         if !controller.launchWelcome() { OnboardingWindowController.shared.showIfNeeded() }
         FocusTimer.shared.restoreAlarm()

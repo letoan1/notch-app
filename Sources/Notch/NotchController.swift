@@ -728,8 +728,15 @@ final class NotchController {
         let auxiliaryOpen = (model.expanded && (RaiAssistant.shared.panelOpen || ProjectWorkspaces.shared.panelOpen)
                              || TeamLink.shared.panelOpen) && permissions.current == nil
         let detail = permissions.detailOpen && !isQuestion
-        if model.tall != (isQuestion || auxiliaryOpen || detail) { model.tall = isQuestion || auxiliaryOpen || detail }
-        let questionHeight = isQuestion ? Self.questionBodyHeight(questions) : detail ? 252 : NotchModel.tallBodyHeight
+        // Béret: chữ viết tay cao hơn, thẻ xin quyền có thể không vừa thân thường (đẩy hàng tab lên mất):
+        // nâng thân notch đúng bằng chiều cao đo được của thẻ.
+        let cardHeight = model.permissionCardHeight.rounded(.up)
+        let roomyCard = Theme.isBeret && permissions.current != nil && !isQuestion && !detail
+            && cardHeight > NotchModel.normalBodyHeight
+        let wantTall = isQuestion || auxiliaryOpen || detail || roomyCard
+        if model.tall != wantTall { model.tall = wantTall }
+        let questionHeight = isQuestion ? Self.questionBodyHeight(questions) : detail ? 252
+            : roomyCard ? min(cardHeight, 252) : NotchModel.tallBodyHeight
         if model.tall, model.tallHeight != questionHeight { model.tallHeight = questionHeight }
         let wantMirror = model.tab == .mirror
         if model.mirrorMode != wantMirror { model.mirrorMode = wantMirror }
@@ -1486,5 +1493,65 @@ final class KeyHandoffPanel: NSPanel {
         orderFrontRegardless()
         makeKey()
         DispatchQueue.main.async { [weak self] in self?.orderOut(nil) }
+    }
+}
+
+// MARK: - Chụp ảnh giao diện (ROOST_SNAPSHOT_DIR)
+
+extension NotchController {
+    private typealias SnapshotStep = (name: String, apply: () -> Void)
+
+    /// Chụp notch thu gọn và từng tab đang bật (trừ Gương: không bật camera) cho mọi giao diện ra PNG, rồi thoát.
+    /// Giao diện đổi bằng miền tạm của UserDefaults (argumentDomain), không ghi vào cài đặt của người dùng.
+    func runSnapshots(to dir: URL) {
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let tabs = settings.enabledTabs.filter { $0 != .mirror }
+        var steps: [SnapshotStep] = []
+        for theme in Theme.allCases {
+            steps.append(("\(theme.rawValue)-collapsed", { [weak self] in
+                guard let self else { return }
+                Self.overrideTheme(theme)
+                self.pinned = false
+                if self.model.expanded { self.setExpanded(false) }
+                self.rebuildRootView()
+            }))
+            for tab in tabs {
+                steps.append(("\(theme.rawValue)-\(tab.rawValue)", { [weak self] in
+                    guard let self else { return }
+                    self.model.tab = tab
+                    self.pinned = true  // chuột không ở trên notch: giữ mở
+                    if !self.model.expanded { self.setExpanded(true) }
+                }))
+            }
+        }
+        NSLog("[snapshot] \(steps.count) shots → \(dir.path)")
+        runSnapshotSteps(steps[...], dir: dir)
+    }
+
+    private func runSnapshotSteps(_ steps: ArraySlice<SnapshotStep>, dir: URL) {
+        guard let step = steps.first else {
+            Self.overrideTheme(nil)
+            NSLog("[snapshot] done")
+            NSApp.terminate(nil)
+            return
+        }
+        step.apply()
+        // Đợi spring mở / đổi tab chạy xong rồi mới chụp.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if let view = self.panel.contentView {
+                    ViewSnapshot.writePNG(view, to: dir.appendingPathComponent(step.name + ".png"))
+                }
+                self.runSnapshotSteps(steps.dropFirst(), dir: dir)
+            }
+        }
+    }
+
+    /// nil = bỏ ghi đè, trở về giao diện trong cài đặt.
+    private static func overrideTheme(_ theme: Theme?) {
+        var args = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        args["theme"] = theme?.rawValue
+        UserDefaults.standard.setVolatileDomain(args, forName: UserDefaults.argumentDomain)
     }
 }

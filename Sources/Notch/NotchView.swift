@@ -482,6 +482,14 @@ struct ExpandedView: View {
                         PixelDialogCard(request: request, pending: permissions.requests.count) {
                             permissions.resolve(request, $0)
                         }
+                    } else if Theme.isBeret {
+                        // Đo chiều cao thật của thẻ; NotchController nâng thân notch đúng bằng đó (không dư khoảng trống).
+                        PermissionCard(request: request, pending: permissions.requests.count) {
+                            permissions.resolve(request, $0)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { model.permissionCardHeight = $0 }
+                        .frame(maxHeight: .infinity, alignment: .top)
                     } else {
                         PermissionCard(request: request, pending: permissions.requests.count) {
                             permissions.resolve(request, $0)
