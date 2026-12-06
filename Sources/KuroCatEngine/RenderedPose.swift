@@ -1,5 +1,12 @@
 import AppKit
 
+/// Roost: Claude Code mood blends (glasses, wave, cheer) for the pose diff.
+struct CGPoint3 {
+    let a: CGFloat, b: CGFloat, c: CGFloat
+    init(_ a: CGFloat, _ b: CGFloat, _ c: CGFloat) { self.a = a; self.b = b; self.c = c }
+    func distance(to o: CGPoint3) -> CGFloat { max(abs(a - o.a), abs(b - o.b), abs(c - o.c)) }
+}
+
 // Ported from chanke17/KuroCat OverlayWindow.swift at 202bcc3 (MIT): skip frames whose pose moved less than ~0.65 pt.
 struct RenderedPose {
     struct ForegroundAppearance: Equatable {
@@ -66,6 +73,7 @@ struct RenderedPose {
     let douniBreath: CGFloat
     let douniAccentBucket: Int
     let hunt: CGFloat
+    let agent: CGPoint3
     let tabletNib: CGPoint
     let tabletPress: CGFloat
     let toastActive: Bool
@@ -128,6 +136,7 @@ struct RenderedPose {
             || abs(physics.douniMouseBlend.velocity) > 0.05
             || abs(physics.kbImpactY.value) > 0.01 || abs(physics.kbImpactTilt.value) > 0.01
             || pet > 0.02
+            || !physics.agentConfetti.isEmpty
             || toastActive
 
         head = CatRenderer.headPosition(physics, skin: skin)
@@ -172,6 +181,7 @@ struct RenderedPose {
             douniAccentBucket = 0
         }
         hunt = physics.huntIntensity.value
+        agent = CGPoint3(physics.agentGlasses.value, physics.agentWave.value, physics.agentCheer.value)
         tabletNib = physics.tabletNib.point
         tabletPress = physics.tabletPenPress.value
         self.toastActive = toastActive
@@ -217,6 +227,7 @@ struct RenderedPose {
                            distance(douniRightTarget, previous.douniRightTarget) * 0.4,
                            abs(douniBreath - previous.douniBreath) * 15,
                            abs(hunt - previous.hunt) * 40,
+                           agent.distance(to: previous.agent) * 30,
                            distance(tabletNib, previous.tabletNib),
                            abs(tabletPress - previous.tabletPress) * 20)
         let scale = max(appearance.foreground.size.width / CatPhysics.canvasSize.width,

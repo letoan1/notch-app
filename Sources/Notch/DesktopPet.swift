@@ -72,6 +72,8 @@ final class DesktopPet: ObservableObject {
     private var sharingChange: AnyCancellable?
     private var musicChange: AnyCancellable?
     private var clockChange: AnyCancellable?
+    private var agentChange: AnyCancellable?
+    private var agentFinished: AnyCancellable?
     private var premiumChange: AnyCancellable?
     private var musicSource: String?
     private var lastPosition: CGPoint?
@@ -93,6 +95,12 @@ final class DesktopPet: ObservableObject {
         }
         clockChange = FocusTimer.shared.$session.sink { [weak self] session in
             self?.view?.setFocusSession(session)
+        }
+        agentChange = ClaudeMood.shared.$mood.removeDuplicates().sink { [weak self] mood in
+            self?.view?.setAgentMood(mood)
+        }
+        agentFinished = ClaudeMood.shared.finished.sink { [weak self] in
+            self?.view?.celebrateAgent()
         }
         observers.append(NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -169,6 +177,7 @@ final class DesktopPet: ObservableObject {
             view.show(skin)
             view.setMusicSource(musicSource)
             view.setFocusSession(FocusTimer.shared.session)
+            view.setAgentMood(ClaudeMood.shared.mood)
             view.onDrop = { [weak self] point in
                 guard let self else { return }
                 self.lastPosition = point

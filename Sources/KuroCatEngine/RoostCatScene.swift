@@ -32,6 +32,7 @@ public final class RoostCatScene {
         physics.isBlinking || physics.dizzyIntensity.value > 0.02 || !physics.sparkles.isEmpty
             || !physics.floatingKeycaps.isEmpty || !physics.keyGlow.isEmpty
             || physics.scruffDrag.value > 0.01 || physics.musicIntensity > 0.01
+            || physics.agentIsAnimating
     }
 
     /// Upstream `hasMotion`: something on screen animates on its own, so keep the full frame rate.
@@ -48,7 +49,7 @@ public final class RoostCatScene {
             || p.angerIntensity.value > 0.02 || p.dizzyIntensity.value > 0.02
             || p.scruffDizzyIntensity.value > 0.02 || p.mousePressMiddle.value > 0.02
             // Unlike upstream, music alone stays at the 30 fps idle cadence (notes still draw every frame).
-            || p.isYawning || (!asleep && p.isBlinking)
+            || p.isYawning || (!asleep && p.isBlinking) || p.agentIsAnimating
     }
 
     public var isAsleep: Bool { physics.sleepiness >= 0.95 }
@@ -96,6 +97,11 @@ public final class RoostCatScene {
     public func setMusicPlaying(_ playing: Bool) {
         physics.isMusicPlaying = playing
         physics.lastMusicChange = CACurrentMediaTime()
+    }
+
+    /// Claude Code mood: glasses while thinking, a wave while it waits on you, `celebrate` throws a short party.
+    public func setAgentMood(_ mood: AgentMood, celebrate: Bool = false) {
+        physics.setAgentMood(mood, celebrate: celebrate)
     }
 
     public func setMusicPulse(_ pulse: CGFloat) {
