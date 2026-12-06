@@ -1104,6 +1104,7 @@ private struct PetPane: View {
 
     var body: some View {
         SPage {
+            DesktopPetSettings()
             SSection(L("Thú cưng", "Pet"),
                      note: L("Thú cưng nhún theo nhạc, ngủ gật khi máy rảnh, nhìn theo con trỏ và đeo tai nghe khi bạn dùng tai nghe.",
                              "The pet dances to music, dozes when the Mac is idle, follows the pointer and wears headphones when you do.")) {

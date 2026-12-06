@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = NotchController()
         self.controller = controller
         _ = AppUpdater.shared
+        DesktopPet.shared.start(media: controller.media)
         // Lời chào trên notch trước; nút "Bắt đầu" (hoặc thẻ tự thu) mới mở màn hướng dẫn lần đầu.
         if !controller.launchWelcome() { OnboardingWindowController.shared.showIfNeeded() }
         FocusTimer.shared.restoreAlarm()

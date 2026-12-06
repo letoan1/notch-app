@@ -11,8 +11,10 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.6.4"),
     ],
     targets: [
+        .target(name: "KuroCatEngine"),
         .executableTarget(name: "Notch",
-                          dependencies: [.product(name: "FaceUnlockKit", package: "FaceUnlockKit"),
+                          dependencies: ["KuroCatEngine",
+                                         .product(name: "FaceUnlockKit", package: "FaceUnlockKit"),
                                          .product(name: "Sparkle", package: "Sparkle")],
                           path: "Sources/Notch",
                           // Sparkle.framework nằm trong Roost.app/Contents/Frameworks.

@@ -10,7 +10,7 @@ final class AudioSpectrum: @unchecked Sendable {
     static let shared = AudioSpectrum()
     static let bandCount = 4
     static var enabled: Bool {
-        (UserDefaults.standard.object(forKey: "realVisualizer2") as? Bool ?? false) && !suppressed
+        UserDefaults.standard.bool(forKey: "realVisualizer2") && !suppressed
     }
     /// Tiết kiệm pin đang bật → tạm tắt (SystemMonitor đặt).
     nonisolated(unsafe) static var suppressed = false
@@ -20,6 +20,7 @@ final class AudioSpectrum: @unchecked Sendable {
     private let lock = NSLock()
     private var levels = [Float](repeating: 0, count: bandCount)
     private var lastSound: CFAbsoluteTime = 0
+    private var source: String?
 
     // Chỉ dùng trên `control`.
     private var bundleID: String?
@@ -59,6 +60,12 @@ final class AudioSpectrum: @unchecked Sendable {
     func currentLevels() -> [Float]? {
         lock.lock(); defer { lock.unlock() }
         return CFAbsoluteTimeGetCurrent() - lastSound < 1.2 ? levels : nil
+    }
+
+    func currentBass(for bundleID: String) -> Float? {
+        lock.lock(); defer { lock.unlock() }
+        guard source == bundleID, CFAbsoluteTimeGetCurrent() - lastSound < 1.2 else { return nil }
+        return levels.first
     }
 
     /// Nghe app có bundle ID này (nil = dừng).
@@ -127,6 +134,9 @@ final class AudioSpectrum: @unchecked Sendable {
         }
         guard status == noErr, let proc else { stopTap(); return }
         procID = proc
+        lock.lock()
+        source = bundleID
+        lock.unlock()
         if AudioDeviceStart(agg, proc) != noErr { stopTap() }
     }
 
@@ -144,6 +154,7 @@ final class AudioSpectrum: @unchecked Sendable {
         tapID = AudioObjectID(kAudioObjectUnknown)
         procID = nil
         lock.lock()
+        source = nil
         lastSound = 0
         lock.unlock()
     }

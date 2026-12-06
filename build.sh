@@ -25,6 +25,7 @@ cp Info.plist "$APP/Contents/Info.plist"
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Info.plist)
 cp "Resources/ReleaseNotes/$VERSION.json" "$APP/Contents/Resources/ReleaseNotes.json"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp Resources/DesktopPet/*.kurocat Resources/DesktopPet/KuroCat-LICENSE.txt "$APP/Contents/Resources/"
 # Font pixel VT323 (SIL OFL 1.1) cho giao diện Pixel 8-bit.
 cp Resources/VT323-Regular.ttf Resources/OFL-VT323.txt "$APP/Contents/Resources/"
 # Giao diện Van Gogh: nền tranh + hoạ sĩ chibi (ảnh tạo bằng AI).

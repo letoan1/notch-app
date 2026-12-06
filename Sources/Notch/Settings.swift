@@ -230,7 +230,7 @@ final class SettingsStore: ObservableObject {
         showAI = d.object(forKey: "tab.ai") as? Bool ?? true
         trayExpiryDays = d.object(forKey: "trayExpiryDays") as? Int ?? 0
         screenshotsToTray = d.object(forKey: "screenshotsToTray") as? Bool ?? true
-        realVisualizer = d.object(forKey: "realVisualizer2") as? Bool ?? false
+        realVisualizer = d.bool(forKey: "realVisualizer2")
         showPet = d.object(forKey: "showPet") as? Bool ?? true
         petCharacter = PetCharacter(rawValue: d.string(forKey: "petCharacter") ?? "") ?? .theme
         raiTalks = d.object(forKey: "rai.pet.talks") as? Bool ?? true
