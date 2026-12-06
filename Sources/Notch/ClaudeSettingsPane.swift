@@ -100,8 +100,8 @@ struct ClaudePane: View {
                              "The first time you open Codex after adding the hook, Codex asks you to review it: trust it. Codex cards have no Always allow button, since Codex keeps its rules elsewhere.")) {
                 SBlock {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(L("Duyệt yêu cầu của Codex trên notch như với Claude Code. Dán đoạn này vào \(ClaudePaths.short(CodexHooks.file)):",
-                               "Approve Codex requests on the notch just like Claude Code. Paste this into \(ClaudePaths.short(CodexHooks.file)):"))
+                        Text(L("Duyệt yêu cầu của Codex trên notch như với Claude Code, và để mèo trên bàn phím theo dõi Codex. Dán đoạn này vào \(ClaudePaths.short(CodexHooks.file)):",
+                               "Approve Codex requests on the notch just like Claude Code, and let the desktop cat follow Codex. Paste this into \(ClaudePaths.short(CodexHooks.file)):"))
                             .font(.system(size: 12)).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         ScrollView {
@@ -210,6 +210,9 @@ struct ClaudePane: View {
             text += "\n" + L("Thiếu PermissionRequest nên thẻ xin quyền sẽ không hiện.", "PermissionRequest is missing, so permission cards won't show.")
         } else if let t = found.timeout, t <= 100 {
             text += "\n" + L("Timeout của hook là \(t) giây, ngắn hơn 100 giây Roost chờ. Nên đặt 110.", "The hook timeout is \(t)s, shorter than the 100s Roost waits. Set it to 110.")
+        } else if found.file == CodexHooks.file, !found.events.contains("UserPromptSubmit") {
+            text += "\n" + L("Thiếu UserPromptSubmit nên mèo trên bàn phím chỉ đeo kính từ lần Codex chạy tool đầu tiên. Chép lại đoạn cấu hình Codex bên dưới.",
+                              "UserPromptSubmit is missing, so the desktop cat only puts its glasses on once Codex runs its first tool. Copy the Codex setup below again.")
         }
         return text
     }

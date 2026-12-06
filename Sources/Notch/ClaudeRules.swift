@@ -275,6 +275,7 @@ enum ClaudeHookDetector {
 
 /// Codex CLI: hook cùng định dạng Claude Code, đặt trong ~/.codex/hooks.json (hoặc $CODEX_HOME/hooks.json).
 /// Codex không có event Notification; lần đầu chạy sau khi thêm hook, Codex hỏi duyệt hook trong TUI.
+/// UserPromptSubmit để mèo trên bàn phím đeo kính ngay khi gửi câu (không thì chỉ từ lần chạy tool đầu).
 enum CodexHooks {
     static var file: String {
         let home = ProcessInfo.processInfo.environment["CODEX_HOME"].flatMap { $0.isEmpty ? nil : $0 }
@@ -288,6 +289,9 @@ enum CodexHooks {
         "PermissionRequest": [{
           "matcher": "*",
           "hooks": [{ "type": "command", "command": "\(command)", "timeout": 110 }]
+        }],
+        "UserPromptSubmit": [{
+          "hooks": [{ "type": "command", "command": "\(command)", "timeout": 5 }]
         }],
         "PostToolUse": [{
           "matcher": "*",
