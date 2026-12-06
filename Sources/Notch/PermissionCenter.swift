@@ -271,7 +271,12 @@ final class HookConnection: @unchecked Sendable {
 @MainActor
 final class PermissionCenter: ObservableObject {
     /// Mọi thẻ, cũ trước mới sau; mỗi thẻ có kết nối riêng, không có trạng thái "trả lời hiện tại" dùng chung.
-    @Published private(set) var requests: [PermissionRequest] = [] { didSet { updateHotKeys() } }
+    @Published private(set) var requests: [PermissionRequest] = [] {
+        didSet {
+            updateHotKeys()
+            ClaudeMood.shared.setWaiting(Set(requests.filter(\.state.isWaiting).map(\.session)))
+        }
+    }
     /// Thẻ người dùng đang xem. Không tự chuyển khỏi một thẻ còn chờ (tránh bấm nhầm thẻ vừa thay).
     @Published private(set) var selectedID: String? { didSet { updateHotKeys() } }
     /// Thẻ đang mở rộng thành màn chi tiết (diff, cả kế hoạch, ô nhắn Claude).
@@ -510,6 +515,7 @@ final class PermissionCenter: ObservableObject {
             case "Usage":
                 if let limits = obj["rate_limits"] as? [String: Any] { ClaudeUsage.shared.ingest(limits) }
             case "Notification":
+                ClaudeMood.shared.hookEvent(event, obj)
                 notify(obj)
             case "Push":
                 PushAlerts.handle(obj)
@@ -520,6 +526,7 @@ final class PermissionCenter: ObservableObject {
                     TeamLink.shared.claudeEvent(event, session: session)
                 }
                 RaiPetTalk.shared.hookEvent(event, obj)
+                ClaudeMood.shared.hookEvent(event, obj)
                 clear(after: event, obj)
             }
             return

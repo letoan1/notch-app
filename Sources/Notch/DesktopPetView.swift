@@ -187,6 +187,24 @@ final class DesktopPetView: NSView {
         wake()
     }
 
+    /// Claude Code: kính khi đang nghĩ, vẫy tay khi cần bạn.
+    func setAgentMood(_ mood: ClaudeMood.Mood) {
+        switch mood {
+        case .idle: scene.setAgentMood(.idle)
+        case .thinking: scene.setAgentMood(.thinking)
+        case .needsYou: scene.setAgentMood(.needsYou)
+        }
+        artworkPose = nil
+        wake()
+    }
+
+    /// Một lượt Claude Code vừa xong: giơ hai tay, pháo giấy, dấu tích.
+    func celebrateAgent() {
+        scene.setAgentMood(.idle, celebrate: true)
+        artworkPose = nil
+        wake()
+    }
+
     func setFocusSession(_ session: FocusTimer.Session?) {
         focusClock.session = session
         scheduleClock()

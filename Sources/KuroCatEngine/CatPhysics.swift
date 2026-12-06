@@ -441,6 +441,22 @@ struct PurrSparkle {
     let isSleepZ: Bool
 }
 
+/// Roost: what Claude Code is doing, shown on the cat (glasses, a wave, a little party).
+public enum AgentMood: Equatable, Sendable {
+    case idle, thinking, needsYou
+}
+
+/// Roost: one paper confetti piece from the "done" party.
+struct AgentConfetti {
+    var position: CGPoint
+    var velocity: CGPoint
+    var spin: CGFloat
+    var angle: CGFloat
+    var hue: Int
+    var age: CGFloat = 0
+    static let lifetime: CGFloat = 2.0
+}
+
 struct ScriptedFrameInput {
     var now: CFTimeInterval
     var activeKeys: Set<PhysicalKey>
@@ -774,6 +790,64 @@ final class CatPhysics {
     var keyGlow: [PhysicalKey: CGFloat] = [:]
     var floatingKeycaps: [FloatingKeycap] = []
     var sparkles: [PurrSparkle] = []
+
+    // Roost: Claude Code mood. Glasses rest on while it thinks, the right paw waves (a few seconds, then stays
+    // up) while it waits on you, both paws go up with confetti for a moment when a turn ends.
+    private(set) var agentMood: AgentMood = .idle
+    var agentGlasses = Spring1D(0)
+    var agentWave = Spring1D(0)
+    var agentCheer = Spring1D(0)
+    private(set) var agentConfetti: [AgentConfetti] = []
+    private var agentWaveUntil: CFTimeInterval = 0
+    private var agentCheerUntil: CFTimeInterval = 0
+    private var lastAgentChange: CFTimeInterval = 0
+    static let agentWaveDuration: CFTimeInterval = 4.5
+    static let agentCheerDuration: CFTimeInterval = 3.2
+
+    /// Paw swinging, confetti flying or a mood blend still settling: needs live frames.
+    var agentIsAnimating: Bool {
+        let now = CACurrentMediaTime()
+        return now < agentWaveUntil || now < agentCheerUntil || !agentConfetti.isEmpty
+            || abs(agentGlasses.target - agentGlasses.value) > 0.004 || abs(agentGlasses.velocity) > 0.01
+            || abs(agentWave.target - agentWave.value) > 0.004 || abs(agentWave.velocity) > 0.01
+            || abs(agentCheer.target - agentCheer.value) > 0.004 || abs(agentCheer.velocity) > 0.01
+    }
+
+    func setAgentMood(_ mood: AgentMood, celebrate: Bool, at now: CFTimeInterval = CACurrentMediaTime()) {
+        if mood == .needsYou && agentMood != .needsYou { agentWaveUntil = now + Self.agentWaveDuration }
+        if mood != .needsYou { agentWaveUntil = 0 }
+        agentMood = mood
+        lastAgentChange = now
+        guard celebrate else { return }
+        agentCheerUntil = now + Self.agentCheerDuration
+        let head = CGPoint(x: Self.seatAnchor.x + bodyShiftX.value, y: 70)
+        for i in 0..<28 {
+            let spread = CGFloat(i) / 27 * 2 - 1
+            agentConfetti.append(AgentConfetti(
+                position: CGPoint(x: head.x + spread * 30, y: head.y + CGFloat.random(in: -8...8)),
+                velocity: CGPoint(x: spread * CGFloat.random(in: 70...150), y: CGFloat.random(in: -210 ... -120)),
+                spin: CGFloat.random(in: -9...9), angle: CGFloat.random(in: 0 ... .pi), hue: i % 6))
+        }
+    }
+
+    private func stepAgent(dt: CGFloat, now: CFTimeInterval) {
+        agentGlasses.target = agentMood == .thinking ? 1 : 0
+        agentWave.target = agentMood == .needsYou ? 1 : 0
+        agentCheer.target = now < agentCheerUntil ? 1 : 0
+        agentGlasses.step(dt: dt, stiffness: 140, damping: 18)
+        agentWave.step(dt: dt, stiffness: 160, damping: 20)
+        agentCheer.step(dt: dt, stiffness: 180, damping: 18)
+        for i in agentConfetti.indices.reversed() {
+            agentConfetti[i].age += dt
+            agentConfetti[i].velocity.y += 260 * dt
+            agentConfetti[i].velocity.x *= 1 - min(1, dt * 1.6)
+            agentConfetti[i].position.x += agentConfetti[i].velocity.x * dt
+            agentConfetti[i].position.y += agentConfetti[i].velocity.y * dt
+            agentConfetti[i].angle += agentConfetti[i].spin * dt
+            if agentConfetti[i].age >= AgentConfetti.lifetime { agentConfetti.remove(at: i) }
+        }
+    }
+
     private var nextBadgeID = 1
     private var badgeCascadeIndex = 0
     private var lastBadgeTime: CFTimeInterval = 0
@@ -862,7 +936,7 @@ final class CatPhysics {
 
     /// True when eyes should draw the signature glowing lime horizontal closed-eye lines
     var isHappyClosedEyes: Bool {
-        passwordFieldFocused || petHeadIntensity > 0.45
+        passwordFieldFocused || petHeadIntensity > 0.45 || agentCheer.value > 0.5
     }
 
     var isBlissfulSquint: Bool {
@@ -1227,9 +1301,9 @@ final class CatPhysics {
             lastGamepadActivity = now
         }
         hadGamepad = gamepadConnected
-        let lastAnyActivity = max(curLastKeyTime, curLastMouseMove, curLastMouseClick, lastPetTime, lastGamepadActivity, lastMusicChange)
+        let lastAnyActivity = max(curLastKeyTime, curLastMouseMove, curLastMouseClick, lastPetTime, lastGamepadActivity, lastMusicChange, lastAgentChange)
         let alwaysHunt = CatSettings.shared.alwaysHunt
-        let idleSeconds = !alwaysHunt && !isMusicPlaying && !isScruffDragging && lastAnyActivity > 0
+        let idleSeconds = !alwaysHunt && !isMusicPlaying && agentMood != .needsYou && !isScruffDragging && lastAnyActivity > 0
             ? (now - lastAnyActivity) : 0
         let hasInput = !activeKeys.isEmpty || curLeftMouse || curRightMouse || curOtherMouse
         if !hasInput && idleSeconds > Self.idleYawnDelay && !isYawning && !hasYawnedThisIdle {
@@ -1728,6 +1802,29 @@ final class CatPhysics {
         tailCurl.step(dt: dt, stiffness: 135, damping: 10.5)
         tailAgility.step(dt: dt, stiffness: 40, damping: 10)
 
+        // Roost: Claude Code wave / cheer lifts free paws (typing and carrying still win).
+        stepAgent(dt: dt, now: now)
+        if scruff <= 0.24 && dizzy <= 0.35 && !douniActive {
+            let sx = CatPhysics.seatAnchor.x + bodyShiftX.value
+            let cheer = max(0, min(1, agentCheer.value))
+            let wave = max(0, min(1, agentWave.value)) * (1 - cheer)
+            let bounce = now < agentCheerUntil ? sin(time * 13) * 5 : 0
+            if rightKey == nil, cheer > 0.01 || wave > 0.01 {
+                let swing = now < agentWaveUntil ? sin(time * 10) * 13 : 0
+                let up = CGPoint(x: sx + 74 + swing * wave, y: 124 + bounce * cheer)
+                let base = rightPaw.target
+                let w = max(cheer, wave)
+                rightPaw.target = CGPoint(x: base.x + (up.x - base.x) * w, y: base.y + (up.y - base.y) * w)
+                rightPawTyping = true
+            }
+            if leftKey == nil, cheer > 0.01 {
+                let up = CGPoint(x: sx - 70, y: 124 - bounce * cheer)
+                let base = leftPaw.target
+                leftPaw.target = CGPoint(x: base.x + (up.x - base.x) * cheer, y: base.y + (up.y - base.y) * cheer)
+                leftPawTyping = true
+                leftPawOnMouse = false
+            }
+        }
         leftPaw.step(dt: dt, stiffness: 360, damping: 24)
         rightPaw.step(dt: dt, stiffness: 360, damping: 24)
         hindFoot.step(dt: dt, stiffness: 320, damping: 22)

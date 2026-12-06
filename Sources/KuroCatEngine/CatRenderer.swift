@@ -970,6 +970,11 @@ enum CatRenderer {
             drawMusicHeadphones(in: ctx, center: localHeadCenter, physics: physics, eyeTheme: eyeTheme, skin: skin)
         }
 
+        // Roost: reading glasses while Claude Code thinks
+        if physics.agentGlasses.value > 0.01 {
+            drawAgentGlasses(in: ctx, center: localHeadCenter, physics: physics, skin: skin)
+        }
+
         if tailInFront {
             drawTail(in: ctx, seatX: seatX, seatY: seatY, physics: physics, skin: skin, tStart: tailSplitT, tEnd: 1)
             if !skin.decorations.isEmpty {
@@ -1022,6 +1027,143 @@ enum CatRenderer {
         // 9. Subtle Petting Sparkles / Sleep Z
         if !physics.sparkles.isEmpty {
             drawSparkles(in: ctx, physics: physics, eyeTheme: eyeTheme, flipped: flipped)
+        }
+
+        // Roost: Claude Code needs you ("!" bubble) / turn done (check badge + confetti)
+        if !seatedOnlyPass {
+            drawAgentBadges(in: ctx, head: localHeadCenter, physics: physics, flipped: flipped)
+        }
+    }
+
+    // MARK: - Roost: Claude Code mood
+
+    private static func drawAgentGlasses(in ctx: CGContext, center: CGPoint, physics: CatPhysics, skin: SkinSpec) {
+        let t = max(0, min(1, physics.agentGlasses.value))
+        let pop = t * t * (3 - 2 * t)
+        ctx.saveGState()
+        // Slide down from the forehead as they go on.
+        ctx.translateBy(x: center.x, y: center.y - (1 - pop) * 16)
+        ctx.rotate(by: physics.headTilt.value)
+        if skin.shape.headScale != 1 { ctx.scaleBy(x: skin.shape.headScale, y: skin.shape.headScale) }
+        ctx.setAlpha(pop)
+        let yawRad = physics.headYaw.value * KuroRig.yawPerUnit
+        let pitchRad = physics.headPitch.value * KuroRig.pitchPerUnit
+        let left = projectHead3D(x: -17.2, y: -1.0, z: 29.5, yawRad: yawRad, pitchRad: pitchRad).pt
+        let right = projectHead3D(x: 17.2, y: -1.0, z: 29.5, yawRad: yawRad, pitchRad: pitchRad).pt
+        let lTemple = projectHead3D(x: -33, y: -4.0, z: 14, yawRad: yawRad, pitchRad: pitchRad).pt
+        let rTemple = projectHead3D(x: 33, y: -4.0, z: 14, yawRad: yawRad, pitchRad: pitchRad).pt
+        let squash = max(0.55, cos(yawRad))
+        let rimW: CGFloat = 29, rimH: CGFloat = 24
+        // Warm gold frame with a dark edge: reads on black coats and on cream ones.
+        let frame = NSColor(srgbRed: 0.96, green: 0.76, blue: 0.33, alpha: 1).cgColor
+        let edge = NSColor(srgbRed: 0.16, green: 0.11, blue: 0.06, alpha: 0.9).cgColor
+
+        ctx.setLineCap(.round)
+        let arms = CGMutablePath()
+        arms.move(to: CGPoint(x: left.x - rimW * 0.5 * squash, y: left.y - 3))
+        arms.addLine(to: lTemple)
+        arms.move(to: CGPoint(x: right.x + rimW * 0.5 * squash, y: right.y - 3))
+        arms.addLine(to: rTemple)
+        arms.move(to: CGPoint(x: left.x + rimW * 0.5 * squash, y: left.y - 3))
+        arms.addQuadCurve(to: CGPoint(x: right.x - rimW * 0.5 * squash, y: right.y - 3),
+                          control: CGPoint(x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 - 8))
+        for (color, width) in [(edge, 4.6), (frame, 2.6)] as [(CGColor, CGFloat)] {
+            ctx.addPath(arms)
+            ctx.setStrokeColor(color)
+            ctx.setLineWidth(width)
+            ctx.strokePath()
+        }
+
+        for eye in [left, right] {
+            let rect = CGRect(x: eye.x - rimW * 0.5 * squash, y: eye.y - rimH * 0.5, width: rimW * squash, height: rimH)
+            let lens = CGPath(roundedRect: rect, cornerWidth: 8 * squash, cornerHeight: 8, transform: nil)
+            ctx.addPath(lens)
+            ctx.setFillColor(NSColor(srgbRed: 0.78, green: 0.9, blue: 1, alpha: 0.16).cgColor)
+            ctx.fillPath()
+            // Glint
+            ctx.setStrokeColor(NSColor(white: 1, alpha: 0.75).cgColor)
+            ctx.setLineWidth(1.6)
+            ctx.move(to: CGPoint(x: rect.minX + rect.width * 0.24, y: rect.minY + 5))
+            ctx.addLine(to: CGPoint(x: rect.minX + rect.width * 0.42, y: rect.minY + 3.2))
+            ctx.strokePath()
+            for (color, width) in [(edge, 5.0), (frame, 3.0)] as [(CGColor, CGFloat)] {
+                ctx.addPath(lens)
+                ctx.setStrokeColor(color)
+                ctx.setLineWidth(width)
+                ctx.strokePath()
+            }
+        }
+        ctx.restoreGState()
+    }
+
+    private static let confettiColors: [CGColor] = [
+        NSColor(srgbRed: 0.98, green: 0.42, blue: 0.45, alpha: 1).cgColor,
+        NSColor(srgbRed: 0.99, green: 0.77, blue: 0.25, alpha: 1).cgColor,
+        NSColor(srgbRed: 0.40, green: 0.80, blue: 0.52, alpha: 1).cgColor,
+        NSColor(srgbRed: 0.38, green: 0.66, blue: 0.98, alpha: 1).cgColor,
+        NSColor(srgbRed: 0.72, green: 0.52, blue: 0.96, alpha: 1).cgColor,
+        NSColor(srgbRed: 0.97, green: 0.58, blue: 0.82, alpha: 1).cgColor,
+    ]
+
+    private static func drawAgentBadges(in ctx: CGContext, head: CGPoint, physics: CatPhysics, flipped: Bool) {
+        for piece in physics.agentConfetti {
+            let fade = min(1, (AgentConfetti.lifetime - piece.age) / 0.5)
+            ctx.saveGState()
+            ctx.translateBy(x: piece.position.x, y: piece.position.y)
+            ctx.rotate(by: piece.angle)
+            ctx.scaleBy(x: 1, y: max(0.25, abs(cos(piece.angle * 1.7))))
+            ctx.setFillColor(confettiColors[piece.hue % confettiColors.count].copy(alpha: fade) ?? confettiColors[0])
+            ctx.fill(CGRect(x: -3.2, y: -1.6, width: 6.4, height: 3.2))
+            ctx.restoreGState()
+        }
+
+        // Words read backwards when the whole canvas is mirrored: undo it around each badge.
+        func unflip(_ x: CGFloat) {
+            guard flipped else { return }
+            ctx.translateBy(x: x, y: 0)
+            ctx.scaleBy(x: -1, y: 1)
+            ctx.translateBy(x: -x, y: 0)
+        }
+
+        let cheer = max(0, min(1, physics.agentCheer.value))
+        if cheer > 0.01 {
+            let c = CGPoint(x: head.x + 50, y: head.y - 52 - cheer * 6)
+            ctx.saveGState()
+            unflip(c.x)
+            ctx.translateBy(x: c.x, y: c.y)
+            ctx.scaleBy(x: cheer, y: cheer)
+            ctx.setFillColor(NSColor(srgbRed: 0.27, green: 0.74, blue: 0.43, alpha: 1).cgColor)
+            ctx.fillEllipse(in: CGRect(x: -12, y: -12, width: 24, height: 24))
+            ctx.setStrokeColor(NSColor.white.cgColor)
+            ctx.setLineWidth(3.4)
+            ctx.setLineCap(.round)
+            ctx.setLineJoin(.round)
+            ctx.move(to: CGPoint(x: -5.5, y: 0.5))
+            ctx.addLine(to: CGPoint(x: -1.5, y: 4.5))
+            ctx.addLine(to: CGPoint(x: 6, y: -4.5))
+            ctx.strokePath()
+            ctx.restoreGState()
+        }
+
+        let wave = max(0, min(1, physics.agentWave.value)) * (1 - cheer)
+        if wave > 0.01 {
+            let c = CGPoint(x: head.x - 48, y: head.y - 50)
+            ctx.saveGState()
+            unflip(c.x)
+            ctx.translateBy(x: c.x, y: c.y)
+            ctx.scaleBy(x: wave, y: wave)
+            let bubble = CGMutablePath()
+            bubble.addRoundedRect(in: CGRect(x: -12, y: -13, width: 24, height: 22), cornerWidth: 9, cornerHeight: 9)
+            bubble.move(to: CGPoint(x: 2, y: 8))
+            bubble.addLine(to: CGPoint(x: 9, y: 15))
+            bubble.addLine(to: CGPoint(x: 8, y: 6))
+            ctx.addPath(bubble)
+            ctx.setFillColor(NSColor(srgbRed: 1, green: 0.72, blue: 0.2, alpha: 1).cgColor)
+            ctx.fillPath()
+            ctx.setFillColor(NSColor(srgbRed: 0.2, green: 0.13, blue: 0.05, alpha: 1).cgColor)
+            ctx.fill(CGRect(x: -1.7, y: -8.5, width: 3.4, height: 10))
+            ctx.fillEllipse(in: CGRect(x: -2, y: 3, width: 4, height: 4))
+            ctx.restoreGState()
         }
     }
 
