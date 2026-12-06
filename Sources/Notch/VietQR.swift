@@ -151,8 +151,7 @@ final class SePayWatcher: ObservableObject {
         didSet { UserDefaults.standard.set(enabled, forKey: "sepay.enabled"); if !enabled { stop() } }
     }
     /// Cờ trong UserDefaults để lúc mở app không phải đọc Keychain.
-    @Published private(set) var hasToken: Bool = UserDefaults.standard.object(forKey: "sepay.hasToken") as? Bool
-        ?? !(Keychain.read(SePayWatcher.tokenService) ?? "").isEmpty
+    @Published private(set) var hasToken: Bool = Keychain.flag("sepay.hasToken", service: SePayWatcher.tokenService)
     var ready: Bool { enabled && hasToken }
 
     func setToken(_ value: String) {

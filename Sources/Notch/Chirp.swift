@@ -41,8 +41,7 @@ final class ChirpClient: ObservableObject {
         didSet { UserDefaults.standard.set(baseURL, forKey: "chirp.url"); status = .unknown }
     }
     /// Cờ trong UserDefaults để lúc mở app không phải đọc Keychain (hộp thoại Keychain chặn main thread).
-    @Published private(set) var hasToken: Bool = UserDefaults.standard.object(forKey: "chirp.hasToken") as? Bool
-        ?? !(Keychain.read(ChirpClient.tokenService) ?? "").isEmpty
+    @Published private(set) var hasToken: Bool = Keychain.flag("chirp.hasToken", service: ChirpClient.tokenService)
     @Published private(set) var status: Status = .unknown
     @Published private(set) var summary: ChirpSummary?
     @Published private(set) var cards: [ChirpCard] = []

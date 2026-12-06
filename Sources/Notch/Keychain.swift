@@ -27,6 +27,23 @@ enum Keychain {
         return v
     }
 
+    /// Nạp kho ngoài main thread để lần đọc sau trên main lấy từ bộ nhớ. Chỉ gọi khi có tính năng đang bật cần bí mật.
+    static func prewarm() {
+        DispatchQueue.global(qos: .utility).async {
+            lock.lock(); defer { lock.unlock() }
+            _ = load()
+        }
+    }
+
+    /// Cờ "đã có bí mật" trong UserDefaults, để lúc mở app khỏi đọc kho (đọc kho có thể chặn main thread vài giây).
+    /// Chưa có cờ (bản cũ, hoặc chưa từng cài): đọc kho một lần rồi ghi cờ, các lần mở sau không đọc nữa.
+    static func flag(_ defaultsKey: String, service: String) -> Bool {
+        if let v = UserDefaults.standard.object(forKey: defaultsKey) as? Bool { return v }
+        let v = read(service) != nil
+        UserDefaults.standard.set(v, forKey: defaultsKey)
+        return v
+    }
+
     static func write(_ service: String, _ value: String) {
         lock.lock(); defer { lock.unlock() }
         // Không đọc được kho (người dùng bấm Từ chối): không ghi đè, kẻo mất các bí mật khác.

@@ -6,6 +6,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        MainThreadWatchdog.startIfRequested()
+        // Chirp (đồng bộ sau 6 s) / TeamLink (3 s) sẽ cần token: nạp kho trước ở luồng nền, khỏi chặn main lúc đó.
+        let defaults = UserDefaults.standard
+        if defaults.bool(forKey: "chirp.hasToken") || defaults.bool(forKey: "team.enabled") { Keychain.prewarm() }
         // App nền không có menu Edit → ⌘C / ⌘V / ⌘X / ⌘A không tới được ô nhập. Menu chính không hiện ra
         // (app không có thanh menu), chỉ để phím tắt có chỗ đi qua.
         NSApp.mainMenu = Self.editMenu()
