@@ -132,13 +132,20 @@ final class FaceUnlockController: ObservableObject {
         window.place()
         window.orderFrontRegardless()
         // Chỉ chuyển lên được khi máy thật sự đang khoá; không được thì cất đi (không để lại trên desktop).
-        if !FaceUnlockService.moveToLockScreen(window) { window.orderOut(nil) }
+        if !FaceUnlockService.moveToLockScreen(window) { discardOverlay() }
     }
 
     private func hideOverlay() {
         guard let overlay else { return }
         FaceUnlockService.restoreFromLockScreen(overlay)
-        overlay.orderOut(nil)
+        discardOverlay()
+    }
+
+    /// Cửa sổ ẩn mà view còn sống vẫn layout liên tục: huỷ hẳn, lần khoá sau tạo lại.
+    private func discardOverlay() {
+        overlay?.orderOut(nil)
+        overlay?.contentView = nil
+        overlay = nil
     }
 
     // MARK: - Quét

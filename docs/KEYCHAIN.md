@@ -15,6 +15,10 @@ số tài khoản, hai khoá TeamLink, thiết bị Portal), lại có trang Cà
 - Lần đầu chạy bản này: đọc các mục cũ (có thể hỏi một lần cho mỗi mục đang có), chép vào kho rồi xoá mục cũ.
 - Không đọc lúc mở app trừ khi tính năng đang bật cần (Portal, TeamLink). Các cờ `rai.hasKey`, `chirp.hasToken`,
   `sepay.hasToken` trong UserDefaults cho biết đã có key mà không cần đọc.
+  Đọc cờ bằng `Keychain.flag(_:service:)`: chưa có cờ thì đọc kho một lần rồi ghi cờ. Đừng viết
+  `cờ ?? Keychain.read(...)`: cờ không bao giờ được ghi nên lần mở nào cũng đọc kho (đã từng chặn main thread 2–4 giây lúc mở app).
+- Tính năng đang bật cần bí mật lúc mở app thì đọc ngoài main thread: Portal nạp danh sách thiết bị ở luồng nền rồi mới
+  mở cổng; Chirp / TeamLink có `Keychain.prewarm()` (main.swift) nạp kho trước khi chúng cần token.
 - Trang Cài đặt không đọc key/token đã lưu ra để hiện: ô nhập để trống ("Dán key mới để thay") kèm nút Xoá.
 - Mục "Claude Code-credentials" không phải của Roost: đọc bằng `/usr/bin/security` (đã nằm trong danh sách được phép
   của mục đó), không hỏi. Xem `ClaudeUsageAPI`.

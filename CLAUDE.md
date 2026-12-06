@@ -44,6 +44,7 @@ Roost: app notch cho macOS (SwiftUI + AppKit), build không cần Xcode. Đọc 
 
 ## Khi kiểm tra
 
+- Tìm chỗ giật: thoát Roost, chạy `ROOST_WATCHDOG=1 /Applications/Roost.app/Contents/MacOS/Roost`, xem `/usr/bin/log stream --predicate 'category == "watchdog"'` (ghi mỗi lần main thread bận quá 50 ms).
 - Không chụp màn hình được từ shell: render view ra PNG bằng hook debug tạm (gỡ sau) hoặc nhờ người dùng chụp.
 - Trước khi đổi cài đặt để thử: `defaults export io.github.letoan1.roost <file>`; xong phải trả lại đúng như cũ.
 - Hỏi trước khi commit / push. Không tự sửa file cài đặt Claude Code của người dùng.

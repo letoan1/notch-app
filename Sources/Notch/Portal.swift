@@ -107,6 +107,26 @@ final class PortalSettings: ObservableObject {
         PortalServer.shared.setDevices(devices)
     }
 
+    /// Như `loadDevices` nhưng đọc kho ngoài main thread (lúc mở app đọc kho có thể mất vài giây), xong gọi `done` trên main.
+    /// Trong lúc chờ mà có lần nạp đồng bộ (ghép / gỡ thiết bị) thì bỏ kết quả này, không ghi đè danh sách mới hơn.
+    func loadDevicesInBackground(then done: @escaping @MainActor () -> Void) {
+        guard !loaded else { return done() }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let list = PortalKeychain.load()
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let settings = PortalSettings.shared
+                    if !settings.loaded {
+                        settings.loaded = true
+                        settings.devices = list
+                        PortalServer.shared.setDevices(list)
+                    }
+                    done()
+                }
+            }
+        }
+    }
+
     /// Ghép một thiết bị mới, trả token gốc (chỉ lần này).
     func addDevice(name: String, kind: String) -> (PortalDevice, String) {
         loadDevices()
@@ -160,11 +180,14 @@ final class PortalServer: @unchecked Sendable {
         let settings = PortalSettings.shared
         PortalPhones.shared.setEnabled(settings.enabled)
         if settings.enabled {
-            settings.loadDevices()
             let name = PortalSettings.macName
             let id = settings.macID
             settings.status = .starting
-            queue.async { self.start(name: name, macID: id, port: Self.preferredPort) }
+            // Có danh sách thiết bị rồi mới mở cổng (request tới sớm không bị từ chối nhầm).
+            settings.loadDevicesInBackground {
+                guard PortalSettings.shared.enabled else { return }  // đã tắt trong lúc chờ
+                self.queue.async { self.start(name: name, macID: id, port: Self.preferredPort) }
+            }
         } else {
             settings.status = .off
             queue.async { self.stop() }
