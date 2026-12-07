@@ -1,6 +1,6 @@
 # Roost Premium
 
-Premium mở desktop pet. Không bán: chủ app ký key tặng bạn bè, app kiểm tra key ngay trên máy.
+Premium từng mở desktop pet; từ sau 1.6.0 desktop pet mở cho mọi người, `Premium` không còn khoá gì. Không bán: chủ app ký key tặng bạn bè, app kiểm tra key ngay trên máy.
 
 ## Cách hoạt động
 

@@ -74,7 +74,6 @@ final class DesktopPet: ObservableObject {
     private var clockChange: AnyCancellable?
     private var agentChange: AnyCancellable?
     private var agentFinished: AnyCancellable?
-    private var premiumChange: AnyCancellable?
     private var musicSource: String?
     private var lastPosition: CGPoint?
     private var pointerMonitors: [Any] = []
@@ -115,9 +114,6 @@ final class DesktopPet: ObservableObject {
         sharingChange = SettingsStore.shared.$hideInScreenShare.sink { [weak self] hidden in
             self?.panel?.sharingType = hidden ? .none : .readOnly
         }
-        premiumChange = Premium.shared.$owner.dropFirst().sink { [weak self] _ in
-            DispatchQueue.main.async { self?.refresh() }
-        }
         refresh()
     }
 
@@ -141,7 +137,6 @@ final class DesktopPet: ObservableObject {
 
     func requestInput() {
         defaults.set(true, forKey: "desktopPet.inputRequested")
-        guard Premium.shared.unlocked else { return }
         if CGPreflightListenEventAccess() || CGRequestListenEventAccess() {
             startInput()
         } else if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
@@ -160,8 +155,7 @@ final class DesktopPet: ObservableObject {
     }
 
     private func refresh() {
-        // Desktop pet is a Premium feature.
-        guard enabled, !paused, Premium.shared.unlocked else {
+        guard enabled, !paused else {
             stopInput()
             stopPointerTracking()
             panel?.orderOut(nil)
@@ -321,17 +315,7 @@ final class DesktopPet: ObservableObject {
 
 struct DesktopPetSettings: View {
     @ObservedObject private var pet = DesktopPet.shared
-    @ObservedObject private var premium = Premium.shared
-
     var body: some View {
-        if premium.unlocked {
-            unlockedBody
-        } else {
-            DesktopPetPremiumCard()
-        }
-    }
-
-    private var unlockedBody: some View {
         SSection(L("Thú cưng trên desktop", "Desktop pet"),
                  note: L("Rê chuột qua trán để vuốt ve.", "Rub its forehead with the pointer to pet it.")) {
             SBlock(divider: false) {
@@ -351,13 +335,6 @@ struct DesktopPetSettings: View {
             SToggleRow(icon: "macwindow", title: L("Hiện ở góc màn hình", "Show in screen corner"),
                        divider: true,
                        isOn: Binding(get: { pet.enabled }, set: { pet.setEnabled($0) }))
-            if let owner = premium.owner {
-                SRow("crown", L("Premium", "Premium"), detail: L("Key của \(owner)", "Key for \(owner)"),
-                     divider: pet.enabled) {
-                    Button(L("Gỡ key", "Remove key")) { premium.deactivate() }
-                        .buttonStyle(SButtonStyle(.link))
-                }
-            }
             if pet.enabled {
                 SRow("keyboard", L("Gõ và bấm chuột theo bạn", "Mirror keys and clicks"),
                      detail: L("Cần quyền Giám sát đầu vào. Hoạt ảnh chỉ dùng mã vị trí phím đang nhấn.",
@@ -398,44 +375,3 @@ private struct DesktopPetPreview: View {
     }
 }
 
-/// Màn khoá khi chưa có Premium: cả tính năng là Premium, nên nhãn nằm ở tiêu đề chứ không ở một con mèo.
-/// Chưa có chỗ nhập key trên giao diện; `Premium.activate` để dành cho sau.
-private struct DesktopPetPremiumCard: View {
-    var body: some View {
-        SSection(L("Thú cưng trên desktop", "Desktop pet")) {
-            SBlock(divider: false) {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 10) {
-                        ForEach([DesktopPet.Skin.gingerTabby, .mochiCalico, .tuxedo]) { skin in
-                            DesktopPetPreview(skin: skin)
-                                .frame(height: 78)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 8) {
-                            Text(L("Một chú mèo ngồi gõ phím cùng bạn", "A cat that types right along with you"))
-                                .font(.system(size: 14, weight: .semibold))
-                            Label("Premium", systemImage: "crown.fill")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 8).padding(.vertical, 3)
-                                .background(Capsule().fill(SUI.accent))
-                        }
-                        perk(L("\(DesktopPet.Skin.allCases.count) bộ lông để chọn, thêm dần theo bản cập nhật",
-                               "\(DesktopPet.Skin.allCases.count) coats to choose from, with more in updates"))
-                        perk(L("Gõ phím và bấm chuột theo bạn, nhún theo nhạc", "Mirrors your keys and clicks and bobs to your music"))
-                        perk(L("Vuốt ve, bế đi chỗ khác, ngủ gật khi máy rảnh", "Pet it, carry it around, watch it doze when you rest"))
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-    }
-
-    private func perk(_ text: String) -> some View {
-        Label(text, systemImage: "checkmark")
-            .font(.system(size: 12.5))
-            .foregroundStyle(.secondary)
-    }
-}
