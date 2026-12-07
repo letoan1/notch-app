@@ -1,0 +1,186 @@
+{
+  "formatVersion": 1,
+  "name": "Matcha",
+  "author": "Roost",
+  "headSurface": "dome",
+  "idleLegs": "chest",
+  "palette": {
+    "body": "#A3B293",
+    "bodyShade": "#8E9D7E",
+    "legs": "#A3B293",
+    "paws": "#E7ECDD",
+    "earOuter": "#7F8E6F",
+    "earInner": "#E3B8AE",
+    "nose": "#C48B84",
+    "mouth": "#4F5C42",
+    "iris": "#E3B13A",
+    "pupil": "#2A2410",
+    "tail": "#7F8E6F",
+    "tailTip": "#5D6B4F",
+    "whiskers": "#F2F4ECB0",
+    "crease": "#4F5C4299",
+    "outline": "#FFFFFFD0"
+  },
+  "shape": {
+    "bodyWidth": 1.02,
+    "cheekFullness": 1.04,
+    "earPointiness": 1.05
+  },
+  "regions": [
+    {
+      "space": "body",
+      "fill": "#E7ECDD",
+      "alpha": 1,
+      "anchors": [
+        {
+          "x": 0,
+          "y": -50,
+          "inX": -14,
+          "inY": -50,
+          "outX": 14,
+          "outY": -50
+        },
+        {
+          "x": 26,
+          "y": -20,
+          "inX": 24,
+          "inY": -34,
+          "outX": 28,
+          "outY": -4
+        },
+        {
+          "x": 40,
+          "y": 40
+        },
+        {
+          "x": -40,
+          "y": 40
+        },
+        {
+          "x": -26,
+          "y": -20,
+          "inX": -28,
+          "inY": -4,
+          "outX": -24,
+          "outY": -34
+        }
+      ]
+    }
+  ],
+  "marks": [
+    {
+      "space": "head",
+      "kind": "stroke",
+      "color": "#66744F",
+      "alpha": 0.8,
+      "width": 3.4,
+      "points": [
+        [
+          -12,
+          -40
+        ],
+        [
+          -10.8,
+          -31
+        ],
+        [
+          -8.399999999999999,
+          -24
+        ]
+      ]
+    },
+    {
+      "space": "head",
+      "kind": "stroke",
+      "color": "#66744F",
+      "alpha": 0.8,
+      "width": 3.4,
+      "points": [
+        [
+          0,
+          -40
+        ],
+        [
+          0.0,
+          -31
+        ],
+        [
+          0.0,
+          -24
+        ]
+      ]
+    },
+    {
+      "space": "head",
+      "kind": "stroke",
+      "color": "#66744F",
+      "alpha": 0.8,
+      "width": 3.4,
+      "points": [
+        [
+          12,
+          -40
+        ],
+        [
+          10.8,
+          -31
+        ],
+        [
+          8.399999999999999,
+          -24
+        ]
+      ]
+    },
+    {
+      "space": "tail",
+      "kind": "stroke",
+      "color": "#5D6B4F",
+      "alpha": 0.9,
+      "width": 5,
+      "points": [
+        [
+          30,
+          -6
+        ],
+        [
+          30,
+          6
+        ]
+      ]
+    },
+    {
+      "space": "tail",
+      "kind": "stroke",
+      "color": "#5D6B4F",
+      "alpha": 0.9,
+      "width": 5,
+      "points": [
+        [
+          50,
+          -6
+        ],
+        [
+          50,
+          6
+        ]
+      ]
+    },
+    {
+      "space": "tail",
+      "kind": "stroke",
+      "color": "#5D6B4F",
+      "alpha": 0.9,
+      "width": 5,
+      "points": [
+        [
+          68,
+          -6
+        ],
+        [
+          68,
+          6
+        ]
+      ]
+    }
+  ]
+}

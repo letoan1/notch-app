@@ -243,38 +243,29 @@ h2.d{font-size:clamp(54px,8.6vw,138px);margin:18px 0 22px}
 .stk b{padding:4px 12px;border:2px solid var(--ink);border-radius:8px;background:var(--white);font:800 18px/1 var(--display);font-stretch:condensed;text-transform:uppercase;white-space:nowrap}
 @keyframes bob{50%{translate:0 -7px}}
 .drag-hint{position:absolute;right:28px;bottom:22px;font-size:26px;color:var(--mute)}
-.prem{margin-top:90px;padding:90px 0 100px;border-block:2px solid var(--ink);background:linear-gradient(rgba(18,18,18,.07) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,rgba(18,18,18,.07) 1px,transparent 1px) 0 0/40px 40px,var(--paper)}
-.prem-grid{display:grid;grid-template-columns:1fr 1.05fr;gap:56px;align-items:center}
-.ptape{display:inline-block;padding:7px 16px;background:#e6d3ad;rotate:-2deg;clip-path:polygon(2% 0,100% 6%,98% 100%,0 94%)}
-.prem-txt h3{font-size:clamp(54px,6.6vw,108px);margin:22px 0 20px}
+.prem{margin-top:90px;padding:110px 0 120px;background:var(--ink);color:var(--paper)}
+.prem-grid{display:grid;grid-template-columns:1fr;gap:56px;justify-items:center;text-align:center}
+.ptape{display:inline-block;padding:7px 16px;border:1.5px solid var(--lime);border-radius:99px;color:var(--lime)}
+.prem-txt h3{font-size:clamp(50px,6vw,96px);margin:22px 0 20px;color:var(--paper)}
 .prem-txt h3 .serif{color:var(--o)}
-.prem-txt>p{font-size:18px;color:var(--ink2);max-width:520px}
-.prem-txt .ctas{margin-top:30px}
-.prem-txt .pfine{margin-top:18px;color:var(--mute);font-size:11.5px}
-.desk{position:relative;padding-top:34px}
-.note{position:absolute;z-index:3;left:-26px;top:0;width:220px;padding:26px 20px 22px;background:#fbe38a;font-size:24px;line-height:1.15;rotate:-5deg;box-shadow:4px 6px 14px rgba(0,0,0,.18)}
-.note::before{content:"";position:absolute;left:50%;top:-12px;width:96px;height:26px;translate:-50% 0;rotate:3deg;background:rgba(222,203,160,.85)}
-.desk .note{transition:opacity .35s,translate .35s var(--ease)}
-.desk.agent .note{opacity:0;translate:0 -14px}
-.note-t{display:none}
-@media (hover:none){.note-k{display:none}.note-t{display:inline}}
-.board2{position:relative;aspect-ratio:720/662;border:2px solid var(--ink);border-radius:30px;background:#29335f;box-shadow:8px 8px 0 var(--ink);overflow:hidden}
-.board2::before{content:"";position:absolute;z-index:2;inset:14px;border:2px dashed rgba(255,255,255,.28);border-radius:20px;pointer-events:none}
+.prem-txt>p{font-size:18px;color:#bdb7ad;max-width:640px;margin-inline:auto}
+.prem-txt .ctas{margin-top:30px;justify-content:center}
+.prem .btn-ink{background:var(--o);color:#fff;box-shadow:none}
+.prem-txt .pfine{margin-top:18px;color:#8d877d;font-size:11.5px}
+.desk{position:relative;width:min(880px,100%)}
+.mac{position:relative;container-type:inline-size;aspect-ratio:16/10;border:2px solid #3a3836;border-radius:22px;overflow:hidden;background:var(--paper);box-shadow:0 40px 90px -30px rgba(255,91,31,.45)}
+.mbar{position:absolute;inset:0 0 auto;height:6.4cqw;display:flex;align-items:center;justify-content:space-between;padding:0 3cqw;background:var(--paper2);font:600 2.1cqw/1 "Be Vietnam Pro",sans-serif;color:var(--ink2)}
+.mnotch{position:absolute;z-index:3;left:50%;top:0;translate:-50% 0;width:22cqw;height:6.4cqw;border-radius:0 0 2.4cqw 2.4cqw;background:#000}
+.board2{position:absolute;left:50%;bottom:-1cqw;translate:-50% 0;width:60cqw;aspect-ratio:720/662}
 .board2 img,.board2 canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .board2 canvas{opacity:0;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
 .board2.live canvas{opacity:1}
 .board2.live #cat{visibility:hidden}
-.dtag,.kcount{position:absolute;z-index:3;bottom:22px;padding:7px 12px;border:2px solid var(--ink);border-radius:8px;background:var(--white);font-size:11px;box-shadow:3px 3px 0 var(--ink)}
-.dtag{left:22px;rotate:-2deg;background:#d9f7c9;color:var(--ink);cursor:pointer;transition:transform .15s var(--ease),box-shadow .15s}
-.dtag:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
-.dtag:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
-.kcount{right:22px;rotate:2deg}
-.kcount b{color:var(--o);font-weight:600}
-.coats{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:30px}
-.coat{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px 4px 6px;border:2px solid var(--ink);border-radius:10px;background:var(--white);font-weight:600;font-size:14.5px;transition:transform .15s var(--ease),box-shadow .15s}
-.coat img{width:34px;height:auto;border-radius:6px;background:#29335f}
-.coat:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
-.coat[aria-selected=true]{background:#fbe38a;box-shadow:4px 4px 0 var(--ink)}
+.coats{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin-top:28px}
+.coat{width:30px;height:30px;border:2px solid rgba(255,255,255,.45);border-radius:50%;background:var(--c);cursor:pointer;transition:transform .15s var(--ease),box-shadow .15s}
+.coat:hover{transform:scale(1.12)}
+.coat[aria-selected=true]{box-shadow:0 0 0 3px var(--ink),0 0 0 5px var(--lime)}
+.coat-name{min-width:9em;margin-left:6px;font-size:13px;color:#bdb7ad;text-align:left}
 .perm{margin-top:56px}
 .pscreen{position:relative;border-radius:24px;overflow:hidden;border:2px solid rgba(255,255,255,.14);aspect-ratio:1440/450}
 .pscreen img{position:absolute;left:5%;top:0;width:90%}
@@ -378,7 +369,6 @@ footer a:hover{color:var(--paper)}
 @media (max-width:1000px){
   .links{display:none}
   .cl-row,.ph,.two,.install,.prem-grid{grid-template-columns:1fr}
-  .note{left:0}
   .cl-list{grid-template-columns:1fr 1fr;row-gap:10px}
   .cl-list li:nth-child(2){border-right:0;margin-right:0}
   .pcards{grid-template-columns:1fr}
@@ -422,10 +412,7 @@ footer a:hover{color:var(--paper)}
   .drag-hint{font-size:18px;right:16px}
   .ic-card{padding:24px}
   .prem{padding:70px 0}
-  .note{width:170px;font-size:19px;padding:20px 16px 16px}
-  .coat{font-size:13px;padding-right:10px}
   .pmini{grid-template-columns:1fr}
-  .dtag{display:none}
   .num{padding:24px 14px}
   .row{gap:14px;padding:20px 6px}
   .row:hover{padding-left:12px}
@@ -475,7 +462,7 @@ footer a:hover{color:var(--paper)}
 <script>if(matchMedia('(min-width:901px)').matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('pin-on')</script>
 
 <header class="nav">
-  <a class="pill brand" href=""><img src="assets/icon-192.webp" alt="" width="20" height="20"><span>Roost</span><span class="mono">v1.7.0</span></a>
+  <a class="pill brand" href=""><img src="assets/icon-192.webp" alt="" width="20" height="20"><span>Roost</span><span class="mono">v1.7.1</span></a>
   <div class="nr">
   <nav class="pill links" aria-label="Mục">
     <a href="#tour">Tính năng</a>
@@ -485,7 +472,7 @@ footer a:hover{color:var(--paper)}
     <a href="#faq">Hỏi đáp</a>
   </nav>
     <a class="pill" href="en/" hreflang="en" lang="en">EN</a>
-    <a class="pill get" href="https://github.com/letoan1/notch-app/releases/download/v1.7.0/Roost-1.7.0.dmg"><svg class="apple" style="width:13px;height:13px" aria-hidden="true"><use href="#apple"/></svg>Tải về</a>
+    <a class="pill get" href="https://github.com/letoan1/notch-app/releases/download/v1.7.1/Roost-1.7.1.dmg"><svg class="apple" style="width:13px;height:13px" aria-hidden="true"><use href="#apple"/></svg>Tải về</a>
   </div>
 </header>
 
@@ -513,7 +500,7 @@ footer a:hover{color:var(--paper)}
     <div class="hrow">
       <p class="lead">Roost biến notch MacBook thành chỗ cho <b>nhạc, lịch, khay file, mức dùng AI</b> và <b>yêu cầu của Claude Code</b>. Rê chuột lên là thấy, không mở thêm cửa sổ nào.</p>
       <div class="ctas">
-        <a class="btn btn-ink" href="https://github.com/letoan1/notch-app/releases/download/v1.7.0/Roost-1.7.0.dmg"><svg class="apple" aria-hidden="true"><use href="#apple"/></svg>Tải cho Mac <small>1.7.0</small></a>
+        <a class="btn btn-ink" href="https://github.com/letoan1/notch-app/releases/download/v1.7.1/Roost-1.7.1.dmg"><svg class="apple" aria-hidden="true"><use href="#apple"/></svg>Tải cho Mac <small>1.7.1</small></a>
         <div class="brew"><span><b>brew</b> install --cask letoan1/tap/roost</span><button class="copy" data-copy="brew install --cask letoan1/tap/roost"><svg class="i" style="width:15px;height:15px" aria-hidden="true"><use href="#i-copy"/></svg><span>Chép</span></button></div>
       </div>
     </div>
@@ -652,29 +639,30 @@ footer a:hover{color:var(--paper)}
       <div class="prem-txt rv">
         <span class="ptape mono">Miễn phí, thú cưng trên màn hình</span>
         <h3 class="d">Bạn gõ phím,<br><em class="serif">mèo gõ theo.</em></h3>
-        <p>Mới trong 1.7.0: một chú mèo ngồi sau bàn phím tí hon ở góc màn hình. Bạn bấm phím nào, chân nó bấm đúng phím đó. Xoa đầu là nó híp mắt, nhạc lên là nó nhún, ngừng gõ một lúc là nó cuộn tròn ngủ.</p>
+        <p>Mới trong 1.7.1: một chú mèo ngồi sau bàn phím tí hon ở góc màn hình. Bạn bấm phím nào, chân nó bấm đúng phím đó. Xoa đầu là nó híp mắt, nhạc lên là nó nhún, ngừng gõ một lúc là nó cuộn tròn ngủ. Gõ thử vài phím ngay trên trang này xem.</p>
         <div class="ctas">
-          <a class="btn btn-ink" href="https://github.com/letoan1/notch-app/releases/download/v1.7.0/Roost-1.7.0.dmg"><svg class="apple" aria-hidden="true"><use href="#apple"/></svg>Tải Roost</a>
+          <a class="btn btn-ink" href="https://github.com/letoan1/notch-app/releases/download/v1.7.1/Roost-1.7.1.dmg"><svg class="apple" aria-hidden="true"><use href="#apple"/></svg>Tải Roost</a>
         </div>
-        <p class="pfine mono">Miễn phí cho mọi người / chạy ngay trên máy / 8 bộ lông</p>
+        <p class="pfine mono">Miễn phí cho mọi người / chạy ngay trên máy / 7 bộ lông</p>
       </div>
       <div class="desk rv">
-        <span class="note serif" aria-hidden="true"><span class="note-k">Gõ thử vài phím xem</span><span class="note-t">Chạm vào mèo xem</span></span>
-        <div class="board2">
-          <img id="cat" loading="lazy" src="assets/shots/pet/ginger-tabby-still.webp" width="720" height="662" alt="Mèo sau bàn phím tí hon, vẽ bằng chính code của app">
-          <canvas id="catc" aria-hidden="true"></canvas>
-          <button class="dtag mono" id="agent" type="button" hidden>✦ Xem AI agent làm việc</button>
-          <span class="kcount mono" aria-live="off">Phím đã gõ <b id="kc">0</b></span>
+        <div class="mac">
+          <div class="mbar" aria-hidden="true"><span>Roost</span><span>9:41</span></div>
+          <div class="mnotch" aria-hidden="true"></div>
+          <div class="board2">
+            <img id="cat" loading="lazy" src="assets/shots/pet/ca-phe-sua-still.webp" width="720" height="662" alt="Mèo sau bàn phím tí hon, vẽ bằng chính code của app">
+            <canvas id="catc" aria-hidden="true"></canvas>
+          </div>
         </div>
         <div class="coats" role="tablist" aria-label="Bộ lông">
-          <button class="coat" role="tab" aria-selected="false" data-c="classic-black"><img src="assets/shots/pet/classic-black-head.webp" width="88" height="84" alt="">Mèo mun</button>
-          <button class="coat" role="tab" aria-selected="true" data-c="ginger-tabby"><img src="assets/shots/pet/ginger-tabby-head.webp" width="88" height="84" alt="">Cam vằn</button>
-          <button class="coat" role="tab" aria-selected="false" data-c="golden-shaded"><img src="assets/shots/pet/golden-shaded-head.webp" width="88" height="84" alt="">Vàng khói</button>
-          <button class="coat" role="tab" aria-selected="false" data-c="mochi-calico"><img src="assets/shots/pet/mochi-calico-head.webp" width="88" height="84" alt="">Tam thể</button>
-          <button class="coat" role="tab" aria-selected="false" data-c="tuxedo"><img src="assets/shots/pet/tuxedo-head.webp" width="88" height="84" alt="">Tuxedo</button>
-          <button class="coat" role="tab" aria-selected="false" data-c="blue-smoke"><img src="assets/shots/pet/blue-smoke-head.webp" width="88" height="84" alt="">Xám khói</button>
-          <button class="coat" role="tab" aria-selected="false" data-c="peach-cream"><img src="assets/shots/pet/peach-cream-head.webp" width="88" height="84" alt="">Kem đào</button>
-          <button class="coat" role="tab" aria-selected="false" data-c="tortie"><img src="assets/shots/pet/tortie-head.webp" width="88" height="84" alt="">Đồi mồi</button>
+          <button class="coat" role="tab" aria-selected="true" data-c="ca-phe-sua" style="--c:#B4855D" aria-label="Cà phê sữa" title="Cà phê sữa"></button>
+          <button class="coat" role="tab" aria-selected="false" data-c="bac-xiu" style="--c:linear-gradient(135deg,#F4EDE1 55%,#7B5A44 55%)" aria-label="Bạc xỉu" title="Bạc xỉu"></button>
+          <button class="coat" role="tab" aria-selected="false" data-c="matcha" style="--c:#A3B293" aria-label="Matcha" title="Matcha"></button>
+          <button class="coat" role="tab" aria-selected="false" data-c="khoai-mon" style="--c:#AE9FC2" aria-label="Khoai môn" title="Khoai môn"></button>
+          <button class="coat" role="tab" aria-selected="false" data-c="tra-sua" style="--c:#D3B08B" aria-label="Trà sữa" title="Trà sữa"></button>
+          <button class="coat" role="tab" aria-selected="false" data-c="me-den" style="--c:#4A494E" aria-label="Mè đen" title="Mè đen"></button>
+          <button class="coat" role="tab" aria-selected="false" data-c="classic-black" style="--c:#161616" aria-label="Mèo mun" title="Mèo mun"></button>
+          <span class="coat-name mono" id="coatn" aria-hidden="true">Cà phê sữa</span>
         </div>
       </div>
     </div>
@@ -747,7 +735,7 @@ footer a:hover{color:var(--paper)}
         <h3 class="d" style="margin-top:14px">Tải trực tiếp</h3>
         <p>Một file cho cả Apple Silicon và Intel. Roost chưa notarize: lần đầu mở, vào System Settings › Privacy &amp; Security và bấm Open Anyway.</p>
         <div class="btns">
-          <a class="btn btn-ink" href="https://github.com/letoan1/notch-app/releases/download/v1.7.0/Roost-1.7.0.dmg"><svg class="apple" aria-hidden="true"><use href="#apple"/></svg>Roost 1.7.0</a>
+          <a class="btn btn-ink" href="https://github.com/letoan1/notch-app/releases/download/v1.7.1/Roost-1.7.1.dmg"><svg class="apple" aria-hidden="true"><use href="#apple"/></svg>Roost 1.7.1</a>
           <a class="btn" href="https://github.com/letoan1/notch-app/blob/main/docs/INSTALL.md">Hướng dẫn cài</a>
         </div>
       </article>
@@ -760,10 +748,10 @@ footer a:hover{color:var(--paper)}
     <span class="lab mono rv">09 / Phiên bản</span>
     <h2 class="d rv">Có gì mới.</h2>
     <p class="sub rv">Roost tự kiểm tra bản mới mỗi ngày và hỏi trước khi cài.</p>
-    <div class="rel"><article class="rv"><div class="v"><small>Mới nhất</small>1.7.0</div><div><ul><li>Mèo trên bàn phím đi theo Claude Code và Codex: đeo kính khi đang làm, vẫy tay khi cần bạn duyệt, giơ hai tay ăn mừng khi xong lượt.</li><li>TeamLink mở cho mọi người: dùng thử 14 ngày trên server của Roost, hoặc tự dựng server Cloudflare ngay trong Cài đặt chỉ với Account ID và API token.</li><li>Thống kê ẩn danh mỗi ngày một lần để biết tính năng nào được dùng, không có nội dung hay địa chỉ IP. Tắt được trong Cài đặt, bấm xem được đúng dữ liệu sẽ gửi.</li><li>Cài đặt Claude Code có nút Gỡ hook: chỉ xoá phần của Roost trong ~/.claude/settings.json, sao lưu file trước.</li><li>Theo dõi PR trên GitHub giờ mặc định tắt, tự điền org và nhánh nếu cần.</li><li>Notch không còn lệch khỏi camera khi có Live Activity, giao diện Cassette hiện đủ chữ ở tab AI.</li></ul><a class="more" href="https://github.com/letoan1/notch-app/releases/tag/v1.7.0">Ghi chú đầy đủ →</a></div></article>
+    <div class="rel"><article class="rv"><div class="v"><small>Mới nhất</small>1.7.1</div><div><ul><li>Mèo trên bàn phím có bộ lông mới của Roost, đặt tên theo đồ uống Việt: Cà phê sữa, Bạc xỉu, Matcha, Khoai môn, Trà sữa và Mè đen, cùng Classic Black. Bộ lông bạn đang chọn tự chuyển sang bộ mới gần màu nhất.</li><li>Ô xem trước bộ lông trong Cài đặt dùng nền theo giao diện của máy.</li></ul><a class="more" href="https://github.com/letoan1/notch-app/releases/tag/v1.7.1">Ghi chú đầy đủ →</a></div></article>
+<article class="rv"><div class="v">1.7.0</div><div><ul><li>Mèo trên bàn phím đi theo Claude Code và Codex: đeo kính khi đang làm, vẫy tay khi cần bạn duyệt, giơ hai tay ăn mừng khi xong lượt.</li><li>TeamLink mở cho mọi người: dùng thử 14 ngày trên server của Roost, hoặc tự dựng server Cloudflare ngay trong Cài đặt chỉ với Account ID và API token.</li><li>Thống kê ẩn danh mỗi ngày một lần để biết tính năng nào được dùng, không có nội dung hay địa chỉ IP. Tắt được trong Cài đặt, bấm xem được đúng dữ liệu sẽ gửi.</li><li>Cài đặt Claude Code có nút Gỡ hook: chỉ xoá phần của Roost trong ~/.claude/settings.json, sao lưu file trước.</li><li>Theo dõi PR trên GitHub giờ mặc định tắt, tự điền org và nhánh nếu cần.</li><li>Notch không còn lệch khỏi camera khi có Live Activity, giao diện Cassette hiện đủ chữ ở tab AI.</li></ul><a class="more" href="https://github.com/letoan1/notch-app/releases/tag/v1.7.0">Ghi chú đầy đủ →</a></div></article>
 <article class="rv"><div class="v">1.6.0</div><div><ul><li>Notch mượt hơn và nhẹ hơn: gần như không tốn CPU khi chuột ở xa, mở app nhanh hơn, không còn khựng vài giây lúc khởi động.</li><li>Không gian dự án: mở nhanh thư mục, terminal và trình soạn thảo của từng dự án ngay trên notch.</li><li>Thú cưng trên màn hình, mở cho mọi người: mèo đi lại, phản ứng khi bạn gõ phím và nhún theo nhạc, có thêm nhiều bộ lông mới. Bật trong Cài đặt.</li><li>Thanh độ sáng hiện đúng màn hình khi dùng BetterDisplay.</li><li>Không còn báo đổi bộ gõ khi macOS tự chuyển lúc nhập mật khẩu.</li><li>Giao diện Béret: thẻ xin quyền của Claude không còn che hàng tab phía trên.</li></ul><a class="more" href="https://github.com/letoan1/notch-app/releases/tag/v1.6.0">Ghi chú đầy đủ →</a></div></article>
-<article class="rv"><div class="v">1.5.1</div><div><ul><li>Khi video trong trình duyệt đã tạm dừng nhưng Spotify vẫn phát, notch tự hiển thị bài đang phát trên Spotify.</li><li>Trong giao diện Beret, bấm biểu tượng ứng dụng ở góc ảnh bìa để chuyển giữa các nguồn đang phát.</li></ul><a class="more" href="https://github.com/letoan1/notch-app/releases/tag/v1.5.1">Ghi chú đầy đủ →</a></div></article>
-<article class="rv"><div class="v">1.5.0</div><div><ul><li>Chọn giao diện Beret trong Cài đặt để dùng bộ icon vẽ tay tông xanh da trời. Các tab, nút phát nhạc và thanh tiến trình dùng chung bảng màu.</li><li>Trong giao diện Beret, lịch trên notch đánh dấu các ngày đã qua bằng hình minh họa nhỏ.</li></ul><a class="more" href="https://github.com/letoan1/notch-app/releases/tag/v1.5.0">Ghi chú đầy đủ →</a></div></article></div>
+<article class="rv"><div class="v">1.5.1</div><div><ul><li>Khi video trong trình duyệt đã tạm dừng nhưng Spotify vẫn phát, notch tự hiển thị bài đang phát trên Spotify.</li><li>Trong giao diện Beret, bấm biểu tượng ứng dụng ở góc ảnh bìa để chuyển giữa các nguồn đang phát.</li></ul><a class="more" href="https://github.com/letoan1/notch-app/releases/tag/v1.5.1">Ghi chú đầy đủ →</a></div></article></div>
     <p style="margin-top:40px"><a class="btn" href="https://github.com/letoan1/notch-app/releases">Mọi phiên bản trên GitHub →</a></p>
   </div>
 </section>
@@ -792,7 +780,7 @@ footer a:hover{color:var(--paper)}
     <div class="top rv">
       <h2 class="d">Cho notch của bạn <em class="serif">một việc để làm.</em></h2>
       <div class="ctas">
-        <a class="btn btn-ink" href="https://github.com/letoan1/notch-app/releases/download/v1.7.0/Roost-1.7.0.dmg"><svg class="apple" aria-hidden="true"><use href="#apple"/></svg>Tải Roost miễn phí</a>
+        <a class="btn btn-ink" href="https://github.com/letoan1/notch-app/releases/download/v1.7.1/Roost-1.7.1.dmg"><svg class="apple" aria-hidden="true"><use href="#apple"/></svg>Tải Roost miễn phí</a>
         <a class="btn" href="https://github.com/letoan1/notch-app"><svg class="i" aria-hidden="true"><use href="#i-gh"/></svg>GitHub</a>
       </div>
     </div>
@@ -889,13 +877,10 @@ $$('.stk',board).forEach(s=>{let sx=0,sy=0,x=0,y=0,ox=0,oy=0,id=null;
   const up=()=>{id=null;s.classList.remove('drag')};s.addEventListener('pointerup',up);s.addEventListener('pointercancel',up)});
 
 // premium cat: the app's own cat engine drawn live on a canvas; the still stays until it loads
-const board2=$('.board2'),cat=$('#cat'),kc=$('#kc'),coats=$$('.coat');let coat='ginger-tabby',keys=0,catOn=false,deskCat=null,catLoad=null;
-const loadCat=()=>catLoad||(catLoad=import('./cat/desk-cat.js').then(m=>{deskCat=m.mountCat({board:board2,canvas:$('#catc'),coat,onKey:()=>{kc.textContent=++keys}});deskCat.setVisible(catOn);return deskCat},()=>null));
+const board2=$('.board2'),cat=$('#cat'),coats=$$('.coat'),coatn=$('#coatn');let coat='ca-phe-sua',catOn=false,deskCat=null,catLoad=null;
+const loadCat=()=>catLoad||(catLoad=import('./cat/desk-cat.js').then(m=>{deskCat=m.mountCat({board:board2,canvas:$('#catc'),coat});deskCat.setVisible(catOn);return deskCat},()=>null));
 seen($('#premium'),e=>{catOn=e.isIntersecting;if(catOn&&!reduce)loadCat();if(deskCat)deskCat.setVisible(catOn)},{rootMargin:'200px 0px'});
-// the Claude Code moods from the app: glasses, a wave with "!", then a little party
-const agent=$('#agent');if(!reduce){agent.hidden=false;let agentT=0;agent.addEventListener('click',()=>loadCat().then(c=>{if(!c)return;c.agentDemo();const d=agent.closest('.desk');d.classList.add('agent');clearTimeout(agentT);agentT=setTimeout(()=>d.classList.remove('agent'),11000)}))}
-addEventListener('keydown',e=>{if(catOn&&!deskCat&&!e.repeat&&!e.metaKey)kc.textContent=++keys});
-coats.forEach(b=>b.addEventListener('click',()=>{coat=b.dataset.c;sel(coats,b);if(deskCat)deskCat.setCoat(coat);const n=new Image(),src=R+'pet/'+coat+'-still.webp';n.onload=()=>{cat.src=src};n.src=src}));
+coats.forEach(b=>b.addEventListener('click',()=>{coat=b.dataset.c;sel(coats,b);coatn.textContent=b.title;if(deskCat)deskCat.setCoat(coat);const n=new Image(),src=R+'pet/'+coat+'-still.webp';n.onload=()=>{cat.src=src};n.src=src}));
 
 // numbers count up once
 const dec=',';

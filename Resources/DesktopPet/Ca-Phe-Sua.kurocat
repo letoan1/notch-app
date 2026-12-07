@@ -1,0 +1,110 @@
+{
+  "formatVersion": 1,
+  "name": "Cà phê sữa",
+  "author": "Roost",
+  "headSurface": "dome",
+  "idleLegs": "chest",
+  "palette": {
+    "body": "#B4855D",
+    "bodyShade": "#9E7049",
+    "legs": "#B4855D",
+    "paws": "#F2E4CF",
+    "earOuter": "#8E6240",
+    "earInner": "#E4B39B",
+    "nose": "#B9766A",
+    "mouth": "#6E4B36",
+    "iris": "#8DB34A",
+    "pupil": "#1F2A14",
+    "tail": "#8E6240",
+    "tailTip": "#5E3E28",
+    "whiskers": "#F4EADCB0",
+    "crease": "#6E4B3699",
+    "outline": "#FFFFFFD0"
+  },
+  "shape": {
+    "bodyWidth": 1.06,
+    "headScale": 1.04,
+    "cheekFullness": 1.08,
+    "earPointiness": 0.95
+  },
+  "regions": [
+    {
+      "space": "body",
+      "fill": "#F2E4CF",
+      "alpha": 1,
+      "anchors": [
+        {
+          "x": 0,
+          "y": -58,
+          "inX": -14,
+          "inY": -58,
+          "outX": 14,
+          "outY": -58
+        },
+        {
+          "x": 26,
+          "y": -20,
+          "inX": 24,
+          "inY": -42,
+          "outX": 28,
+          "outY": -4
+        },
+        {
+          "x": 40,
+          "y": 40
+        },
+        {
+          "x": -40,
+          "y": 40
+        },
+        {
+          "x": -26,
+          "y": -20,
+          "inX": -28,
+          "inY": -4,
+          "outX": -24,
+          "outY": -42
+        }
+      ]
+    },
+    {
+      "space": "head",
+      "fill": "#EAD8BF",
+      "anchors": [
+        {
+          "x": -20,
+          "y": 6,
+          "inX": -24,
+          "inY": 0,
+          "outX": -14,
+          "outY": 2
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "inX": -8,
+          "inY": 6,
+          "outX": 8,
+          "outY": 6
+        },
+        {
+          "x": 20,
+          "y": 6,
+          "inX": 14,
+          "inY": 2,
+          "outX": 24,
+          "outY": 0
+        },
+        {
+          "x": 30,
+          "y": 40
+        },
+        {
+          "x": -30,
+          "y": 40
+        }
+      ]
+    }
+  ],
+  "marks": []
+}

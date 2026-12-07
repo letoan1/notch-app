@@ -10,7 +10,7 @@ const VIEW = { x: 2, y: 34, w: 348 };
 const IDLE_FPS = 30;
 const now = () => performance.now() / 1000;
 
-export function mountCat({ board, canvas, coat = 'ginger-tabby', onKey = () => {} }) {
+export function mountCat({ board, canvas, coat = 'ca-phe-sua', onKey = () => {} }) {
   const ctx = canvas.getContext('2d');
   const scene = new CatScene(now());
   let isOn = false, visible = false, raf = 0, lastDraw = 0, k = 1, dpr = 1, rect = null;
@@ -139,19 +139,8 @@ export function mountCat({ board, canvas, coat = 'ginger-tabby', onKey = () => {
   document.addEventListener('visibilitychange', () => setVisible(isOn));
   measure();
 
-  // "Watch an AI agent": the Claude Code moods from the app in one short run.
-  let demo = [];
-  function agentDemo() {
-    demo.forEach(clearTimeout);
-    const at = (ms, mood, party) => demo.push(setTimeout(() => { scene.setAgentMood(mood, party, now()); wake(); }, ms));
-    at(0, 'thinking');      // glasses on while it works
-    at(3600, 'needsYou');   // waves with a "!" while it waits on you
-    at(7600, 'idle', true); // turn done: paws up, confetti
-  }
-
   return {
     setCoat,
-    agentDemo,
     setVisible: (v) => { isOn = v; setVisible(v); },
   };
 }
