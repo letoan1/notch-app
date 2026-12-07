@@ -272,8 +272,14 @@ final class ClaudeUsageAPI: ObservableObject {
 private struct UsageStyleSet {
     let bg: Color, border: Color, text: Color, secondary: Color, track: Color, radius: CGFloat
 
-    static var current: UsageStyleSet {
+    static var current: UsageStyleSet { style(embedded: false) }
+
+    /// embedded: bảng nằm thẳng trên thân notch tối (tab AI), không có nền giấy riêng.
+    static func style(embedded: Bool) -> UsageStyleSet {
         switch Theme.current {
+        case .cassette where embedded:
+            return .init(bg: .clear, border: CassettePalette.line, text: CassettePalette.label,
+                         secondary: CassettePalette.line, track: CassettePalette.label.opacity(0.15), radius: 6)
         case .pixel:
             return .init(bg: Color(red: 0.08, green: 0.06, blue: 0.16), border: PixelPalette.border, text: .white,
                          secondary: PixelPalette.border.opacity(0.65), track: PixelPalette.dim.opacity(0.6), radius: 0)
@@ -332,7 +338,7 @@ struct ClaudeUsagePanel: View {
     private var showCodex: Bool { CodexUsage.installed }
 
     var body: some View {
-        let s = UsageStyleSet.current
+        let s = UsageStyleSet.style(embedded: embedded)
         TimelineView(.everyMinute) { ctx in
             VStack(spacing: embedded ? 12 : 8) {
                 // Notch thấp: bỏ hạn mức riêng từng model trước để bảng không bị đáy notch cắt mất.
