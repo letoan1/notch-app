@@ -1419,6 +1419,7 @@ final class NotchController {
 
     private func setExpanded(_ value: Bool) {
         if value, !model.expanded {
+            Stats.shared.bump(.notchOpen)
             if TeamLink.shared.parked {
                 TeamLink.shared.close(animated: false, sync: false)
                 model.tall = false

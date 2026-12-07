@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Lời chào trên notch trước; nút "Bắt đầu" (hoặc thẻ tự thu) mới mở màn hướng dẫn lần đầu.
         if !controller.launchWelcome() { OnboardingWindowController.shared.showIfNeeded() }
         FocusTimer.shared.restoreAlarm()
+        Stats.shared.start()
         // Lần mở sau một crash: hỏi có mở GitHub issue điền sẵn không (không tự gửi gì).
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { MainActor.assumeIsolated { CrashReport.checkOnLaunch() } }
         // Chirp: đồng bộ thẻ + hẹn 30 phút một lần (không làm gì nếu chưa có token).

@@ -994,6 +994,7 @@ final class TeamLink: ObservableObject {
         guard let plain = try? JSONSerialization.data(withJSONObject: payload),
               let env = try? TeamCrypto.seal(plain, team: teamID, id: id, me: me, to: to) else { return false }
         send(["type": "msg", "env": env])
+        Stats.shared.bump(row.knock ? .teamKnock : row.fileName != nil ? .teamFile : .teamMessage)
         append(row)
         return true
     }

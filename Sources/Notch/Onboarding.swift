@@ -121,6 +121,7 @@ private struct OnboardingView: View {
                 claude
                 appearance
                 faceUnlock
+                StatsSection()
             }
             .padding(.horizontal, 28)
             .padding(.top, 10)

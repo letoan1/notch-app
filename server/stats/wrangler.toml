@@ -1,0 +1,12 @@
+# Thống kê ẩn danh của Roost: mỗi máy gửi tối đa một ping mỗi ngày (xem docs/ANALYTICS.md).
+# Không lưu IP, quốc gia hay user agent; chỉ những trường trong src/index.ts.
+name = "roost-stats"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "roost-stats"
+# Điền sau `wrangler d1 create roost-stats`.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

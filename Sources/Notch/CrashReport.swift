@@ -16,6 +16,7 @@ enum CrashReport {
             return
         }
         d.set(newest.date.timeIntervalSince1970, forKey: seenKey)
+        if seen > 0 { Stats.shared.crashed() }
         guard seen > 0, let text = try? String(contentsOf: newest.url, encoding: .utf8),
               let summary = summarize(text) else { return }
         let alert = NSAlert()
