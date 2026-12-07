@@ -85,9 +85,12 @@ struct CollapsedWings: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            side(layout.left).frame(width: layout.width, height: height)
+            // Mỗi món giữ bề rộng riêng, bám mép ngoài khi bên kia rộng hơn (không trôi vào giữa khe).
+            side(layout.left).frame(width: layout.left?.width(height: height) ?? 0)
+                .frame(width: layout.width, height: height, alignment: .leading)
             Spacer(minLength: 0)
-            side(layout.right).frame(width: layout.width, height: height)
+            side(layout.right).frame(width: layout.right?.width(height: height) ?? 0)
+                .frame(width: layout.width, height: height, alignment: .trailing)
         }
     }
 
