@@ -1,0 +1,18 @@
+{
+  "vi": [
+    "Mèo trên bàn phím đi theo Claude Code và Codex: đeo kính khi đang làm, vẫy tay khi cần bạn duyệt, giơ hai tay ăn mừng khi xong lượt.",
+    "TeamLink mở cho mọi người: dùng thử 14 ngày trên server của Roost, hoặc tự dựng server Cloudflare ngay trong Cài đặt chỉ với Account ID và API token.",
+    "Thống kê ẩn danh mỗi ngày một lần để biết tính năng nào được dùng, không có nội dung hay địa chỉ IP. Tắt được trong Cài đặt, bấm xem được đúng dữ liệu sẽ gửi.",
+    "Cài đặt Claude Code có nút Gỡ hook: chỉ xoá phần của Roost trong ~/.claude/settings.json, sao lưu file trước.",
+    "Theo dõi PR trên GitHub giờ mặc định tắt, tự điền org và nhánh nếu cần.",
+    "Notch không còn lệch khỏi camera khi có Live Activity, giao diện Cassette hiện đủ chữ ở tab AI."
+  ],
+  "en": [
+    "The keyboard cat follows Claude Code and Codex: glasses on while a turn runs, a waving paw when it needs your approval, both paws up when the turn is done.",
+    "TeamLink is open to everyone: a 14-day trial on Roost's server, or set up your own Cloudflare server from Settings with just an Account ID and API token.",
+    "Anonymous stats once a day to learn which features get used, with no content or IP address. Turn it off in Settings and see exactly what would be sent.",
+    "Claude Code settings get a Remove hook button that deletes only Roost's entries from ~/.claude/settings.json and backs the file up first.",
+    "GitHub PR watch is now off by default; fill in your org and branch if you want it.",
+    "The notch stays centred on the camera while a Live Activity shows, and the Cassette theme's AI tab is readable again."
+  ]
+}
