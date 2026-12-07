@@ -1,0 +1,29 @@
+{
+  "formatVersion": 1,
+  "name": "Bạc xỉu",
+  "author": "Roost",
+  "headSurface": "dome",
+  "idleLegs": "chest",
+  "palette": {
+    "body": "#F4EDE1",
+    "bodyShade": "#E6DCCB",
+    "points": "#7B5A44",
+    "pointsMid": "#C2A68E",
+    "earInner": "#D99C8F",
+    "nose": "#8A5B4E",
+    "mouth": "#6A4A3A",
+    "iris": "#5FA3D9",
+    "pupil": "#1B2633",
+    "tail": "#7B5A44",
+    "whiskers": "#8D8170AD",
+    "outline": "#FFFFFFE0"
+  },
+  "shape": {
+    "build": "sleek",
+    "bodyWidth": 0.98,
+    "earPointiness": 1.12,
+    "tailLength": 1.1
+  },
+  "regions": [],
+  "marks": []
+}

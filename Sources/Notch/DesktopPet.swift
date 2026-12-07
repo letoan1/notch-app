@@ -11,19 +11,18 @@ final class DesktopPet: ObservableObject {
 
     enum Skin: String, CaseIterable, Identifiable {
         case classicBlack = "Classic Black"
-        case goldenShaded = "Golden Shaded"
-        case gingerTabby = "Ginger Tabby"
-        case mochiCalico = "Mochi Calico"
-        case tuxedo = "Tuxedo"
-        case blueSmoke = "Blue Smoke"
-        case peachCream = "Peach Cream"
-        case tortie = "Tortie"
+        case caPheSua = "Ca-Phe-Sua"
+        case bacXiu = "Bac-Xiu"
+        case matcha = "Matcha"
+        case khoaiMon = "Khoai-Mon"
+        case traSua = "Tra-Sua"
+        case meDen = "Me-Den"
 
         var id: String { rawValue }
 
         /// Bundled `.kurocat` file; Classic Black is built into the engine.
         var resource: String? {
-            self == .classicBlack ? nil : rawValue.replacingOccurrences(of: " ", with: "-")
+            self == .classicBlack ? nil : rawValue
         }
 
         var skinID: String { rawValue.lowercased().replacingOccurrences(of: " ", with: "-") }
@@ -33,16 +32,39 @@ final class DesktopPet: ObservableObject {
             return try? Data(contentsOf: url)
         }
 
+        var title: String {
+            switch self {
+            case .classicBlack: "Classic Black"
+            case .caPheSua: "Cà phê sữa"
+            case .bacXiu: "Bạc xỉu"
+            case .matcha: "Matcha"
+            case .khoaiMon: "Khoai môn"
+            case .traSua: "Trà sữa"
+            case .meDen: "Mè đen"
+            }
+        }
+
         var blurb: String {
             switch self {
             case .classicBlack: L("Mèo mun mắt xanh chanh, kiểu gốc của KuroCat", "The original jet black cat with lime eyes")
-            case .goldenShaded: L("Lông vàng ánh khói, mặt tròn hiền lành", "Smoky golden coat and a gentle round face")
-            case .gingerTabby: L("Cam vằn từ tai tới đuôi, mang tất trắng", "Orange stripes from ears to tail, white socks")
-            case .mochiCalico: L("Tam thể cam đen trên nền trắng, rất mê bàn phím", "Orange and black patches on snow white, loves your keyboard")
-            case .tuxedo: L("Áo đen yếm trắng, không bỏ sót phím nào", "Black and white like a suit, never misses a keystroke")
-            case .blueSmoke: L("Xám xanh khói, mắt xanh lá, trầm tính", "Smoky blue grey with green eyes, quiet and polite")
-            case .peachCream: L("Lông kem đào, má bầu, ngủ ngay khi bạn ngừng gõ", "Peach cream fur and chubby cheeks, naps when you stop typing")
-            case .tortie: L("Nâu sô cô la loang gừng, mắt hổ phách, có ý kiến về code của bạn", "Dark chocolate splashed with ginger, amber eyes and opinions about your code")
+            case .caPheSua: L("Nâu cà phê, yếm sữa, mắt xanh lá", "Coffee brown with a milky bib and green eyes")
+            case .bacXiu: L("Trắng sữa, mặt và đuôi nhuốm nâu cà phê", "Milk white, a coffee tint on face and tail")
+            case .matcha: L("Xanh trà xám, sọc trên trán, mắt vàng mật", "Grey green tea with forehead stripes and honey eyes")
+            case .khoaiMon: L("Tím khoai môn, má bầu, mắt vàng chanh", "Taro purple, round cheeks and lemon eyes")
+            case .traSua: L("Màu trà sữa, lưng lấm tấm trân châu", "Milk tea fur with a few tapioca pearls")
+            case .meDen: L("Xám than rắc mè, ngồi gõ phím rất nghiêm túc", "Charcoal sprinkled with sesame, very serious about typing")
+            }
+        }
+
+        /// Coats that shipped before 1.7.1, mapped to the closest current one.
+        static func migrated(_ saved: String) -> Skin {
+            switch saved {
+            case "Ginger Tabby", "Little Fox", "Golden Shaded": .caPheSua
+            case "Mochi Calico": .bacXiu
+            case "Peach Cream": .traSua
+            case "Blue Smoke": .khoaiMon
+            case "Tuxedo", "Tortie": .meDen
+            default: Skin(rawValue: saved) ?? .classicBlack
             }
         }
     }
@@ -81,7 +103,7 @@ final class DesktopPet: ObservableObject {
     func start(media: NowPlaying) {
         enabled = defaults.bool(forKey: "desktopPet.enabled")
         if let saved = defaults.string(forKey: "desktopPet.skin") {
-            skin = saved == "Little Fox" ? .gingerTabby : Skin(rawValue: saved) ?? .classicBlack
+            skin = Skin.migrated(saved)
         }
         size = Size(rawValue: defaults.integer(forKey: "desktopPet.size")) ?? .standard
         if let x = defaults.object(forKey: "desktopPet.x") as? Double,
@@ -321,7 +343,7 @@ struct DesktopPetSettings: View {
             SBlock(divider: false) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 10)], spacing: 10) {
                     ForEach(DesktopPet.Skin.allCases) { skin in
-                        SChoiceCard(title: skin.rawValue, subtitle: skin.blurb, selected: pet.skin == skin, height: 104,
+                        SChoiceCard(title: skin.title, subtitle: skin.blurb, selected: pet.skin == skin, height: 104,
                                     action: { pet.selectSkin(skin) }) {
                             DesktopPetPreview(skin: skin)
                         }
@@ -349,7 +371,7 @@ struct DesktopPetSettings: View {
     }
 }
 
-/// Ảnh mèo ngồi trước bàn phím trên nền xanh đêm, render một lần mỗi skin rồi giữ lại.
+/// Ảnh mèo ngồi trước bàn phím, render một lần mỗi skin rồi giữ lại.
 private struct DesktopPetPreview: View {
     let skin: DesktopPet.Skin
 
@@ -366,7 +388,7 @@ private struct DesktopPetPreview: View {
 
     var body: some View {
         ZStack {
-            Color(red: 0.17, green: 0.22, blue: 0.36)
+            Color.primary.opacity(0.06)
             if let image = Self.image(for: skin) {
                 Image(nsImage: image).resizable().interpolation(.high).scaledToFit()
                     .padding(.top, 4)
