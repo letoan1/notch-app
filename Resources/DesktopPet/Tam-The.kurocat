@@ -1,0 +1,268 @@
+{
+  "formatVersion": 1,
+  "name": "Tam thể",
+  "author": "Roost",
+  "headSurface": "dome",
+  "idleLegs": "chest",
+  "palette": {
+    "body": "#F7F2EA",
+    "bodyShade": "#E9E1D4",
+    "legs": "#F7F2EA",
+    "paws": "#F7F2EA",
+    "earOuter": "#D9893B",
+    "earInner": "#EFB7A8",
+    "nose": "#D9867E",
+    "mouth": "#6B4F42",
+    "iris": "#3FA595",
+    "pupil": "#13221F",
+    "tail": "#D9893B",
+    "tailTip": "#2E2B2B",
+    "whiskers": "#9A8C7CB0",
+    "crease": "#8A7A6A80",
+    "outline": "#FFFFFFE0"
+  },
+  "shape": {
+    "bodyWidth": 1.05,
+    "headScale": 1.04,
+    "cheekFullness": 1.1,
+    "earPointiness": 0.96,
+    "tailLength": 1.05
+  },
+  "regions": [
+    {
+      "space": "head",
+      "fill": "#D9893B",
+      "alpha": 1,
+      "anchors": [
+        {
+          "x": -22,
+          "y": -45,
+          "inX": -33.6,
+          "inY": -45,
+          "outX": -10.4,
+          "outY": -45
+        },
+        {
+          "x": -1,
+          "y": -30,
+          "inX": -1,
+          "inY": -38.28,
+          "outX": -1,
+          "outY": -21.72
+        },
+        {
+          "x": -22,
+          "y": -15,
+          "inX": -10.4,
+          "inY": -15,
+          "outX": -33.6,
+          "outY": -15
+        },
+        {
+          "x": -43,
+          "y": -30,
+          "inX": -43,
+          "inY": -21.72,
+          "outX": -43,
+          "outY": -38.28
+        }
+      ]
+    },
+    {
+      "space": "head",
+      "fill": "#2E2B2B",
+      "alpha": 1,
+      "anchors": [
+        {
+          "x": 20,
+          "y": -35,
+          "inX": 11.72,
+          "inY": -35,
+          "outX": 28.28,
+          "outY": -35
+        },
+        {
+          "x": 35,
+          "y": -24,
+          "inX": 35,
+          "inY": -30.08,
+          "outX": 35,
+          "outY": -17.92
+        },
+        {
+          "x": 20,
+          "y": -13,
+          "inX": 28.28,
+          "inY": -13,
+          "outX": 11.72,
+          "outY": -13
+        },
+        {
+          "x": 5,
+          "y": -24,
+          "inX": 5,
+          "inY": -17.92,
+          "outX": 5,
+          "outY": -30.08
+        }
+      ]
+    },
+    {
+      "space": "body",
+      "fill": "#D9893B",
+      "alpha": 1,
+      "anchors": [
+        {
+          "x": -38,
+          "y": -88,
+          "inX": -51.26,
+          "inY": -88,
+          "outX": -24.74,
+          "outY": -88
+        },
+        {
+          "x": -14,
+          "y": -66,
+          "inX": -14,
+          "inY": -78.15,
+          "outX": -14,
+          "outY": -53.85
+        },
+        {
+          "x": -38,
+          "y": -44,
+          "inX": -24.74,
+          "inY": -44,
+          "outX": -51.26,
+          "outY": -44
+        },
+        {
+          "x": -62,
+          "y": -66,
+          "inX": -62,
+          "inY": -53.85,
+          "outX": -62,
+          "outY": -78.15
+        }
+      ]
+    },
+    {
+      "space": "body",
+      "fill": "#2E2B2B",
+      "alpha": 1,
+      "anchors": [
+        {
+          "x": 40,
+          "y": -58,
+          "inX": 30.06,
+          "inY": -58,
+          "outX": 49.94,
+          "outY": -58
+        },
+        {
+          "x": 58,
+          "y": -34,
+          "inX": 58,
+          "inY": -47.26,
+          "outX": 58,
+          "outY": -20.74
+        },
+        {
+          "x": 40,
+          "y": -10,
+          "inX": 49.94,
+          "inY": -10,
+          "outX": 30.06,
+          "outY": -10
+        },
+        {
+          "x": 22,
+          "y": -34,
+          "inX": 22,
+          "inY": -20.74,
+          "outX": 22,
+          "outY": -47.26
+        }
+      ]
+    },
+    {
+      "space": "body",
+      "fill": "#D9893B",
+      "alpha": 1,
+      "anchors": [
+        {
+          "x": 30,
+          "y": -91,
+          "inX": 23.92,
+          "inY": -91,
+          "outX": 36.08,
+          "outY": -91
+        },
+        {
+          "x": 41,
+          "y": -82,
+          "inX": 41,
+          "inY": -86.97,
+          "outX": 41,
+          "outY": -77.03
+        },
+        {
+          "x": 30,
+          "y": -73,
+          "inX": 36.08,
+          "inY": -73,
+          "outX": 23.92,
+          "outY": -73
+        },
+        {
+          "x": 19,
+          "y": -82,
+          "inX": 19,
+          "inY": -77.03,
+          "outX": 19,
+          "outY": -86.97
+        }
+      ]
+    },
+    {
+      "space": "tail",
+      "fill": "#2E2B2B",
+      "alpha": 1,
+      "anchors": [
+        {
+          "x": 48,
+          "y": -9,
+          "inX": 43.58,
+          "inY": -9,
+          "outX": 52.42,
+          "outY": -9
+        },
+        {
+          "x": 56,
+          "y": 0,
+          "inX": 56,
+          "inY": -4.97,
+          "outX": 56,
+          "outY": 4.97
+        },
+        {
+          "x": 48,
+          "y": 9,
+          "inX": 52.42,
+          "inY": 9,
+          "outX": 43.58,
+          "outY": 9
+        },
+        {
+          "x": 40,
+          "y": 0,
+          "inX": 40,
+          "inY": 4.97,
+          "outX": 40,
+          "outY": -4.97
+        }
+      ]
+    }
+  ],
+  "marks": []
+}
