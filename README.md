@@ -42,7 +42,7 @@
 |:---|:---|:---|
 | **🎧 Nhạc của mọi app**<br>Spotify, Apple Music, YouTube, Podcasts. Ảnh bìa, tua, sóng nhạc; lời bài hát với Spotify, Apple Music và YouTube Music. Nhiều app cùng phát thì chuyển qua lại ngay trên notch. | **🤖 Duyệt Claude Code ngay trên notch**<br>Cho phép, từ chối hay trả lời câu hỏi mà không phải quay lại terminal. Xem luôn mức dùng 5 giờ, 7 ngày. | **📥 Khay file kéo thả**<br>Cất tạm file, ảnh chụp màn hình tự vào khay, AirDrop bằng chuột phải. |
 | **📅 Lịch và cuộc họp**<br>Dải 7 ngày, một nút vào Meet, Zoom hay Teams. | **🔊 Âm thanh từng app**<br>Chọn loa, mic, chỉnh âm lượng tổng và riêng từng app đang phát. | **🪞 Gương camera**<br>Soi mặt trước khi họp, kèm đèn viền khi thiếu sáng. |
-| **🎨 Bốn giao diện có câu chuyện**<br>Mặc định, Pixel 8-bit, Cassette, Van Gogh. Mỗi tab hoạt động theo theme. | **🪶 Nhẹ tới mức quên là nó đang chạy**<br>0,01% CPU khi thu gọn, không vòng lặp nền. | **🔒 Không analytics, không theo dõi**<br>Quyền chỉ xin khi bạn dùng tới. Mac có tai thỏ hay không đều dùng được. |
+| **🎨 Bốn giao diện có câu chuyện**<br>Mặc định, Pixel 8-bit, Cassette, Van Gogh. Mỗi tab hoạt động theo theme. | **🪶 Nhẹ tới mức quên là nó đang chạy**<br>0,01% CPU khi thu gọn, không vòng lặp nền. | **🔒 Không tài khoản, không theo dõi**<br>Thống kê ẩn danh mỗi ngày một lần, tắt được. Quyền chỉ xin khi bạn dùng tới. Mac có tai thỏ hay không đều dùng được. |
 
 ## Bắt đầu trong một phút
 
@@ -263,7 +263,9 @@ Toàn bộ tuỳ chọn, giao thức socket cho app khác và ví dụ (giao hà
 
 ## Quyền riêng tư
 
-Roost không có analytics hay theo dõi. App chỉ kết nối Internet khi bạn dùng tính năng tương ứng:
+Roost không có tài khoản, không theo dõi bạn. Ngoài thống kê ẩn danh bên dưới, app chỉ kết nối Internet khi bạn dùng tính năng tương ứng:
+
+- **Thống kê ẩn danh** (bật sẵn, tắt ở Cài đặt › Chung): tối đa mỗi ngày một lần gửi tới `roost-stats.toan-le.workers.dev` mã cài đặt ngẫu nhiên, phiên bản, macOS, chip, ngôn ngữ, giao diện, tên các tính năng đang bật, số lần dùng và số lần crash. Không có nội dung, tên file, tên người hay địa chỉ IP. Nút **Dữ liệu sẽ gửi** hiện nguyên văn. Chi tiết ở [docs/ANALYTICS.md](docs/ANALYTICS.md).
 
 - **Lời bài hát**: tải từ `lrclib.net` khi bạn mở lời, lưu đệm trên máy.
 - **Mức dùng Claude** (tự bật): gọi `api.anthropic.com` bằng access token Claude Code của bạn. Roost không đụng refresh token, không ghi vào Keychain, không lưu hay in token.

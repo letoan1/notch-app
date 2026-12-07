@@ -395,6 +395,7 @@ final class RaiAssistant: ObservableObject {
 
     /// Gửi một lượt hỏi (chữ đã ghép sẵn).
     private func submit(label: String, prompt: String) {
+        Stats.shared.bump(.raiAsk)
         // Lượt vừa xong lên danh sách cũ; cuộc trò chuyện mới (lịch sử rỗng) thì bỏ danh sách.
         if messages.isEmpty {
             earlier = []

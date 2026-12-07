@@ -13,6 +13,7 @@ Roost: app notch cho macOS (SwiftUI + AppKit), build không cần Xcode. Đọc 
 - `scripts/demo-push.sh`: thử lệnh `roost push` (thẻ tiến độ cập nhật theo `--id`).
 - `scripts/demo-portal.sh pair|send|clip`: thử Portal (nhận file từ iPhone) bằng curl.
 - `scripts/demo-team.sh`: máy TeamLink giả chạy Node (tạo team, mời, nghe, gửi tin/file/gõ cửa); server thử: `cd server/team-link && npm run dev`.
+- `scripts/stats.sh`: xem thống kê ẩn danh (người dùng ngày/tuần/tháng, phiên bản, tính năng, crash, giữ chân) từ D1 `roost-stats`; `STATS_WHERE=--local` để xem D1 của `wrangler dev`.
 - `scripts/perf-check.sh [số mẫu]`: đo CPU của Roost đang chạy theo kịch bản (rảnh, rê chuột xa / gần notch, hover mở notch, gõ phím) và so với ngưỡng; di chuột giả rồi trả về chỗ cũ, Terminal cần quyền Trợ năng.
 - Chỉ có Command Line Tools, SDK macOS 27. Không có `xcrun metal`, không có plugin macro của Xcode.
 
@@ -41,6 +42,7 @@ Roost: app notch cho macOS (SwiftUI + AppKit), build không cần Xcode. Đọc 
 - Mèo trên bàn phím (desktop pet, mở cho mọi người): `DesktopPet` + `DesktopPetView`, engine `Sources/KuroCatEngine` (port KuroCat, MIT). `ClaudeMood` gộp hook Claude Code / Codex thành tâm trạng: đeo kính khi đang nghĩ, vẫy tay + "!" khi chờ quyền / cần bạn, giơ hai tay + pháo giấy + dấu tích khi lượt xong (Stop).
 - Live Activity: `LiveActivity` (`LiveActivityCenter`, cánh `liveIcon/liveValue/liveBoth`, chip + bảng trong notch mở), lệnh `roost live` ở `Sources/NotchHook/Live.swift`. Xem `docs/LIVE-ACTIVITY.md`.
 - Hệ thống: `NotchAlerts` (thẻ thông báo), `PushAlerts` (thẻ từ `roost push`, nhận qua socket của roost-hook), `SystemWatchers` (pin, Caps Lock, mạng, Downloads), `KeepAwake`, `PRBaseWatch` (PR của mình trong org GitHub mở vào nhánh nền khác quy định, mặc định tắt, người dùng tự điền org và nhánh: báo một lần, nút đổi base; gọi `gh` đã đăng nhập, theo NSBackgroundActivityScheduler ~5 phút + lúc thức dậy).
+- Thống kê ẩn danh: `Stats` (ping tối đa mỗi ngày một lần, bật sẵn, tắt ở Cài đặt › Chung; `Stats.shared.bump(.x)` ở chỗ dùng tính năng), server `server/stats` (Worker + D1), xem số bằng `scripts/stats.sh`. Thêm trường mới phải sửa cả `parsePing` phía server và docs/ANALYTICS.md.
 - Cài đặt: `SettingsWindow` + `SettingsUI` (sidebar + thẻ), `ClaudeSettingsPane`, `FaceUnlockViews`.
 - Mở khoá bằng khuôn mặt: `Packages/FaceUnlockKit` (port từ Glance, MIT; model ArcFace chỉ phi thương mại).
 

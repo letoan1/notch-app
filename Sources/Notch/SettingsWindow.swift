@@ -337,6 +337,7 @@ private struct GeneralPane: View {
                                      "In Low Power Mode or below 20% battery, turns off the live visualizer, the pet and the glow."),
                            isOn: $settings.powerSaver)
             }
+            StatsSection()
         }
     }
 

@@ -518,10 +518,13 @@ final class PermissionCenter: ObservableObject {
                 ClaudeMood.shared.hookEvent(event, obj)
                 notify(obj)
             case "Push":
+                Stats.shared.bump(.push)
                 PushAlerts.handle(obj)
             case "Live":
+                if obj["action"] as? String == "start" { Stats.shared.bump(.live) }
                 LiveActivityCenter.shared.handle(obj)
             default:
+                if event == "Stop" { Stats.shared.bump(obj["agent"] as? String == "codex" ? .codexTurn : .claudeTurn) }
                 if obj["agent"] as? String != "codex", let session = obj["session_id"] as? String {
                     TeamLink.shared.claudeEvent(event, session: session)
                 }
@@ -533,6 +536,7 @@ final class PermissionCenter: ObservableObject {
         }
         let meta = obj["roost"] as? [String: Any] ?? [:]
         let tool = obj["tool_name"] as? String ?? "?"
+        Stats.shared.bump(tool == "AskUserQuestion" ? .question : .permission)
         let input = obj["tool_input"] as? [String: Any] ?? [:]
         let (summary, detail) = Self.summarize(tool: tool, input: input)
         let cwd = obj["cwd"] as? String ?? ""

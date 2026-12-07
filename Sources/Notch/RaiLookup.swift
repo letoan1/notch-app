@@ -60,6 +60,7 @@ final class RaiLookup: ObservableObject {
                    action: .raiSettings)
             return
         }
+        Stats.shared.bump(.raiLookup)
         guard AXIsProcessTrusted() else {
             notice(L("cần quyền Trợ năng", "needs Accessibility"),
                    L("Rái cần quyền Trợ năng để đọc từ bạn đang chọn.", "Rái needs Accessibility access to read the selected text."),
