@@ -79,7 +79,7 @@ for lang, out, root, path, other in [
     print(f"{out.relative_to(REPO)}  {len(s) // 1024} KB")
 
 
-# Mèo Premium chạy thật trên trang: chép mã canvas (src/cat) sang site/cat, bộ lông gộp thành coats.js.
+# Mèo trên bàn phím chạy thật trên trang: chép mã canvas (src/cat) sang site/cat, bộ lông gộp thành coats.js.
 CAT = SITE / "cat"
 CAT.mkdir(exist_ok=True)
 for f in sorted((SRC / "cat").glob("*")):
