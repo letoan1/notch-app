@@ -58,6 +58,14 @@ final class TeamLink: ObservableObject {
     @Published var enabled: Bool = UserDefaults.standard.bool(forKey: "team.enabled") {
         didSet { UserDefaults.standard.set(enabled, forKey: "team.enabled"); sync() }
     }
+    /// Server dùng thử chung của Roost: team mới chạy 14 ngày, tối đa 5 máy (server tự quyết, gửi kèm welcome).
+    static let trialServer = "wss://roost-team-link.toan-le.workers.dev"
+    /// Hạn dùng thử của team hiện tại (nil: server không giới hạn).
+    @Published private(set) var trialUntil: Date?
+    @Published private(set) var trialMaxMembers: Int?
+    /// Lỗi không đóng kết nối cần báo cho admin (vd. team dùng thử đã đủ số máy).
+    @Published var adminNotice: String?
+    var onTrialServer: Bool { server.trimmingCharacters(in: CharacterSet(charactersIn: "/ ")) == Self.trialServer }
     @Published private(set) var server: String = UserDefaults.standard.string(forKey: "team.server") ?? "" {
         didSet { UserDefaults.standard.set(server, forKey: "team.server") }
     }
@@ -360,6 +368,7 @@ final class TeamLink: ObservableObject {
         joining = false; inviteSecret = nil; pendingCreate = false; pendingInvite = nil
         revoked = [:]; UserDefaults.standard.removeObject(forKey: "team.revoked")
         members = []; messages = []; drafts = [:]; joinRequests = []; lastInvite = nil; target = nil
+        trialUntil = nil; trialMaxMembers = nil; adminNotice = nil
         state = .off
     }
 
@@ -442,6 +451,8 @@ final class TeamLink: ObservableObject {
             send(f)
         case "welcome":
             transientSupported = obj["transient"] as? Bool == true
+            trialUntil = (obj["trial"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
+            trialMaxMembers = obj["maxMembers"] as? Int
             pendingCreate = false
             joining = false
             inviteSecret = nil
@@ -614,6 +625,11 @@ final class TeamLink: ObservableObject {
                 return
             }
             // Lỗi không đóng kết nối (duyệt trùng, bản gỡ hỏng…): bỏ qua, vẫn online.
+            if code == "trial_members" {
+                adminNotice = L("Team dùng thử đã đủ \(trialMaxMembers ?? 5) máy. Muốn thêm người, hãy dựng server riêng trên Cloudflare (miễn phí) rồi tạo team mới ở đó.",
+                                "This trial team is full at \(trialMaxMembers ?? 5) Macs. To add more people, set up your own server on Cloudflare (free) and create a new team there.")
+                return
+            }
             if ["bad_member", "bad_removal"].contains(code) { return }
             refused = true
             state = .offline(Self.errorText(code))
@@ -629,6 +645,8 @@ final class TeamLink: ObservableObject {
         case "denied": return L("Admin đã từ chối", "The admin declined")
         case "no_team": return L("Team chưa được tạo", "The team doesn't exist")
         case "unauthorized": return L("Máy này không có trong team", "This Mac isn't in the team")
+        case "trial_expired": return L("Team dùng thử đã hết 14 ngày. Dựng server riêng trên Cloudflare (miễn phí, trong Cài đặt › TeamLink) rồi tạo team mới để dùng tiếp.",
+                                       "The 14-day trial team has ended. Set up your own server on Cloudflare (free, in Settings › TeamLink) and create a new team to keep going.")
         default: return L("Server từ chối: \(code)", "Server refused: \(code)")
         }
     }

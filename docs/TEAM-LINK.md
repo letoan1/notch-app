@@ -6,7 +6,9 @@ Plan và lý do thiết kế: `plans/team-link.md`.
 
 ## Dùng
 
-- **Tạo team:** Cài đặt › TeamLink › Tạo team mới, nhập server (`wss://…`) và mã team. Máy này thành admin.
+- **Tạo team:** Cài đặt › TeamLink › Tạo team mới, chọn server và nhập mã team. Máy này thành admin.
+  - **Dùng thử:** server chung của Roost (`wss://roost-team-link.toan-le.workers.dev`). Team mới chạy 14 ngày, tối đa 5 máy, 100 MB và 30 file mỗi ngày. Hết hạn thì máy không vào được team nữa; team tạo trước khi có dùng thử không bị giới hạn.
+  - **Server riêng:** dán địa chỉ `wss://…`, hoặc để Roost dựng giúp: nhập Account ID và API token Cloudflare (quyền Workers Scripts: Edit, Workers R2 Storage: Edit) rồi bấm Dựng server. Roost tạo bucket R2 (file tự xoá sau 7 ngày), tải worker đóng gói sẵn trong app, bật địa chỉ workers.dev. Token chỉ dùng cho lần dựng đó, không lưu. Không giới hạn ngày hay số máy.
 - **Mời:** admin bấm Tạo mã mời và có thể gửi cùng chuỗi `roost-team:…` cho nhiều người. Mã hết hạn sau 24 giờ. Mã tạo trước khi cập nhật relay vẫn dùng một lần.
 - **Vào team:** dán mã vào Cài đặt › TeamLink › Vào team bằng mã mời. Notch hiện vân tay của máy; đọc cho admin.
 - **Duyệt:** admin thấy thẻ "X muốn vào team" kèm vân tay, đối chiếu rồi bấm Duyệt (trên notch hoặc trong Cài đặt).
@@ -89,6 +91,10 @@ npm run dev       # ws://localhost:8787
 Thử bằng máy giả chạy Node (cùng mật mã): `scripts/demo-team.sh` (chạy không tham số để xem lệnh). Khoá máy giả lưu ở `~/.roost-team-demo/`.
 
 ## Dựng server riêng trên Cloudflare
+
+Cách nhanh nhất là nút **Dựng server** trong Cài đặt › TeamLink (xem phần Dùng). Các bước dưới đây dành cho ai muốn tự deploy bằng wrangler.
+
+Server mặc định không giới hạn. Server dùng thử chung của Roost deploy bằng `npm run deploy:trial` (thêm các biến `TRIAL_DAYS`, `TRIAL_MAX_MEMBERS`, `TRIAL_DAILY_UPLOAD_MB`, `TRIAL_DAILY_UPLOADS`). Sửa server thì chạy `npm run bundle` để cập nhật `Resources/TeamLink/index.js`, bản app dùng khi dựng giúp người dùng.
 
 Một server dùng được cho nhiều team. Cần tài khoản Cloudflare (gói Free đủ cho team nhỏ: Workers, Durable Objects lưu bằng SQLite, R2 có 10 GB miễn phí). Cloudflare có thể yêu cầu thêm phương thức thanh toán khi bật R2 lần đầu, dù dùng trong hạn mức miễn phí.
 

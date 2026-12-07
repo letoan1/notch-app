@@ -469,6 +469,7 @@ struct SSidebarItem: View {
                     .foregroundStyle(selected ? Color.white : Color.primary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
+                if Labs.comingSoon(pane) { SoonBadge() }
             }
             .padding(.horizontal, 9)
             .padding(.vertical, 6)

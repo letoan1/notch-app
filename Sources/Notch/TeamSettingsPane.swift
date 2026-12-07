@@ -6,6 +6,11 @@ struct TeamSettingsPane: View {
     @ObservedObject var team = TeamLink.shared
     @ObservedObject private var rai = RaiAssistant.shared
     private var newServer = State(initialValue: "wss://")
+    private var useTrial = State(initialValue: true)
+    private var cfAccount = State(initialValue: "")
+    private var cfToken = State(initialValue: "")
+    private var deployStep = State<String?>(initialValue: nil)
+    private var deploying = State(initialValue: false)
     private var newTeam = State(initialValue: "")
     private var code = State(initialValue: "")
     private var error = State<String?>(initialValue: nil)
@@ -32,6 +37,14 @@ struct TeamSettingsPane: View {
                         Button(L("Kết nối lại", "Reconnect")) { team.sync() }
                             .buttonStyle(SButtonStyle(.secondary))
                             .disabled(!team.enabled)
+                    }
+                    if let until = team.trialUntil {
+                        SRow("hourglass", L("Dùng thử", "Trial"), detail: trialText(until)) { EmptyView() }
+                    }
+                    if let notice = team.adminNotice {
+                        SRow("exclamationmark.circle", L("Lưu ý", "Note"), detail: notice) {
+                            Button(L("Đã hiểu", "OK")) { team.adminNotice = nil }.buttonStyle(SButtonStyle(.secondary))
+                        }
                     }
                     if let error = team.historyError {
                         SRow("exclamationmark.triangle", L("Lịch sử chat", "Chat history"), detail: error, divider: false) {
@@ -64,10 +77,41 @@ struct TeamSettingsPane: View {
             }
         }
         SSection(L("Tạo team mới", "Create a team"),
-                 note: L("Máy này thành admin: tạo mã mời, duyệt và gỡ thành viên. Cần một server relay (xem server/team-link trong repo).",
-                         "This Mac becomes the admin: it creates invites and approves or removes members. Needs a relay server (see server/team-link in the repo).")) {
-            SRow("server.rack", L("Server", "Server"), detail: L("Thử ở máy: ws://localhost:8787", "Local test: ws://localhost:8787")) {
-                STextField("wss://…", text: newServer.projectedValue, width: 240)
+                 note: L("Máy này thành admin: tạo mã mời, duyệt và gỡ thành viên. Tin luôn mã hoá đầu cuối, server nào cũng không đọc được.",
+                         "This Mac becomes the admin: it creates invites and approves or removes members. Messages are always end-to-end encrypted; no server can read them.")) {
+            SRow("server.rack", L("Server", "Server"),
+                 detail: useTrial.wrappedValue
+                    ? L("Dùng thử miễn phí trên server của Roost: 14 ngày, tối đa 5 máy, 100 MB file mỗi ngày.",
+                        "Free trial on Roost's server: 14 days, up to 5 Macs, 100 MB of files a day.")
+                    : L("Server của bạn, không giới hạn ngày và số máy.", "Your own server, no limit on days or Macs.")) {
+                SSegmented(useTrial.projectedValue, [true, false], title: { $0 ? L("Dùng thử", "Trial") : L("Server riêng", "Own server") })
+                    .frame(width: 220)
+            }
+            if !useTrial.wrappedValue {
+                SRow("link", L("Địa chỉ server", "Server address"), detail: L("Thử ở máy: ws://localhost:8787", "Local test: ws://localhost:8787")) {
+                    STextField("wss://…", text: newServer.projectedValue, width: 240)
+                }
+                SBlock {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(L("Chưa có server? Roost dựng giúp vào tài khoản Cloudflare của bạn (gói Free là đủ). Tạo API token với quyền Workers Scripts: Edit và Workers R2 Storage: Edit. Token chỉ dùng cho lần dựng này, Roost không lưu.",
+                               "No server yet? Roost can set one up in your Cloudflare account (the Free plan is enough). Create an API token with Workers Scripts: Edit and Workers R2 Storage: Edit. The token is used for this setup only; Roost doesn't keep it."))
+                            .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 8) {
+                            STextField("Account ID", text: cfAccount.projectedValue, width: 200)
+                            STextField("API token", text: cfToken.projectedValue, secure: true, width: 200)
+                        }
+                        HStack(spacing: 8) {
+                            Button(L("Tạo token", "Create a token")) { NSWorkspace.shared.open(CloudflareDeploy.tokenPage) }
+                                .buttonStyle(SButtonStyle(.secondary))
+                            Button(deploying.wrappedValue ? L("Đang dựng…", "Setting up…") : L("Dựng server", "Set up server")) { deploy() }
+                                .buttonStyle(SButtonStyle(.primary))
+                                .disabled(deploying.wrappedValue || cfAccount.wrappedValue.isEmpty || cfToken.wrappedValue.isEmpty)
+                            if let step = deployStep.wrappedValue {
+                                Text(step).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                        }
+                    }
+                }
             }
             SRow("number", L("Mã team", "Team"),
                  detail: L("Chữ thường, số và gạch nối, 3 đến 64 ký tự.", "Lowercase letters, digits and dashes, 3 to 64 characters."),
@@ -75,7 +119,8 @@ struct TeamSettingsPane: View {
                 HStack(spacing: 6) {
                     STextField("my-team", text: newTeam.projectedValue, width: 150)
                     Button(L("Tạo", "Create")) {
-                        error.wrappedValue = team.createTeam(server: newServer.wrappedValue, team: newTeam.wrappedValue)
+                        let server = useTrial.wrappedValue ? TeamLink.trialServer : newServer.wrappedValue
+                        error.wrappedValue = team.createTeam(server: server, team: newTeam.wrappedValue)
                     }
                     .buttonStyle(SButtonStyle(.primary))
                     .disabled(newTeam.wrappedValue.isEmpty)
@@ -84,6 +129,24 @@ struct TeamSettingsPane: View {
         }
         if let e = error.wrappedValue {
             Text(e).font(.ui(12)).foregroundStyle(.red)
+        }
+    }
+
+    private func deploy() {
+        deploying.wrappedValue = true
+        error.wrappedValue = nil
+        let account = cfAccount.wrappedValue, token = cfToken.wrappedValue
+        Task { @MainActor in
+            do {
+                let url = try await CloudflareDeploy.deploy(account: account, token: token) { deployStep.wrappedValue = $0 }
+                newServer.wrappedValue = url
+                cfToken.wrappedValue = ""
+                deployStep.wrappedValue = L("Xong. Server: \(url)", "Done. Server: \(url)")
+            } catch {
+                deployStep.wrappedValue = nil
+                self.error.wrappedValue = error.localizedDescription
+            }
+            deploying.wrappedValue = false
         }
     }
 
@@ -191,6 +254,13 @@ struct TeamSettingsPane: View {
         if m.device == team.device { t += L(" (máy này)", " (this Mac)") }
         if m.device == team.root { t += L(", admin", ", admin") }
         return t
+    }
+
+    private func trialText(_ until: Date) -> String {
+        let days = max(0, Int(ceil(until.timeIntervalSinceNow / 86_400)))
+        let cap = team.trialMaxMembers.map { L(", tối đa \($0) máy", ", up to \($0) Macs") } ?? ""
+        return L("Còn \(days) ngày trên server dùng thử của Roost\(cap). Muốn dùng lâu dài, dựng server riêng (miễn phí) rồi tạo team mới.",
+                 "\(days) days left on Roost's trial server\(cap). For long-term use, set up your own server (free) and create a new team.")
     }
 
     private var statusText: String {
