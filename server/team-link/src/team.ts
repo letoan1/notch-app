@@ -10,6 +10,12 @@ type Env = {
   TEAM_DAILY_UPLOAD_MB?: string;
   TEAM_DAILY_UPLOADS?: string;
   GLOBAL_DAILY_UPLOAD_MB?: string;
+  /** Server dùng thử: team mới chỉ chạy TRIAL_DAYS ngày, tối đa TRIAL_MAX_MEMBERS máy, hạn mức file riêng.
+   *  Không đặt (hoặc 0) thì không giới hạn: server tự dựng của mỗi người. */
+  TRIAL_DAYS?: string;
+  TRIAL_MAX_MEMBERS?: string;
+  TRIAL_DAILY_UPLOAD_MB?: string;
+  TRIAL_DAILY_UPLOADS?: string;
 };
 
 /** Gắn vào từng WebSocket, sống qua lúc Durable Object ngủ. */
@@ -94,8 +100,10 @@ export class Team extends DurableObject<Env> {
         // Hạn mức mỗi ngày (UTC): theo team (byte + số file) rồi toàn server (byte). Vượt thì báo lỗi, không đóng kết nối.
         const day = new Date().toISOString().slice(0, 10);
         const mb = (v: string | undefined, d: number) => (Number(v) > 0 ? Number(v) : d) * 1024 * 1024;
-        const teamBytes = mb(this.env.TEAM_DAILY_UPLOAD_MB, 1024);
-        const teamFiles = Number(this.env.TEAM_DAILY_UPLOADS) > 0 ? Number(this.env.TEAM_DAILY_UPLOADS) : 200;
+        const trial = (await this.trialUntil()) !== undefined;
+        const teamBytes = mb(trial ? this.env.TRIAL_DAILY_UPLOAD_MB ?? this.env.TEAM_DAILY_UPLOAD_MB : this.env.TEAM_DAILY_UPLOAD_MB, 1024);
+        const files = Number(trial ? this.env.TRIAL_DAILY_UPLOADS ?? this.env.TEAM_DAILY_UPLOADS : this.env.TEAM_DAILY_UPLOADS);
+        const teamFiles = files > 0 ? files : 200;
         const used = (await this.ctx.storage.get<{ bytes: number; files: number }>(`quota:${day}`)) ?? { bytes: 0, files: 0 };
         const refuse = (code: string) => ws.send(frame({ v: 1, type: "error", code, ...(f.rid ? { rid: f.rid } : {}) }));
         if (used.bytes + f.size > teamBytes || used.files >= teamFiles) return refuse("quota_team");
@@ -122,6 +130,11 @@ export class Team extends DurableObject<Env> {
         const join = await this.ctx.storage.get<JoinRequest>(`join:${m.device}`);
         const rootMember = await this.member(root!);
         // Chỉ duyệt đúng máy đã xin vào (cùng khoá), và phải có chữ ký của admin.
+        const cap = this.trialMaxMembers();
+        if (cap && (await this.trialUntil()) !== undefined && (await this.allMembers()).length >= cap) {
+          ws.send(frame({ v: 1, type: "error", code: "trial_members" }));
+          return;
+        }
         if (!join || join.sign !== m.sign || join.agree !== m.agree || m.by !== root
             || !rootMember || !(await verify(rootMember.sign, memberText(await this.team(), m), m.sig))) {
           ws.send(frame({ v: 1, type: "error", code: "bad_member" }));
@@ -129,10 +142,12 @@ export class Team extends DurableObject<Env> {
         }
         await this.ctx.storage.put(`member:${m.device}`, m);
         await this.ctx.storage.delete(`join:${m.device}`);
+        const until = await this.trialUntil();
+        const trialInfo = until !== undefined ? { trial: until, maxMembers: cap } : {};
         for (const p of this.sockets()) {
           if (p.a.state === "pending" && p.a.device === m.device) {
             p.ws.serializeAttachment({ state: "member", device: m.device } satisfies Attachment);
-            p.ws.send(frame({ v: 1, type: "welcome", device: m.device, root: root!, transient: true }));
+            p.ws.send(frame({ v: 1, type: "welcome", device: m.device, root: root!, transient: true, ...trialInfo }));
           }
         }
         await this.broadcastMembers();
@@ -187,9 +202,14 @@ export class Team extends DurableObject<Env> {
       if (c.device !== f.device || c.by !== f.device || c.sign !== f.sign
           || !(await verify(f.sign, memberText(team, c), c.sig))) return this.reject(ws, "bad_member");
       await this.ctx.storage.put("root", f.device);
+      // Team cũ (tạo trước khi có hạn dùng thử) không có "created": không bị giới hạn.
+      await this.ctx.storage.put("created", Date.now());
       await this.ctx.storage.put(`member:${f.device}`, c);
       root = f.device;
     }
+
+    const until = await this.trialUntil();
+    if (until !== undefined && Date.now() > until) return this.reject(ws, "trial_expired");
 
     const existing = await this.member(f.device);
     if (existing && existing.sign === f.sign) return this.admit(ws, f.device, root!);
@@ -223,7 +243,9 @@ export class Team extends DurableObject<Env> {
       if (p.device === device && p.ws !== ws) p.ws.close(4001, "replaced");
     }
     ws.serializeAttachment({ state: "member", device } satisfies Attachment);
-    ws.send(frame({ v: 1, type: "welcome", device, root, transient: true }));
+    const trial = await this.trialUntil();
+    ws.send(frame({ v: 1, type: "welcome", device, root, transient: true,
+                    ...(trial !== undefined ? { trial, maxMembers: this.trialMaxMembers() } : {}) }));
     ws.send(frame({ v: 1, type: "members", members: await this.allMembers() }));
     // Tin gửi lúc máy này offline (cũ hơn 7 ngày thì bỏ).
     const waiting = await this.ctx.storage.list<Queued>({ prefix: `q:${device}:` });
@@ -265,6 +287,19 @@ export class Team extends DurableObject<Env> {
   }
 
   // MARK: Tiện ích
+
+  /** Hết hạn dùng thử (ms), hoặc undefined nếu server không có dùng thử / team tạo trước đó. */
+  private async trialUntil(): Promise<number | undefined> {
+    const days = Number(this.env.TRIAL_DAYS);
+    if (!(days > 0)) return undefined;
+    const created = await this.ctx.storage.get<number>("created");
+    return created === undefined ? undefined : created + days * 86_400_000;
+  }
+
+  private trialMaxMembers(): number | undefined {
+    const n = Number(this.env.TRIAL_MAX_MEMBERS);
+    return n > 0 ? n : undefined;
+  }
 
   private async team(): Promise<string> { return (await this.ctx.storage.get<string>("team"))!; }
   private async root(): Promise<string | undefined> { return this.ctx.storage.get<string>("root"); }

@@ -110,7 +110,7 @@ final class SettingsWindowController {
             case .sound: SoundPane(settings: s)
             case .calendar: CalendarPane(settings: s)
             case .tray: TrayPane(settings: s)
-            case .portal: PortalPane(settings: s)
+            case .portal: if Labs.ready(.portal) { PortalPane(settings: s) } else { ComingSoonPane(pane: .portal) }
             case .team: TeamSettingsPane()
             case .mirror: MirrorPane(settings: s)
             case .claude: ClaudePane()
@@ -120,7 +120,7 @@ final class SettingsWindowController {
             case .pet: PetPane(settings: s)
             case .face: FaceUnlockPane()
             case .bank: SPage { VietQRSettingsSection(); SePaySettingsSection() }
-            case .chirp: ChirpPane()
+            case .chirp: if Labs.ready(.chirp) { ChirpPane() } else { ComingSoonPane(pane: .chirp) }
             case .rai: RaiPane()
             case .about: AboutPane()
             }
@@ -409,10 +409,10 @@ private struct AppearancePane: View {
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 SRow("rectangle.lefthalf.inset.filled", L("Bên trái", "Left side")) {
-                    SPicker($settings.leftWing, Array(SettingsStore.WingItem.allCases), title: { $0.title })
+                    SPicker($settings.leftWing, SettingsStore.WingItem.allCases.filter { $0 != .chirp || Labs.ready(.chirp) || settings.leftWing == .chirp }, title: { $0.title })
                 }
                 SRow("rectangle.righthalf.inset.filled", L("Bên phải", "Right side")) {
-                    SPicker($settings.rightWing, Array(SettingsStore.WingItem.allCases), title: { $0.title })
+                    SPicker($settings.rightWing, SettingsStore.WingItem.allCases.filter { $0 != .chirp || Labs.ready(.chirp) || settings.rightWing == .chirp }, title: { $0.title })
                 }
             }
             SSection(L("Bố cục notch", "Notch layout"),

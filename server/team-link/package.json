@@ -5,7 +5,10 @@
   "scripts": {
     "dev": "wrangler dev",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "deploy": "wrangler deploy",
+    "deploy:trial": "wrangler deploy --var TRIAL_DAYS:14 --var TRIAL_MAX_MEMBERS:5 --var TRIAL_DAILY_UPLOAD_MB:100 --var TRIAL_DAILY_UPLOADS:30",
+    "bundle": "wrangler deploy --dry-run --outdir ../../Resources/TeamLink --minify"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.10.1",
