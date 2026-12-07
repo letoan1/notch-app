@@ -85,8 +85,9 @@ CAT.mkdir(exist_ok=True)
 for f in sorted((SRC / "cat").glob("*")):
     if f.suffix in (".js", ".txt"):
         (CAT / f.name).write_bytes(f.read_bytes())
+APP_ONLY = {"Tam-The"}  # bộ lông chỉ có trong app, không lên web
 coats = {p.stem.lower(): {"id": p.stem, "json": json.loads(p.read_text())}
-         for p in sorted((REPO / "Resources/DesktopPet").glob("*.kurocat"))}
+         for p in sorted((REPO / "Resources/DesktopPet").glob("*.kurocat")) if p.stem not in APP_ONLY}
 (CAT / "coats.js").write_text("// Bộ lông từ Resources/DesktopPet, do build.py sinh ra.\nexport default "
                               + json.dumps(coats, ensure_ascii=False, separators=(",", ":")) + ";\n")
 print(f"site/cat  {len(coats)} bộ lông")

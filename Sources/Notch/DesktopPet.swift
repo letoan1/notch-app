@@ -17,6 +17,7 @@ final class DesktopPet: ObservableObject {
         case khoaiMon = "Khoai-Mon"
         case traSua = "Tra-Sua"
         case meDen = "Me-Den"
+        case tamThe = "Tam-The"
 
         var id: String { rawValue }
 
@@ -41,6 +42,7 @@ final class DesktopPet: ObservableObject {
             case .khoaiMon: "Khoai môn"
             case .traSua: "Trà sữa"
             case .meDen: "Mè đen"
+            case .tamThe: "Tam thể"
             }
         }
 
@@ -53,6 +55,7 @@ final class DesktopPet: ObservableObject {
             case .khoaiMon: L("Tím khoai môn, má bầu, mắt vàng chanh", "Taro purple, round cheeks and lemon eyes")
             case .traSua: L("Màu trà sữa, lưng lấm tấm trân châu", "Milk tea fur with a few tapioca pearls")
             case .meDen: L("Xám than rắc mè, ngồi gõ phím rất nghiêm túc", "Charcoal sprinkled with sesame, very serious about typing")
+            case .tamThe: L("Tam thể kem, cam, đen, mắt xanh ngọc", "Calico in cream, orange and black with teal eyes")
             }
         }
 
@@ -60,7 +63,7 @@ final class DesktopPet: ObservableObject {
         static func migrated(_ saved: String) -> Skin {
             switch saved {
             case "Ginger Tabby", "Little Fox", "Golden Shaded": .caPheSua
-            case "Mochi Calico": .bacXiu
+            case "Mochi Calico": .tamThe
             case "Peach Cream": .traSua
             case "Blue Smoke": .khoaiMon
             case "Tuxedo", "Tortie": .meDen
