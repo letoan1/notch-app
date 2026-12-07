@@ -87,7 +87,7 @@ struct NotchAlert: Equatable, Identifiable {
     var pushID: String? = nil
     /// Thanh tiến độ 0...1 dưới mô tả (nil = không có).
     var progress: Double? = nil
-    /// Nút phụ ở mép phải thẻ (ví dụ "Đổi sang saas-k8s"); bấm vào nút chạy `buttonAction` thay cho `action`.
+    /// Nút phụ ở mép phải thẻ (ví dụ "Đổi sang main"); bấm vào nút chạy `buttonAction` thay cho `action`.
     var button: String? = nil
     var buttonAction: Action = .none
 

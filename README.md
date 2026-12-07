@@ -390,6 +390,7 @@ SwiftUI + AppKit, build bằng Swift Package Manager. SDK macOS 27 biến `@Stat
 
 - **mediaremote-adapter** v0.7.7 của [ungive](https://github.com/ungive/mediaremote-adapter), BSD 3-Clause (`Vendor/MediaRemoteAdapter`).
 - **FaceUnlockKit** chuyển từ [Glance](https://github.com/jonnyoo/glance) của Jonathan Zhou, MIT. Cửa sổ màn hình khoá dựa trên [SkyLightWindow](https://github.com/Lakr233/SkyLightWindow) của Lakr Aream, MIT. Model ArcFace `w600k_mbf` của [InsightFace](https://github.com/deepinsight/insightface) chỉ dùng cho nghiên cứu phi thương mại. Chi tiết ở `Packages/FaceUnlockKit/NOTICE.md` và `LICENSES/`.
+- **KuroCat** của chanke17, MIT: engine mèo trên bàn phím (`Sources/KuroCatEngine`, bản web ở `site/cat/`) và các bộ lông `.kurocat`. Giấy phép đi kèm app ở `Resources/DesktopPet/KuroCat-LICENSE.txt`.
 - **Font VT323** từ [Google Fonts](https://fonts.google.com/specimen/VT323), SIL Open Font License 1.1 (`Resources/OFL-VT323.txt`).
 - **Ảnh nền và nhân vật hoạ sĩ** của giao diện Van Gogh được tạo bằng AI, lấy cảm hứng từ tranh Vincent van Gogh (phạm vi công cộng).
 

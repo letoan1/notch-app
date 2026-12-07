@@ -50,6 +50,9 @@ Roost chỉ hỏi quyền khi bạn dùng tới tính năng cần nó. Từ ch�
 | Tự động hoá (Spotify, Music) | Điều khiển nhạc khi không đọc được qua MediaRemote |
 | Trợ năng | Mở khoá bằng khuôn mặt (gõ mật khẩu giúp bạn) |
 | Ghi màn hình và âm thanh hệ thống | Chỉ khi bật "Sóng nhạc theo âm thanh thật" |
+| Theo dõi đầu vào (Input Monitoring) | Mèo trên bàn phím (Premium): chỉ biết phím nào đang được nhấn để mèo gõ theo, không ghi lại nội dung bạn gõ |
+| Keychain (mục "Claude Code-credentials") | Chỉ khi bạn bật "Tự lấy số liệu" ở Cài đặt › Mức dùng Claude: đọc token đăng nhập của Claude Code để hỏi api.anthropic.com, không lưu, không gửi đi đâu khác |
+| Mạng cục bộ | Chỉ khi bật Portal (nhận file từ iPhone) |
 
 Màn hình chào lần đầu sẽ hướng dẫn cấp quyền và cài hook cho Claude Code nếu bạn muốn.
 
@@ -59,16 +62,17 @@ Tải file .dmg mới rồi kéo Roost vào Applications, chọn **Replace**. C�
 
 ## 5. Gỡ cài đặt
 
-1. Thoát Roost (bấm nút nguồn trên notch).
-2. Xoá `/Applications/Roost.app`.
-3. Xoá dữ liệu nếu muốn sạch hẳn:
+1. Nếu đã nối Roost với Claude Code: mở **Cài đặt › Claude Code**, bấm **Gỡ hook**. Bỏ qua bước này thì sau khi xoá app, Claude Code sẽ báo lỗi hook mỗi lần chạy công cụ.
+2. Thoát Roost (bấm nút nguồn trên notch).
+3. Xoá `/Applications/Roost.app` (cài bằng Homebrew thì chạy `brew uninstall --cask roost`).
+4. Xoá dữ liệu nếu muốn sạch hẳn:
 
    ```bash
    rm -rf ~/Library/Application\ Support/Roost
    defaults delete io.github.letoan1.roost
    ```
 
-4. Nếu đã nối Roost với Claude Code: mở file `.claude/settings.json` hoặc `.claude/settings.local.json` của project, xoá các mục hook có đường dẫn `/Applications/Roost.app/Contents/MacOS/roost-hook`.
+5. Lỡ xoá app trước khi gỡ hook: mở `~/.claude/settings.json`, xoá các mục hook có đường dẫn `/Applications/Roost.app/Contents/MacOS/roost-hook`. Nếu từng thêm hook bằng tay vào `.claude/settings.json` hay `.claude/settings.local.json` của project nào, xoá ở đó nữa.
 
 ## Gặp lỗi?
 
