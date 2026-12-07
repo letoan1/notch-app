@@ -211,8 +211,8 @@ struct RaiSkillsSection: View {
                             .scrollContentBackground(.hidden)
                             .padding(6)
                         if bind.wrappedValue.prompt.isEmpty {
-                            Text(L("Ví dụ: Viết lại thành email gửi khách hàng, giọng lịch sự, ký tên AntBuddy.",
-                                   "Example: Turn this into an email to a customer, polite tone, signed AntBuddy."))
+                            Text(L("Ví dụ: Viết lại thành email gửi khách hàng, giọng lịch sự, ký tên công ty.",
+                                   "Example: Turn this into an email to a customer, polite tone, signed with the company name."))
                                 .font(.system(size: 12.5)).foregroundStyle(.tertiary)
                                 .padding(.horizontal, 11).padding(.vertical, 6)
                                 .allowsHitTesting(false)

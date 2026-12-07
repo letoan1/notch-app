@@ -29,6 +29,22 @@ private final class ClaudePaneModel: ObservableObject {
         refresh(projects: projects)
     }
 
+    /// ~/.claude/settings.json đang có hook của Roost.
+    var globalHasHook: Bool { hooks.contains { $0.file == ClaudeHookInstaller.file.path } }
+
+    func uninstall(projects: [String]) {
+        switch ClaudeHookInstaller.uninstall() {
+        case let .removed(backup):
+            installNote = L("Đã gỡ hook. Bản cũ lưu ở \(ClaudePaths.short(backup)). Giờ có thể xoá Roost mà Claude Code không báo lỗi hook.",
+                            "Hook removed. The old file is saved at \(ClaudePaths.short(backup)). You can now delete Roost without Claude Code reporting hook errors.")
+        case .notThere:
+            installNote = L("Không thấy hook của Roost trong ~/.claude/settings.json.", "No Roost hook in ~/.claude/settings.json.")
+        case let .failed(why):
+            installNote = why
+        }
+        refresh(projects: projects)
+    }
+
     func refresh(projects: [String]) {
         socketExists = FileManager.default.fileExists(atPath: PermissionCenter.socketPath)
         hooks = ClaudeHookDetector.scan(projects: projects)
@@ -86,6 +102,13 @@ struct ClaudePane: View {
                          detail: L("Thêm hook của Roost vào ~/.claude/settings.json, dùng cho cả Terminal lẫn tab Code của app Claude desktop. Chỉ thêm phần còn thiếu, file cũ được sao lưu cạnh bên.",
                                    "Adds Roost's hook to ~/.claude/settings.json, used by both Terminal and the Code tab of the Claude desktop app. Only adds what's missing; the old file is backed up next to it.")) {
                         Button(L("Cài hook", "Install")) { model.install(projects: activity.projects) }.controlSize(.small)
+                    }
+                }
+                if model.globalHasHook {
+                    SRow("minus.circle", L("Gỡ hook khỏi mọi phiên", "Remove the hook from every session"),
+                         detail: L("Xoá các dòng roost-hook trong ~/.claude/settings.json, giữ nguyên phần còn lại. Làm việc này trước khi xoá Roost; file cũ được sao lưu cạnh bên.",
+                                   "Deletes the roost-hook entries from ~/.claude/settings.json and leaves the rest alone. Do this before deleting Roost; the old file is backed up next to it.")) {
+                        Button(L("Gỡ hook", "Remove")) { model.uninstall(projects: activity.projects) }.controlSize(.small)
                     }
                 }
                 if let note = model.installNote {

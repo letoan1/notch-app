@@ -395,6 +395,47 @@ enum ClaudeHookInstaller {
         return .installed(backup: backupPath)
     }
 
+    enum RemoveOutcome: Equatable { case removed(backup: String), notThere, failed(String) }
+
+    /// Gỡ đúng các lệnh roost-hook khỏi ~/.claude/settings.json (trước khi xoá app). Sao lưu file cũ cạnh bên;
+    /// nhóm nào chỉ còn rỗng thì bỏ nhóm, event rỗng thì bỏ event.
+    static func uninstall() -> RemoveOutcome {
+        let fm = FileManager.default
+        let url = file
+        guard let original = fm.contents(atPath: url.path), !original.isEmpty else { return .notThere }
+        guard var root = try? JSONSerialization.jsonObject(with: original) as? [String: Any] else {
+            return .failed(L("~/.claude/settings.json không phải JSON hợp lệ, Roost không sửa.", "~/.claude/settings.json isn't valid JSON, so Roost left it alone."))
+        }
+        guard var hooks = root["hooks"] as? [String: Any] else { return .notThere }
+        var removed = false
+        for (event, value) in hooks {
+            guard let groups = value as? [Any] else { continue }
+            var kept: [Any] = []
+            for g in groups {
+                guard isOurs(g), var dict = g as? [String: Any], let list = dict["hooks"] as? [[String: Any]] else { kept.append(g); continue }
+                removed = true
+                let rest = list.filter { let c = $0["command"] as? String ?? ""; return !(c.contains("roost-hook") || c.contains("notch-hook")) }
+                if !rest.isEmpty { dict["hooks"] = rest; kept.append(dict) }
+            }
+            if kept.isEmpty { hooks.removeValue(forKey: event) } else { hooks[event] = kept }
+        }
+        guard removed else { return .notThere }
+        if hooks.isEmpty { root.removeValue(forKey: "hooks") } else { root["hooks"] = hooks }
+        guard let output = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .withoutEscapingSlashes, .sortedKeys]) else {
+            return .failed(L("Không tạo được nội dung mới.", "Couldn't build the new settings."))
+        }
+        let stamp = DateFormatter()
+        stamp.dateFormat = "yyyyMMdd-HHmmss"
+        let backup = url.path + ".bak-roost-" + stamp.string(from: Date())
+        do {
+            try original.write(to: URL(fileURLWithPath: backup), options: .withoutOverwriting)
+            try output.write(to: url, options: .atomic)
+        } catch {
+            return .failed(L("Không ghi được file: \(error.localizedDescription)", "Couldn't write the file: \(error.localizedDescription)"))
+        }
+        return .removed(backup: backup)
+    }
+
     private static func textualInsert(hooks: [String: Any], into text: String, expected: NSDictionary) -> String? {
         guard let brace = text.firstIndex(of: "{"),
               let data = try? JSONSerialization.data(withJSONObject: ["hooks": hooks], options: [.prettyPrinted, .withoutEscapingSlashes, .sortedKeys]),
