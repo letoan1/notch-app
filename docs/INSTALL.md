@@ -50,7 +50,7 @@ Roost chỉ hỏi quyền khi bạn dùng tới tính năng cần nó. Từ ch�
 | Tự động hoá (Spotify, Music) | Điều khiển nhạc khi không đọc được qua MediaRemote |
 | Trợ năng | Mở khoá bằng khuôn mặt (gõ mật khẩu giúp bạn) |
 | Ghi màn hình và âm thanh hệ thống | Chỉ khi bật "Sóng nhạc theo âm thanh thật" |
-| Theo dõi đầu vào (Input Monitoring) | Mèo trên bàn phím (Premium): chỉ biết phím nào đang được nhấn để mèo gõ theo, không ghi lại nội dung bạn gõ |
+| Theo dõi đầu vào (Input Monitoring) | Mèo trên bàn phím: chỉ biết phím nào đang được nhấn để mèo gõ theo, không ghi lại nội dung bạn gõ |
 | Keychain (mục "Claude Code-credentials") | Chỉ khi bạn bật "Tự lấy số liệu" ở Cài đặt › Mức dùng Claude: đọc token đăng nhập của Claude Code để hỏi api.anthropic.com, không lưu, không gửi đi đâu khác |
 | Mạng cục bộ | Chỉ khi bật Portal (nhận file từ iPhone) |
 

@@ -649,19 +649,18 @@ footer a:hover{color:var(--paper)}
   <div class="prem" id="premium">
     <div class="wrap prem-grid">
       <div class="prem-txt rv">
-        <span class="ptape mono">[[Premium, thú cưng trên màn hình||Premium, a pet for your desktop]]</span>
+        <span class="ptape mono">[[Miễn phí, thú cưng trên màn hình||Free, a pet for your desktop]]</span>
         <h3 class="d">[[Bạn gõ phím,<br><em class="serif">mèo gõ theo.</em>||You type,<br><em class="serif">the cat types too.</em>]]</h3>
         <p>[[Mới trong {{version}}: một chú mèo ngồi sau bàn phím tí hon ở góc màn hình. Bạn bấm phím nào, chân nó bấm đúng phím đó. Xoa đầu là nó híp mắt, nhạc lên là nó nhún, ngừng gõ một lúc là nó cuộn tròn ngủ.||New in {{version}}: a cat behind a tiny keyboard in the corner of your screen. Press a key and its paw presses the same one. Pat its head and it melts, play music and it bobs along, stop typing for a while and it curls up for a nap.]]</p>
         <div class="ctas">
           <a class="btn btn-ink" href="{{dmg}}"><svg class="apple" aria-hidden="true"><use href="#apple"/></svg>[[Tải Roost||Download Roost]]</a>
-          <a class="btn" href="#faq">[[Premium là gì?||What's Premium?]]</a>
         </div>
-        <p class="pfine mono">[[Mở bằng key Premium / kiểm tra ngay trên máy / 8 bộ lông||Unlocked with a Premium key / checked on your Mac / 8 coats]]</p>
+        <p class="pfine mono">[[Miễn phí cho mọi người / chạy ngay trên máy / 8 bộ lông||Free for everyone / runs on your Mac / 8 coats]]</p>
       </div>
       <div class="desk rv">
         <span class="note serif" aria-hidden="true"><span class="note-k">[[Gõ thử vài phím xem||Go on, type something]]</span><span class="note-t">[[Chạm vào mèo xem||Tap the cat]]</span></span>
         <div class="board2">
-          <img id="cat" loading="lazy" src="{{root}}assets/shots/pet/ginger-tabby-still.webp" width="720" height="662" alt="[[Mèo Premium sau bàn phím tí hon, vẽ bằng chính code của app||The Premium cat behind its tiny keyboard, drawn by the app's own code]]">
+          <img id="cat" loading="lazy" src="{{root}}assets/shots/pet/ginger-tabby-still.webp" width="720" height="662" alt="[[Mèo sau bàn phím tí hon, vẽ bằng chính code của app||The cat behind its tiny keyboard, drawn by the app's own code]]">
           <canvas id="catc" aria-hidden="true"></canvas>
           <button class="dtag mono" id="agent" type="button" hidden>✦ [[Xem AI agent làm việc||Watch an AI agent]]</button>
           <span class="kcount mono" aria-live="off">[[Phím đã gõ||Keys typed]] <b id="kc">0</b></span>
@@ -772,12 +771,11 @@ footer a:hover{color:var(--paper)}
       <p class="sub">[[Không thấy câu bạn cần? <a href="https://github.com/letoan1/notch-app/issues/new" style="border-bottom:2px solid var(--o)">Mở một issue</a> trên GitHub.||Can't find yours? <a href="https://github.com/letoan1/notch-app/issues/new" style="border-bottom:2px solid var(--o)">Open an issue</a> on GitHub.]]</p>
     </div>
     <div class="faq rv">
-      <details><summary>[[Roost có mất phí không?||Does Roost cost anything?]]</summary><p>[[Không. Roost miễn phí và mã nguồn mở theo giấy phép MIT.||No. Roost is free and open source under the MIT license.]]</p></details>
+      <details><summary>[[Roost có mất phí không?||Does Roost cost anything?]]</summary><p>[[Không. Roost miễn phí và mã nguồn mở theo giấy phép MIT, kể cả mèo trên bàn phím. Không có bản trả phí hay key mở khoá.||No. Roost is free and open source under the MIT license, the keyboard cat included. There is no paid tier and no unlock key.]]</p></details>
       <details><summary>[[Máy không có tai thỏ dùng được không?||Does it work without a notch?]]</summary><p>[[Được. Roost vẽ một notch ở giữa mép trên màn hình, hoặc bạn chọn kiểu viên nổi trong Cài đặt.||Yes. Roost draws a notch at the top center of the screen, or you can choose a floating pill in Settings.]]</p></details>
       <details><summary>[[Sao macOS cảnh báo khi mở lần đầu?||Why does macOS warn me on first launch?]]</summary><p>[[Roost chưa ký Developer ID và chưa notarize. Cài bằng Homebrew thì không gặp cảnh báo này. Nếu tải .dmg, vào System Settings › Privacy &amp; Security, bấm Open Anyway một lần.||Roost isn't signed with a Developer ID or notarized yet. Homebrew avoids the warning. With the .dmg, open System Settings › Privacy &amp; Security and click Open Anyway once.]]</p></details>
       <details><summary>[[Roost có dùng với Codex được không?||Does it work with Codex?]]</summary><p>[[Được. Vào Cài đặt › Claude Code › Codex CLI, chép đoạn hook vào ~/.codex/hooks.json, rồi chọn tin tưởng hook khi Codex hỏi.||Yes. Go to Settings › Claude Code › Codex CLI, copy the hook into ~/.codex/hooks.json, then trust it when Codex asks.]]</p></details>
       <details><summary>[[Tắt Roost thì Claude Code có bị treo không?||Will Claude Code hang if Roost is closed?]]</summary><p>[[Không. Hook trả về ngay mà không quyết định gì, Claude Code hỏi bạn trong terminal như bình thường.||No. The hook returns immediately without deciding anything, and Claude Code asks you in the terminal as usual.]]</p></details>
-      <details><summary>[[Premium là gì?||What is Premium?]]</summary><p>[[Premium mở thú cưng trên màn hình. Key được kiểm tra ngay trên máy, không gọi mạng. Mọi tính năng khác đều miễn phí.||Premium unlocks the desktop pet. The key is checked on your Mac without going online. Everything else is free.]]</p></details>
       <details><summary>[[Sao không có trên Mac App Store?||Why isn't it on the Mac App Store?]]</summary><p>[[Roost dùng API riêng của Apple để đọc bài đang phát và hiện trên màn hình khoá, điều App Store không cho phép.||Roost uses private Apple APIs to read what's playing and show it on the lock screen, which the App Store doesn't allow.]]</p></details>
       <details><summary>[[Roost có giao diện tiếng Anh không?||Is Roost available in English?]]</summary><p>[[Có. Chọn Tiếng Việt hoặc English trong Cài đặt.||Yes. Choose English or Tiếng Việt in Settings.]]</p></details>
     </div>
