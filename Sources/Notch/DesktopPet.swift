@@ -73,6 +73,8 @@ final class DesktopPet: ObservableObject {
     }
 
     enum Size: Int, CaseIterable {
+        case tiny = 50
+        case mini = 60
         case small = 75
         case standard = 100
         case large = 125

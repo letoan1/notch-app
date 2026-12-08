@@ -121,6 +121,10 @@ final class NotchModel: ObservableObject {
     var petWing: CGFloat { petShown ? notchSize.height : 0 }
     /// Cánh thú cưng chỉ thêm bên phải: dời khung sang phải nửa cánh để mép trái vẫn khớp notch.
     var shapeOffsetX: CGFloat { petWing / 2 }
+    /// Như shapeOffsetX, cộng độ lệch của hai cánh khi notch đang hiện cánh thu gọn.
+    func offsetX(skew: CGFloat) -> CGFloat {
+        shapeOffsetX + (card || minimal || welcomePending || peek != nil ? 0 : skew)
+    }
 
     func update(for screen: NSScreen) {
         let top = screen.safeAreaInsets.top

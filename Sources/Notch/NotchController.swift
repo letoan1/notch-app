@@ -718,8 +718,8 @@ final class NotchController {
         activateSlotUnderMouse()
         let mouse = NSEvent.mouseLocation
         // Cánh tính tối đa một lần mỗi tick, dùng chung cho thú cưng và vùng bắt.
-        var wing: CGFloat? = settings.showPet && !model.expanded ? wingLayout().width : nil
-        updatePetLook(mouse, wing: wing ?? 0)  // notch mở thì vị trí thú cưng không phụ thuộc cánh
+        var wing: WingLayout? = settings.showPet && !model.expanded ? wingLayout() : nil
+        updatePetLook(mouse, wing: wing ?? .none)  // notch mở thì vị trí thú cưng không phụ thuộc cánh
         updatePetMood()
         let questions = permissions.current?.questions ?? []
         let isQuestion = !questions.isEmpty
@@ -774,7 +774,8 @@ final class NotchController {
             layout()
             wing = nil  // slot đang hoạt động có thể đã đổi
         }
-        let size = model.shapeSize(wing: wing ?? wingLayout().width)
+        let wl = wing ?? wingLayout()
+        let size = model.shapeSize(wing: wl.width)
         let f = screen.frame
         // Đang kéo file thì nới vùng bắt rộng hơn cho dễ "ném" vào notch.
         let margin: (CGFloat, CGFloat) = fileDragActive && !model.expanded ? (40, 30) : (4, 4)
@@ -783,7 +784,7 @@ final class NotchController {
         let layoutStore = NotchLayoutStore.shared
         let orbL = model.expanded && !model.minimal ? layoutStore.orbInset(.left) : 0
         let orbR = model.expanded && !model.minimal ? layoutStore.orbInset(.right) : 0
-        let hot = NSRect(x: f.midX - size.width / 2 + model.shapeOffsetX - orbL, y: f.maxY - size.height - model.topGap,
+        let hot = NSRect(x: f.midX - size.width / 2 + model.offsetX(skew: wl.skew) - orbL, y: f.maxY - size.height - model.topGap,
                          width: size.width + orbL + orbR, height: size.height + model.topGap)
             .insetBy(dx: -margin.0, dy: -margin.1)
         lastHot = hot
@@ -1072,15 +1073,15 @@ final class NotchController {
     private var lastMoodAt: TimeInterval = 0
 
     /// Mắt nhìn theo con trỏ. Có `wing` (từ tick) thì tính lại vị trí thú cưng, không thì dùng vị trí đã nhớ.
-    private func updatePetLook(_ mouse: NSPoint, wing: CGFloat? = nil) {
+    private func updatePetLook(_ mouse: NSPoint, wing: WingLayout? = nil) {
         guard settings.showPet, active != nil else { return }
         if let wing {
             let f = screen.frame
             if model.expanded {
                 petX = f.midX + (NotchModel.expandedWidth / 2 - 95) * NotchModel.scale
             } else {
-                let w = model.shapeSize(wing: wing).width
-                petX = f.midX + model.shapeOffsetX + w / 2 - model.topRadius - model.petWing / 2
+                let w = model.shapeSize(wing: wing.width).width
+                petX = f.midX + model.offsetX(skew: wing.skew) + w / 2 - model.topRadius - model.petWing / 2
             }
         }
         guard let petX else { return }

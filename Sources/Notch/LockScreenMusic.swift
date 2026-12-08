@@ -74,6 +74,10 @@ final class LockScreenMusic: ObservableObject {
         })
         observers.append(center.addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.syncLock() }
+            // Lúc thông báo tới, CGSession có khi vẫn báo đang khoá: xét lại vài lần để khung nhạc không kẹt trên desktop.
+            for delay in [0.6, 2.0] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { MainActor.assumeIsolated { self?.syncLock() } }
+            }
         })
         // Màn hình tắt (ngủ) thì cất hẳn để dừng animation; sáng lại thì hiện lại nếu vẫn đang khoá.
         let ws = NSWorkspace.shared.notificationCenter
