@@ -158,7 +158,7 @@ struct NotchRootView: View {
         // "Nuốt" file vừa bay tới: phình nhẹ rồi nảy về.
         .scaleEffect(model.gulp ? 1.04 : 1, anchor: .top)
         .animation(.spring(response: 0.22, dampingFraction: 0.45), value: model.gulp)
-        .offset(x: model.shapeOffsetX, y: model.topGap)
+        .offset(x: model.offsetX(skew: wings.skew), y: model.topGap)
         .animation(spring, value: settings.showPet)
         .animation(spring, value: settings.expandedSize)
         .animation(model.expanded ? .spring(response: 0.46, dampingFraction: 0.72)

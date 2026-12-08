@@ -157,7 +157,8 @@ final class SettingsWindowController {
         win.titlebarAppearsTransparent = true
         win.titleVisibility = .hidden
         win.title = L("Cài đặt Roost", "Roost Settings")
-        win.isMovableByWindowBackground = true
+        // Không kéo cửa sổ từ nền: kéo nút trong Bố cục notch sẽ bị cửa sổ giành mất. Kéo bằng thanh trên cùng.
+        win.isMovableByWindowBackground = false
         // Toolbar rỗng kiểu unified: thanh tiêu đề cao 52 pt, 3 nút cửa sổ hạ xuống nằm gọn trong thẻ thanh bên,
         // ngang hàng tiêu đề trang. Tự đúng khi đổi cỡ, toàn màn hình và chế độ tối.
         let bar = NSToolbar(identifier: "roost.settings")

@@ -1,0 +1,14 @@
+{
+  "vi": [
+    "Kéo nút trong Cài đặt › Giao diện › Bố cục notch không còn kéo theo cả cửa sổ.",
+    "Cánh notch bên nào để trống thì không chiếm chỗ nữa, không che chữ trên thanh menu.",
+    "Khung nhạc màn hình khoá không còn kẹt lại trên màn hình sau khi mở khoá.",
+    "Mèo trên bàn phím có thêm cỡ 50% và 60%."
+  ],
+  "en": [
+    "Dragging buttons in Settings › Appearance › Notch layout no longer drags the whole window.",
+    "An empty notch wing no longer takes up space or covers menu bar items.",
+    "The lock screen player no longer stays on screen after you unlock.",
+    "The keyboard cat gets 50% and 60% sizes."
+  ]
+}
