@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <Company>Roost</Company>
+    <Product>Roost</Product>
+    <!-- Phiên bản bản Windows, tách khỏi CFBundleShortVersionString của bản macOS. -->
+    <Version>0.0.1</Version>
+  </PropertyGroup>
+</Project>

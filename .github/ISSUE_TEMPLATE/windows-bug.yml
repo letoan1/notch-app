@@ -1,0 +1,41 @@
+name: Lỗi bản Windows / Windows bug
+description: Báo lỗi Roost trên Windows (bản thử)
+labels: ["windows"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cảm ơn bạn thử Roost trên Windows. Bấm **Gửi báo lỗi** trong notch: Roost lưu một file `roost-report-....zip` ra Desktop (log, phiên bản Windows, tỉ lệ màn hình, ảnh chụp notch; không có mật khẩu hay token). Kéo file đó vào ô bên dưới.
+        Thanks for trying Roost on Windows. Click **Report a bug** in the notch, then drag the `roost-report-....zip` from your Desktop below.
+  - type: textarea
+    id: what
+    attributes:
+      label: Chuyện gì xảy ra? / What happened?
+      description: Bạn làm gì, chờ thấy gì, thấy gì thay vào đó.
+    validations:
+      required: true
+  - type: dropdown
+    id: style
+    attributes:
+      label: Kiểu / Style
+      options: ["Notch", "Đảo / Island", "Cả hai / Both"]
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Kiểm tra nhanh / Quick checks
+      options:
+        - label: Hover vào notch thì mở ra, rời chuột thì thu lại / Hover opens, leaving closes
+        - label: Bấm được các ô ngay dưới notch khi notch thu gọn / Things right below the collapsed notch are clickable
+        - label: Notch không lấy mất focus của cửa sổ đang gõ / The notch doesn't steal focus
+        - label: Không hiện trên Alt+Tab và thanh taskbar / Not shown in Alt+Tab or the taskbar
+        - label: Animation mở / đóng mượt / Open and close animation is smooth
+  - type: textarea
+    id: perf
+    attributes:
+      label: Kết quả perf-check.ps1 (nếu chạy) / perf-check.ps1 output
+      render: text
+  - type: textarea
+    id: report
+    attributes:
+      label: Gói báo lỗi / Bug report zip
+      description: Kéo file roost-report-....zip vào đây.

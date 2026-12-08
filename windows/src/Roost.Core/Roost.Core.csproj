@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Lõi không phụ thuộc Windows: chạy và test được trên mọi nền tảng (cả Mac). -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Roost.Core</RootNamespace>
+  </PropertyGroup>
+</Project>
