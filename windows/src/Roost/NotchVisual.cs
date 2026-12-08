@@ -23,11 +23,14 @@ internal sealed class NotchVisual
     private readonly CompositionSpriteShape _sprite;
     private readonly CompositionPathGeometry _geometry;
     private readonly DropShadow _shadow;
+    private readonly bool _shadowEnabled;
     private readonly CompositionEasingFunction _easing;
 
     /// <param name="debugFill">Tô màu cam thay vì đen để thấy hình có được vẽ không (cờ --debug-shape).</param>
-    public NotchVisual(UIElement host, bool debugFill = false)
+    /// <param name="shadow">Chỉ bật khi cửa sổ trong suốt thật; cắt vùng thì bóng không lộ ra ngoài mà còn loang thành dải mờ ở mép trên.</param>
+    public NotchVisual(UIElement host, bool debugFill = false, bool shadow = false)
     {
+        _shadowEnabled = shadow;
         _compositor = ElementCompositionPreview.GetElementVisual(host).Compositor;
         _geometry = _compositor.CreatePathGeometry();
         _sprite = _compositor.CreateSpriteShape(_geometry);
@@ -58,9 +61,9 @@ internal sealed class NotchVisual
         {
             Log.Error("Không dựng được đường notch", e);
         }
-        // Chỉ đảo có bóng; notch dính mép trên thì gỡ hẳn bóng (bóng mờ 16 có thể loang vào mép trên).
+        // Chỉ đảo có bóng, và chỉ khi không cắt vùng: bóng mờ 16 loang thành dải ~12 px ở mép trên hình.
         _shadow.Opacity = 0.35f;
-        _layer.Shadow = style == NotchStyle.Island ? _shadow : null;
+        _layer.Shadow = _shadowEnabled && style == NotchStyle.Island ? _shadow : null;
         Log.Info($"Hình notch: kiểu {style}, cửa sổ {windowWidth}x{windowHeight}, khung {frame.ShapeWidth}x{frame.ShapeHeight}");
     }
 

@@ -57,7 +57,7 @@ public sealed partial class NotchWindow : Window
         Native.MakeOverlay(_hwnd);
         _scale = Native.ScaleFor(_hwnd);
 
-        _visual = new NotchVisual(ShapeHost, debugShape);
+        _visual = new NotchVisual(ShapeHost, debugShape, shadow: !regionShape);
         _cardVisual = ElementCompositionPreview.GetElementVisual(Card);
         _compositor = _cardVisual.Compositor;
         _cardVisual.Opacity = _expanded ? 1 : 0;
