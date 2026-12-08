@@ -50,6 +50,11 @@ jobs:
           -r ${{ matrix.rid }} -p:Platform=${{ matrix.platform }}
           -o out/Roost-${{ matrix.rid }}
 
+      - name: Package versions
+        # In bản NuGet thật đã dùng, để khoá cứng thay cho dạng 1.6.* trong Roost.csproj.
+        shell: pwsh
+        run: dotnet list windows/src/Roost/Roost.csproj package --include-transitive | Select-String -Pattern "WindowsAppSDK|Win2D|WinUIEx|SDK.BuildTools|Drawing.Common"
+
       - name: Zip
         shell: pwsh
         run: Compress-Archive -Path out/Roost-${{ matrix.rid }}/* -DestinationPath out/Roost-${{ matrix.rid }}.zip

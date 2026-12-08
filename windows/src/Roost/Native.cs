@@ -10,8 +10,6 @@ internal static partial class Native
     private const long WS_EX_NOACTIVATE = 0x08000000;
     private const long WS_EX_APPWINDOW = 0x00040000;
 
-    private const int DWMWA_NCRENDERING_POLICY = 2;
-    private const int DWMNCRP_DISABLED = 1;
     private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;   // Windows 11
     private const int DWMWCP_DONOTROUND = 1;
     private const int DWMWA_BORDER_COLOR = 34;               // Windows 11
@@ -40,14 +38,40 @@ internal static partial class Native
     [LibraryImport("dwmapi.dll", EntryPoint = "DwmSetWindowAttribute")]
     private static partial int DwmSetWindowAttributeUInt(nint hwnd, int attr, ref uint value, int size);
 
+    private const uint DWM_BB_ENABLE = 0x1;
+    private const uint DWM_BB_BLURREGION = 0x2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DwmBlurBehind
+    {
+        public uint Flags;
+        public int Enable;
+        public nint RgnBlur;
+        public int TransitionOnMaximized;
+    }
+
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmEnableBlurBehindWindow(nint hwnd, ref DwmBlurBehind blur);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial nint CreateRectRgn(int left, int top, int right, int bottom);
+
+    [LibraryImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DeleteObject(nint obj);
+
     public static void MakeOverlay(nint hwnd)
     {
         var ex = (long)GetWindowLongPtr(hwnd, GWL_EXSTYLE);
         ex = (ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) & ~WS_EX_APPWINDOW;
         SetWindowLongPtr(hwnd, GWL_EXSTYLE, (nint)ex);
 
-        var policy = DWMNCRP_DISABLED;
-        DwmSetWindowAttribute(hwnd, DWMWA_NCRENDERING_POLICY, ref policy, sizeof(int));
+        // Không tắt DWMWA_NCRENDERING_POLICY: tắt thì Windows tự vẽ khung (viền sáng) và nền hết trong suốt.
+        // Blur-behind với vùng rỗng: DWM ghép cửa sổ theo alpha từng pixel (WinUIEx cũng làm vậy; gọi lại cho chắc).
+        var region = CreateRectRgn(-2, -2, -1, -1);
+        var bb = new DwmBlurBehind { Flags = DWM_BB_ENABLE | DWM_BB_BLURREGION, Enable = 1, RgnBlur = region };
+        DwmEnableBlurBehindWindow(hwnd, ref bb);
+        DeleteObject(region);
         // Hai thuộc tính dưới chỉ có trên Windows 11; Windows 10 trả lỗi và bỏ qua.
         var corner = DWMWCP_DONOTROUND;
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
