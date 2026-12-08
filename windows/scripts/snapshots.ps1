@@ -29,10 +29,8 @@ $cases = @(
     @{ Name = "notch-expanded";   Args = @("--style", "notch", "--expanded") },
     @{ Name = "island-collapsed"; Args = @("--style", "island") },
     @{ Name = "island-expanded";  Args = @("--style", "island", "--expanded") },
-    # Dự phòng: cắt cửa sổ theo hình (SetWindowRgn), không cần DWM ghép theo alpha.
-    @{ Name = "notch-collapsed-region";  Args = @("--style", "notch", "--shape", "region") },
-    @{ Name = "notch-expanded-region";   Args = @("--style", "notch", "--expanded", "--shape", "region") },
-    @{ Name = "island-expanded-region";  Args = @("--style", "island", "--expanded", "--shape", "region") }
+    # Thử nghiệm: chỉ nền trong suốt theo alpha, không cắt vùng.
+    @{ Name = "notch-expanded-alpha";    Args = @("--style", "notch", "--expanded", "--shape", "alpha") }
 )
 
 foreach ($lang in @("vi", "en")) {

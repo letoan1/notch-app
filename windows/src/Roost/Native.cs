@@ -60,8 +60,23 @@ internal static partial class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool DeleteObject(nint obj);
 
+    private const int GWL_STYLE = -16;
+    private const long WS_POPUP = 0x80000000;
+    private const long WS_FRAME_BITS = 0x00C00000 /* CAPTION */ | 0x00040000 /* THICKFRAME */ |
+                                       0x00080000 /* SYSMENU */ | 0x00800000 /* BORDER */ | 0x00400000 /* DLGFRAME */;
+    private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10, SWP_FRAMECHANGED = 0x20;
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowPos(nint hwnd, nint after, int x, int y, int cx, int cy, uint flags);
+
     public static void MakeOverlay(nint hwnd)
     {
+        // Popup không khung: bỏ hẳn caption / viền co giãn (để lại đường sáng 1 px ở mép trên).
+        var style = (long)GetWindowLongPtr(hwnd, GWL_STYLE);
+        SetWindowLongPtr(hwnd, GWL_STYLE, (nint)((style & ~WS_FRAME_BITS) | WS_POPUP));
+        SetWindowPos(hwnd, 0, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+
         var ex = (long)GetWindowLongPtr(hwnd, GWL_EXSTYLE);
         ex = (ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) & ~WS_EX_APPWINDOW;
         SetWindowLongPtr(hwnd, GWL_EXSTYLE, (nint)ex);
@@ -124,7 +139,8 @@ internal static partial class Native
                 "EnableTransparency", null);
         }
         catch (Exception) { }
-        return $"exstyle=0x{ex:X} layered={(ex & WS_EX_LAYERED) != 0} noredirect={(ex & WS_EX_NOREDIRECTIONBITMAP) != 0} " +
+        var st = (long)GetWindowLongPtr(hwnd, GWL_STYLE);
+        return $"style=0x{st:X} exstyle=0x{ex:X} layered={(ex & WS_EX_LAYERED) != 0} noredirect={(ex & WS_EX_NOREDIRECTIONBITMAP) != 0} " +
                $"dwm={composed} transparencySetting={transparency ?? "?"} remote={GetSystemMetrics(SM_REMOTESESSION) != 0} {LastOverlayResult}";
     }
 

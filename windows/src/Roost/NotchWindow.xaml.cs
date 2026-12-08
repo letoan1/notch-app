@@ -33,7 +33,7 @@ public sealed partial class NotchWindow : Window
     private bool _expanded;
     private double _scale;
 
-    public NotchWindow(NotchStyle style, bool pinnedOpen, bool regionShape = false)
+    public NotchWindow(NotchStyle style, bool pinnedOpen, bool regionShape = true)
     {
         InitializeComponent();
         _style = style;
@@ -43,7 +43,7 @@ public sealed partial class NotchWindow : Window
         _hwnd = WindowNative.GetWindowHandle(this);
 
         Title = "Roost";
-        ExtendsContentIntoTitleBar = true;
+        // Không ExtendsContentIntoTitleBar: cửa sổ không có thanh tiêu đề, cờ này làm Windows 11 vẽ dải sáng ở mép trên.
         SystemBackdrop = new WinUIEx.TransparentTintBackdrop();
         AppWindow.IsShownInSwitchers = false;
         if (AppWindow.Presenter is OverlappedPresenter p)
@@ -167,7 +167,11 @@ public sealed partial class NotchWindow : Window
         IslandStyleItem.IsChecked = _style == NotchStyle.Island;
     }
 
-    /// <summary>Chế độ cắt vùng: cửa sổ chỉ còn đúng hình notch (mép không khử răng cưa, đảo không có bóng).</summary>
+    /// <summary>
+    /// Cắt cửa sổ đúng hình notch (mặc định). WinUI 3 không cho nền ghép theo alpha (CI ra khối đen dù DWM báo ổn),
+    /// nên dùng region: chạy cả khi Windows tắt hiệu ứng trong suốt, ngoài hình bấm xuyên được.
+    /// Đánh đổi: mép không khử răng cưa, đảo không có bóng đổ.
+    /// </summary>
     private void ApplyRegion(NotchFrame f)
     {
         if (!_regionShape) return;

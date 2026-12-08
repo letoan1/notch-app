@@ -53,6 +53,7 @@ Will choose C# .NET 8 (LTS) + WinUI 3 because:
 - Cài đặt có sẵn Mica / Fluent, nhìn như app gốc Windows 11.
 - API hệ thống gọi trực tiếp: `Windows.Media.Control` (GSMTC) cho nhạc, Core Audio qua NAudio, `Windows.System.Power`, DPAPI, Named Pipe, mDNS.
 - Rủi ro: cửa sổ trong suốt, không viền, bấm xuyên qua chỗ trống phải can thiệp Win32 (`WS_EX_LAYERED`, DWM) + backdrop trong suốt (WinUIEx). Làm thử ngay ở Phase 0; không đạt thì riêng cửa sổ notch dùng WPF (`AllowsTransparency`), Cài đặt vẫn WinUI 3.
+- Kết quả Phase 0 (CI, 2026-12-08): nền trong suốt theo alpha của WinUI 3 ra khối đen dù DWM, cài đặt trong suốt và blur-behind đều báo ổn. Cắt vùng bằng `SetWindowRgn` (cửa sổ `WS_POPUP`) cho đúng hình notch / đảo, bấm xuyên được ngoài hình, nên đặt làm mặc định. Đánh đổi: mép không khử răng cưa, đảo chưa có bóng đổ. Tìm cách khử răng cưa ở Phase 1.
 - Không build được trên Mac (trình biên dịch XAML chỉ chạy trên Windows): build hoàn toàn trên GitHub Actions (xem quyết định 7).
 - Đã cân nhắc:
   - WPF: an toàn, build được từ Mac, nhưng animation chạy trên UI thread, không có Mica.

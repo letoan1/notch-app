@@ -8,10 +8,10 @@ namespace Roost;
 ///   --expanded             mở sẵn, ghim, không đóng khi rời chuột
 ///   --lang vi|en           ngôn ngữ (không ghi vào cài đặt)
 ///   --quit-after GIÂY      tự thoát (CI)
-///   --shape region         cắt cửa sổ theo hình notch (dự phòng khi nền không trong suốt được)
+///   --shape alpha          chỉ dùng nền trong suốt theo alpha, không cắt vùng (thử nghiệm; WinUI 3 hiện ra khối đen)
 /// </summary>
 public sealed record LaunchOptions(NotchStyle? Style, bool Expanded, AppLanguage? Language, int QuitAfterSeconds,
-                                   bool RegionShape = false)
+                                   bool RegionShape = true)
 {
     public static LaunchOptions Parse(IReadOnlyList<string> args)
     {
@@ -19,7 +19,7 @@ public sealed record LaunchOptions(NotchStyle? Style, bool Expanded, AppLanguage
         AppLanguage? lang = null;
         var expanded = false;
         var quitAfter = 0;
-        var region = false;
+        var region = true;
         for (var i = 0; i < args.Count; i++)
         {
             var next = i + 1 < args.Count ? args[i + 1] : "";
@@ -32,7 +32,7 @@ public sealed record LaunchOptions(NotchStyle? Style, bool Expanded, AppLanguage
                 case "--lang":
                     lang = next == "vi" ? AppLanguage.Vietnamese : AppLanguage.English; i++; break;
                 case "--shape":
-                    region = next == "region"; i++; break;
+                    region = next != "alpha"; i++; break;
                 case "--quit-after":
                     int.TryParse(next, out quitAfter); i++; break;
             }
