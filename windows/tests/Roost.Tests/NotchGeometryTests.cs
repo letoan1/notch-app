@@ -101,6 +101,29 @@ public class NotchGeometryTests
         Assert.Equal(22, NotchGeometry.BottomRadius(NotchStyle.Island, card: true));
     }
 
+    [Theory]
+    [InlineData(NotchStyle.Notch)]
+    [InlineData(NotchStyle.Island)]
+    public void FlattenKeepsEndpointsAndBounds(NotchStyle style)
+    {
+        var f = NotchGeometry.Frame(style, expanded: false);
+        var segs = NotchGeometry.Build(style, f);
+        var flat = NotchGeometry.Flatten(segs, steps: 6);
+        var curves = segs.Count(s => s is QuadTo or CubicTo);
+        var lines = segs.Count(s => s is MoveTo or LineTo);
+        Assert.Equal(lines + curves * 6, flat.Count);
+
+        // Điểm cuối của từng đoạn phải có trong đa giác.
+        foreach (var s in segs)
+        {
+            var end = s switch { MoveTo m => m.P, LineTo l => l.P, QuadTo q => q.P, CubicTo c => c.P, _ => (Pt?)null };
+            if (end is { } e) Assert.Contains(flat, p => Math.Abs(p.X - e.X) < 0.01 && Math.Abs(p.Y - e.Y) < 0.01);
+        }
+        // Bézier nằm trong bao lồi của điểm điều khiển: không vượt khung.
+        Assert.All(flat, p => Assert.InRange(p.X, -f.ShapeWidth / 2 - 0.01f, f.ShapeWidth / 2 + 0.01f));
+        Assert.All(flat, p => Assert.InRange(p.Y, -0.01f, f.ShapeHeight + 0.01f));
+    }
+
     [Fact]
     public void TinyNotchDoesNotProduceInvertedCurves()
     {

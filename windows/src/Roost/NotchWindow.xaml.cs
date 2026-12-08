@@ -5,6 +5,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Roost.Core;
 using Windows.Graphics;
 using WinRT.Interop;
@@ -24,17 +25,20 @@ public sealed partial class NotchWindow : Window
     private readonly Visual _cardVisual;
     private readonly Compositor _compositor;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _collapseTimer;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _bannerTimer;
     private readonly bool _pinned;
+    private readonly bool _regionShape;
 
     private NotchStyle _style;
     private bool _expanded;
     private double _scale;
 
-    public NotchWindow(NotchStyle style, bool pinnedOpen)
+    public NotchWindow(NotchStyle style, bool pinnedOpen, bool regionShape = false)
     {
         InitializeComponent();
         _style = style;
         _pinned = pinnedOpen;
+        _regionShape = regionShape;
         _expanded = pinnedOpen;
         _hwnd = WindowNative.GetWindowHandle(this);
 
@@ -64,12 +68,20 @@ public sealed partial class NotchWindow : Window
         _collapseTimer.IsRepeating = false;
         _collapseTimer.Tick += (_, _) => Collapse();
 
+        // Bản thử: kết quả hiện ~1,6 giây rồi thẻ giả quay về chờ (bản Mac: thẻ rời đi).
+        _bannerTimer = DispatcherQueue.CreateTimer();
+        _bannerTimer.Interval = TimeSpan.FromMilliseconds(1600);
+        _bannerTimer.IsRepeating = false;
+        _bannerTimer.Tick += (_, _) => ShowWaiting();
+
         Root.PointerMoved += (_, _) => _collapseTimer.Stop();
         Root.Loaded += (_, _) => Root.XamlRoot.Changed += OnXamlRootChanged;
 
         ApplyTexts();
         ApplyStyle();
-        Log.Info($"Notch sẵn sàng: kiểu {_style}, tỉ lệ {_scale:0.##}, ghim mở {_pinned}");
+        Log.Info($"Notch sẵn sàng: kiểu {_style}, tỉ lệ {_scale:0.##}, ghim mở {_pinned}, cắt vùng {_regionShape}");
+        Log.Info("Cửa sổ: " + Native.Diagnose(_hwnd));
+        Activated += (_, _) => Log.Info("Sau khi hiện: " + Native.Diagnose(_hwnd));
     }
 
     // MARK: hover
@@ -93,6 +105,7 @@ public sealed partial class NotchWindow : Window
         var target = NotchGeometry.Frame(_style, expanded: true);
         // Phóng cửa sổ trước (phần thêm trong suốt), rồi để compositor nội suy hình.
         Place(target);
+        ApplyRegion(target);
         _visual.Resize(target.WindowWidth, target.WindowHeight, target);
         _visual.Animate(_style, target);
         FadeCard(1, delayMs: 110);
@@ -105,13 +118,14 @@ public sealed partial class NotchWindow : Window
         _expanded = false;
         Card.IsHitTestVisible = false;
         FadeCard(0, delayMs: 0);
-        ResultText.Text = "";
+        ShowWaiting();
         var target = NotchGeometry.Frame(_style, expanded: false);
         _visual.Animate(_style, target, onDone: () => DispatcherQueue.TryEnqueue(() =>
         {
             // Rê chuột vào lại giữa chừng thì giữ cửa sổ lớn.
             if (_expanded) return;
             Place(target);
+            ApplyRegion(target);
             _visual.Resize(target.WindowWidth, target.WindowHeight, target);
         }));
     }
@@ -140,15 +154,30 @@ public sealed partial class NotchWindow : Window
     {
         var f = NotchGeometry.Frame(_style, _expanded);
         Place(f);
+        ApplyRegion(f);
         _visual.Set(_style, f, f.WindowWidth, f.WindowHeight);
 
+        // Thân notch / đảo không gồm hai tai; lề 20 nằm trong thẻ (như PermissionCard bản Mac).
         var open = NotchGeometry.Frame(_style, expanded: true);
-        Card.Width = open.ShapeWidth - 56;
-        Card.Height = NotchGeometry.ExpandedBodyHeight - 16;
-        Card.Margin = new Thickness(0, open.ShapeTop + NotchGeometry.CollapsedHeight + 4, 0, 0);
+        Card.Width = open.ShapeWidth - open.TopRadius * 2;
+        Card.Height = NotchGeometry.ExpandedBodyHeight;
+        Card.Margin = new Thickness(0, open.ShapeTop + NotchGeometry.CollapsedHeight, 0, 0);
 
-        NotchStyleButton.Opacity = _style == NotchStyle.Notch ? 1 : 0.55;
-        IslandStyleButton.Opacity = _style == NotchStyle.Island ? 1 : 0.55;
+        NotchStyleItem.IsChecked = _style == NotchStyle.Notch;
+        IslandStyleItem.IsChecked = _style == NotchStyle.Island;
+    }
+
+    /// <summary>Chế độ cắt vùng: cửa sổ chỉ còn đúng hình notch (mép không khử răng cưa, đảo không có bóng).</summary>
+    private void ApplyRegion(NotchFrame f)
+    {
+        if (!_regionShape) return;
+        var flat = NotchGeometry.Flatten(NotchGeometry.Build(_style, f), steps: 10);
+        var poly = flat.Select(p => new Native.PointInt
+        {
+            X = (int)Math.Round((p.X + f.WindowWidth / 2) * _scale),
+            Y = (int)Math.Round((p.Y + f.ShapeTop) * _scale),
+        }).ToArray();
+        Native.SetRegion(_hwnd, poly);
     }
 
     private void SetStyle(NotchStyle style)
@@ -171,27 +200,64 @@ public sealed partial class NotchWindow : Window
 
     // MARK: thẻ xin quyền giả
 
+    /// <summary>Chuỗi giống hệt bản Mac (PermissionCenter.kindTitle, CountdownBadge, ScopeLine, AllowScope.whereText).</summary>
     private void ApplyTexts()
     {
-        HeaderText.Text = L("Claude Code xin chạy lệnh", "Claude Code wants to run a command");
-        CommandText.Text = "npm test -- --watch=false";
+        TitleText.Text = L("Claude muốn chạy lệnh", "Claude wants to run a command");
+        CountdownText.Text = L("còn 94 giây", "94s left");
+        SessionText.Text = L("Thêm bản Windows", "Add the Windows port");
+        DetailText.Text = L("Chạy bộ test trước khi commit", "Run the tests before committing");
+        ScopeLead.Text = L("Luôn cho phép: ", "Always allow: ");
+        ScopeWhere.Text = L(", lưu vào .claude/settings.local.json của notch-app",
+                            ", saved to notch-app/.claude/settings.local.json");
+        HostText.Text = L("Mở Windows Terminal", "Open Windows Terminal");
+        DetailButton.Content = L("Chi tiết", "Details");
         DenyButton.Content = L("Từ chối", "Deny");
         AlwaysButton.Content = L("Luôn cho phép", "Always allow");
         AllowButton.Content = L("Cho phép", "Allow");
-        NotchStyleButton.Content = "Notch";
-        IslandStyleButton.Content = L("Đảo", "Island");
-        ReportButton.Content = L("Gửi báo lỗi", "Report a bug");
-        QuitButton.Content = L("Thoát", "Quit");
+
+        NotchStyleItem.Text = L("Kiểu notch", "Notch style");
+        IslandStyleItem.Text = L("Kiểu đảo (Dynamic Island)", "Island style (Dynamic Island)");
+        ReportItem.Text = L("Gửi báo lỗi", "Report a bug");
+        QuitItem.Text = L("Thoát Roost", "Quit Roost");
     }
 
-    private void OnAllow(object sender, RoutedEventArgs e) => FakeDecision(L("Đã cho phép", "Allowed"), "allow");
-    private void OnDeny(object sender, RoutedEventArgs e) => FakeDecision(L("Đã từ chối", "Denied"), "deny");
-    private void OnAlways(object sender, RoutedEventArgs e) => FakeDecision(L("Luôn cho phép lệnh này", "Always allowed"), "always");
+    private static readonly SolidColorBrush Green = new(Microsoft.UI.ColorHelper.FromArgb(255, 48, 209, 88));
+    private static readonly SolidColorBrush Red = new(Microsoft.UI.ColorHelper.FromArgb(255, 255, 107, 97));
+    private static readonly SolidColorBrush Muted = new(Microsoft.UI.ColorHelper.FromArgb(166, 255, 255, 255));
 
-    private void FakeDecision(string text, string kind)
+    private void OnAllow(object sender, RoutedEventArgs e) => FakeDecision("\uE73E", L("Đã cho phép", "Allowed"), Green, "allow");
+    private void OnDeny(object sender, RoutedEventArgs e) => FakeDecision("\uE711", L("Đã từ chối", "Denied"), Red, "deny");
+    private void OnAlways(object sender, RoutedEventArgs e) => FakeDecision("\uE73E", L("Đã luôn cho phép", "Always allowed"), Green, "always");
+    private void OnHost(object sender, RoutedEventArgs e) => Log.Info("Thẻ giả: mở app (chưa làm ở Phase 0)");
+    private void OnDetail(object sender, RoutedEventArgs e) => Log.Info("Thẻ giả: chi tiết (chưa làm ở Phase 0)");
+
+    private void FakeDecision(string glyph, string text, Brush color, string kind)
     {
-        ResultText.Text = text;
+        ShowBanner(glyph, text, color);
         Log.Info($"Thẻ giả: {kind}");
+    }
+
+    /// <summary>Như StateBanner bản Mac: kết quả thay chỗ hàng nút quyết định.</summary>
+    private void ShowBanner(string glyph, string text, Brush color)
+    {
+        StateIcon.Glyph = glyph;
+        StateIcon.Foreground = color;
+        StateText.Text = text;
+        StateText.Foreground = color;
+        DecisionButtons.Visibility = Visibility.Collapsed;
+        LeftButtons.Visibility = Visibility.Collapsed;
+        StateBanner.Visibility = Visibility.Visible;
+        _bannerTimer.Stop();
+        _bannerTimer.Start();
+    }
+
+    private void ShowWaiting()
+    {
+        _bannerTimer.Stop();
+        StateBanner.Visibility = Visibility.Collapsed;
+        DecisionButtons.Visibility = Visibility.Visible;
+        LeftButtons.Visibility = Visibility.Visible;
     }
 
     private void OnNotchStyle(object sender, RoutedEventArgs e) => SetStyle(NotchStyle.Notch);
@@ -220,7 +286,8 @@ public sealed partial class NotchWindow : Window
             var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             var zip = BugReport.Create(desktop, Log.Directory, info, CaptureNotch());
             Log.Info($"Đã tạo gói báo lỗi {Path.GetFileName(zip)}");
-            ResultText.Text = L("Đã lưu gói báo lỗi ra Desktop", "Bug report saved to Desktop");
+            Expand();
+            ShowBanner("\uE73E", L("Đã lưu gói báo lỗi ra Desktop", "Bug report saved to Desktop"), Muted);
             Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{zip}\"") { UseShellExecute = true });
             await Windows.System.Launcher.LaunchUriAsync(
                 new Uri("https://github.com/letoan1/notch-app/issues/new?template=windows-bug.yml"));
@@ -228,7 +295,7 @@ public sealed partial class NotchWindow : Window
         catch (Exception ex)
         {
             Log.Error("Tạo gói báo lỗi thất bại", ex);
-            ResultText.Text = L("Không tạo được gói báo lỗi", "Couldn't create the bug report");
+            ShowBanner("\uE783", L("Không tạo được gói báo lỗi", "Couldn't create the bug report"), Red);
         }
     }
 

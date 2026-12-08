@@ -70,13 +70,62 @@ internal static partial class Native
         // Blur-behind với vùng rỗng: DWM ghép cửa sổ theo alpha từng pixel (WinUIEx cũng làm vậy; gọi lại cho chắc).
         var region = CreateRectRgn(-2, -2, -1, -1);
         var bb = new DwmBlurBehind { Flags = DWM_BB_ENABLE | DWM_BB_BLURREGION, Enable = 1, RgnBlur = region };
-        DwmEnableBlurBehindWindow(hwnd, ref bb);
+        var hrBlur = DwmEnableBlurBehindWindow(hwnd, ref bb);
         DeleteObject(region);
         // Hai thuộc tính dưới chỉ có trên Windows 11; Windows 10 trả lỗi và bỏ qua.
         var corner = DWMWCP_DONOTROUND;
-        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
+        var hrCorner = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
         var border = DWMWA_COLOR_NONE;
-        DwmSetWindowAttributeUInt(hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(uint));
+        var hrBorder = DwmSetWindowAttributeUInt(hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(uint));
+        LastOverlayResult = $"blur=0x{hrBlur:X8} corner=0x{hrCorner:X8} border=0x{hrBorder:X8}";
+    }
+
+    public static string LastOverlayResult { get; private set; } = "";
+
+    // MARK: cắt vùng (dự phòng khi DWM không ghép theo alpha)
+
+    [LibraryImport("gdi32.dll")]
+    private static partial nint CreatePolygonRgn([In] PointInt[] points, int count, int fillMode);
+
+    [LibraryImport("user32.dll")]
+    private static partial int SetWindowRgn(nint hwnd, nint region, [MarshalAs(UnmanagedType.Bool)] bool redraw);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct PointInt { public int X, Y; }
+
+    /// <summary>Cắt cửa sổ theo đa giác (toạ độ pixel trong cửa sổ). Windows giữ region sau khi gán, không xoá.</summary>
+    public static void SetRegion(nint hwnd, PointInt[] polygon)
+    {
+        const int WINDING = 2;
+        var rgn = CreatePolygonRgn(polygon, polygon.Length, WINDING);
+        if (rgn != 0) SetWindowRgn(hwnd, rgn, true);
+    }
+
+    public static void ClearRegion(nint hwnd) => SetWindowRgn(hwnd, 0, true);
+
+    // MARK: chẩn đoán
+
+    private const int SM_REMOTESESSION = 0x1000;
+
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmIsCompositionEnabled([MarshalAs(UnmanagedType.Bool)] out bool enabled);
+
+    /// <summary>Một dòng cho log: kiểu cửa sổ, DWM, cài đặt trong suốt của Windows, phiên Remote Desktop.</summary>
+    public static string Diagnose(nint hwnd)
+    {
+        const long WS_EX_LAYERED = 0x00080000, WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
+        var ex = (long)GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+        DwmIsCompositionEnabled(out var composed);
+        object? transparency = null;
+        try
+        {
+            transparency = Microsoft.Win32.Registry.GetValue(
+                @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                "EnableTransparency", null);
+        }
+        catch (Exception) { }
+        return $"exstyle=0x{ex:X} layered={(ex & WS_EX_LAYERED) != 0} noredirect={(ex & WS_EX_NOREDIRECTIONBITMAP) != 0} " +
+               $"dwm={composed} transparencySetting={transparency ?? "?"} remote={GetSystemMetrics(SM_REMOTESESSION) != 0} {LastOverlayResult}";
     }
 
     public static double ScaleFor(nint hwnd)

@@ -58,6 +58,43 @@ public static class NotchGeometry
     public static IReadOnlyList<Seg> Build(NotchStyle style, NotchFrame f) =>
         Build(style, f.ShapeWidth, f.ShapeHeight, f.TopRadius, f.BottomRadius);
 
+    /// <summary>
+    /// Làm phẳng đường cong thành đa giác (cho SetWindowRgn ở chế độ cắt vùng). Mỗi đường cong chia `steps` đoạn.
+    /// </summary>
+    public static List<Pt> Flatten(IReadOnlyList<Seg> segs, int steps = 8)
+    {
+        var pts = new List<Pt>();
+        var cur = new Pt(0, 0);
+        foreach (var s in segs)
+        {
+            switch (s)
+            {
+                case MoveTo m: cur = m.P; pts.Add(cur); break;
+                case LineTo l: cur = l.P; pts.Add(cur); break;
+                case QuadTo q:
+                    for (var i = 1; i <= steps; i++)
+                    {
+                        float t = (float)i / steps, u = 1 - t;
+                        pts.Add(new Pt(u * u * cur.X + 2 * u * t * q.C.X + t * t * q.P.X,
+                                       u * u * cur.Y + 2 * u * t * q.C.Y + t * t * q.P.Y));
+                    }
+                    cur = q.P;
+                    break;
+                case CubicTo c:
+                    for (var i = 1; i <= steps; i++)
+                    {
+                        float t = (float)i / steps, u = 1 - t;
+                        float a = u * u * u, b = 3 * u * u * t, d = 3 * u * t * t, e = t * t * t;
+                        pts.Add(new Pt(a * cur.X + b * c.C1.X + d * c.C2.X + e * c.P.X,
+                                       a * cur.Y + b * c.C1.Y + d * c.C2.Y + e * c.P.Y));
+                    }
+                    cur = c.P;
+                    break;
+            }
+        }
+        return pts;
+    }
+
     /// <summary>Mép trên phẳng, hai góc lõm ("tai"), đáy bo tròn. Giống NotchShape.path (không pixel).</summary>
     private static IReadOnlyList<Seg> Notch(float w, float h, float t, float b)
     {

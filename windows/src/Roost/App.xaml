@@ -8,6 +8,57 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- Bảng màu thẻ Claude, như ClaudeInk bản Mac (Sources/Notch/ClaudeCardParts.swift). -->
+            <Color x:Key="ClaudeColor">#D97857</Color>
+            <SolidColorBrush x:Key="ClaudeBrush" Color="{StaticResource ClaudeColor}" />
+            <SolidColorBrush x:Key="ClaudeSoftBrush" Color="#2ED97857" />
+            <SolidColorBrush x:Key="InkPrimaryBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="InkBodyBrush" Color="#EBFFFFFF" />
+            <SolidColorBrush x:Key="InkSecondaryBrush" Color="#8CFFFFFF" />
+            <SolidColorBrush x:Key="InkBoxBrush" Color="#0FFFFFFF" />
+            <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+            <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas</FontFamily>
+
+            <!-- Nút viên thuốc, như PillButtonStyle bản Mac: chữ 12 đậm, đệm 12 x 5, nền capsule. -->
+            <Style x:Key="PillButton" TargetType="Button">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Padding" Value="12,4,12,5" />
+                <Setter Property="Background" Value="#1AFFFFFF" />
+                <Setter Property="Foreground" Value="#CCFFFFFF" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Pill" Background="{TemplateBinding Background}" CornerRadius="13"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  Foreground="{TemplateBinding Foreground}" />
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="Pill.Opacity" Value="0.88" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="Pill.Opacity" Value="0.7" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="Pill.Opacity" Value="0.4" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

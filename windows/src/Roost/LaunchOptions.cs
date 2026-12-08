@@ -8,8 +8,10 @@ namespace Roost;
 ///   --expanded             mở sẵn, ghim, không đóng khi rời chuột
 ///   --lang vi|en           ngôn ngữ (không ghi vào cài đặt)
 ///   --quit-after GIÂY      tự thoát (CI)
+///   --shape region         cắt cửa sổ theo hình notch (dự phòng khi nền không trong suốt được)
 /// </summary>
-public sealed record LaunchOptions(NotchStyle? Style, bool Expanded, AppLanguage? Language, int QuitAfterSeconds)
+public sealed record LaunchOptions(NotchStyle? Style, bool Expanded, AppLanguage? Language, int QuitAfterSeconds,
+                                   bool RegionShape = false)
 {
     public static LaunchOptions Parse(IReadOnlyList<string> args)
     {
@@ -17,6 +19,7 @@ public sealed record LaunchOptions(NotchStyle? Style, bool Expanded, AppLanguage
         AppLanguage? lang = null;
         var expanded = false;
         var quitAfter = 0;
+        var region = false;
         for (var i = 0; i < args.Count; i++)
         {
             var next = i + 1 < args.Count ? args[i + 1] : "";
@@ -28,10 +31,12 @@ public sealed record LaunchOptions(NotchStyle? Style, bool Expanded, AppLanguage
                     expanded = true; break;
                 case "--lang":
                     lang = next == "vi" ? AppLanguage.Vietnamese : AppLanguage.English; i++; break;
+                case "--shape":
+                    region = next == "region"; i++; break;
                 case "--quit-after":
                     int.TryParse(next, out quitAfter); i++; break;
             }
         }
-        return new LaunchOptions(style, expanded, lang, quitAfter);
+        return new LaunchOptions(style, expanded, lang, quitAfter, region);
     }
 }

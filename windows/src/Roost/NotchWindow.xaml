@@ -8,46 +8,137 @@
     <Grid x:Name="Root" Background="Transparent"
           PointerEntered="OnPointerEntered" PointerExited="OnPointerExited">
 
+        <!-- Chuột phải: đổi kiểu, báo lỗi, thoát (bản Mac để ở Cài đặt và menu chuột phải). -->
+        <Grid.ContextFlyout>
+            <MenuFlyout x:Name="NotchMenu" Placement="Bottom">
+                <RadioMenuFlyoutItem x:Name="NotchStyleItem" GroupName="style" Click="OnNotchStyle" />
+                <RadioMenuFlyoutItem x:Name="IslandStyleItem" GroupName="style" Click="OnIslandStyle" />
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem x:Name="ReportItem" Click="OnReport">
+                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xEBE8;" /></MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem x:Name="QuitItem" Click="OnQuit">
+                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7E8;" /></MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+            </MenuFlyout>
+        </Grid.ContextFlyout>
+
         <!-- Composition vẽ hình notch / đảo vào đây (NotchVisual). -->
         <Grid x:Name="ShapeHost" IsHitTestVisible="False" />
 
-        <!-- Thẻ xin quyền giả của bản thử Phase 0. -->
+        <!-- Thẻ xin quyền, theo PermissionCard.swift (giao diện Mặc định). Dữ liệu giả ở bản thử Phase 0. -->
         <Grid x:Name="Card" HorizontalAlignment="Center" VerticalAlignment="Top"
-              RowSpacing="6" IsHitTestVisible="False" RequestedTheme="Dark">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
+              IsHitTestVisible="False" RequestedTheme="Dark">
+            <Grid Margin="20,4,20,12" RowSpacing="6">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Ellipse Width="8" Height="8" Fill="#D97757" VerticalAlignment="Center" />
-                <TextBlock x:Name="HeaderText" FontSize="12" FontWeight="SemiBold" Foreground="#E6FFFFFF" />
-                <Border Background="#26FFFFFF" CornerRadius="6" Padding="6,1">
-                    <TextBlock Text="notch-app" FontSize="11" Foreground="#B3FFFFFF" />
+                <!-- Hàng tiêu đề: icon loại yêu cầu, tiêu đề, chip tên tool, đếm ngược. -->
+                <Grid ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE756;" FontFamily="{StaticResource IconFont}" FontSize="12"
+                              Foreground="{StaticResource ClaudeBrush}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="TitleText" Grid.Column="1" FontSize="12" FontWeight="SemiBold"
+                               Foreground="{StaticResource InkPrimaryBrush}" VerticalAlignment="Center" />
+                    <Border Grid.Column="2" Background="{StaticResource ClaudeSoftBrush}" CornerRadius="8"
+                            Padding="6,1,6,2" VerticalAlignment="Center">
+                        <TextBlock Text="Bash" FontSize="10" FontWeight="Bold" Foreground="{StaticResource ClaudeBrush}" />
+                    </Border>
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                        <Grid Width="11" Height="11">
+                            <Ellipse Stroke="#26FFFFFF" StrokeThickness="2" />
+                            <!-- Vòng còn lại ~78%: độ dài nét tính theo bội số độ dày (chu vi 9π / 2). -->
+                            <Ellipse Stroke="{StaticResource ClaudeBrush}" StrokeThickness="2"
+                                     StrokeDashArray="11,100" StrokeDashCap="Round"
+                                     RenderTransformOrigin="0.5,0.5">
+                                <Ellipse.RenderTransform><RotateTransform Angle="-90" /></Ellipse.RenderTransform>
+                            </Ellipse>
+                        </Grid>
+                        <TextBlock x:Name="CountdownText" FontSize="10" FontWeight="Medium"
+                                   Foreground="#80FFFFFF" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Nguồn gốc: thư mục project, phiên, app đang chạy Claude Code (OriginRow). -->
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <FontIcon Glyph="&#xE8B7;" FontFamily="{StaticResource IconFont}" FontSize="9"
+                                  Foreground="#D9D97857" VerticalAlignment="Center" />
+                        <TextBlock Text="notch-app" FontSize="10.5" FontWeight="SemiBold" Foreground="#D9FFFFFF" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <FontIcon Glyph="&#xE8BD;" FontFamily="{StaticResource IconFont}" FontSize="9"
+                                  Foreground="#D9D97857" VerticalAlignment="Center" />
+                        <TextBlock x:Name="SessionText" FontSize="10.5" Foreground="{StaticResource InkSecondaryBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <FontIcon Glyph="&#xE756;" FontFamily="{StaticResource IconFont}" FontSize="9.5"
+                                  Foreground="{StaticResource InkSecondaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="Windows Terminal" FontSize="10.5" Foreground="{StaticResource InkSecondaryBrush}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Lệnh + mục đích, nền trắng 6%, bo 7. -->
+                <Border Grid.Row="2" Background="{StaticResource InkBoxBrush}" CornerRadius="7" Padding="8,5">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="npm test -- --watch=false" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                                   Foreground="{StaticResource InkBodyBrush}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="DetailText" FontSize="10.5" Foreground="{StaticResource InkSecondaryBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
                 </Border>
-            </StackPanel>
 
-            <Border Grid.Row="1" Background="#1AFFFFFF" CornerRadius="8" Padding="10,6">
-                <TextBlock x:Name="CommandText" FontFamily="Cascadia Mono, Consolas" FontSize="12"
-                           Foreground="#F2FFFFFF" TextTrimming="CharacterEllipsis" />
-            </Border>
+                <!-- "Luôn cho phép" sẽ làm gì (ScopeLine). -->
+                <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="4">
+                    <FontIcon Glyph="&#xE823;" FontFamily="{StaticResource IconFont}" FontSize="9.5"
+                              Foreground="{StaticResource InkSecondaryBrush}" VerticalAlignment="Center" />
+                    <TextBlock FontSize="10" Foreground="{StaticResource InkSecondaryBrush}" TextTrimming="CharacterEllipsis">
+                        <Run x:Name="ScopeLead" /><Run Text="Bash(npm test:*)" FontFamily="{StaticResource MonoFont}" /><Run x:Name="ScopeWhere" />
+                    </TextBlock>
+                </StackPanel>
 
-            <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                <TextBlock x:Name="ResultText" FontSize="12" Foreground="#99FFFFFF" VerticalAlignment="Center" />
-                <Button x:Name="DenyButton" Click="OnDeny" CornerRadius="8" Padding="12,3" FontSize="12" />
-                <Button x:Name="AlwaysButton" Click="OnAlways" CornerRadius="8" Padding="12,3" FontSize="12" />
-                <Button x:Name="AllowButton" Click="OnAllow" CornerRadius="8" Padding="12,3" FontSize="12"
-                        Style="{StaticResource AccentButtonStyle}" />
-            </StackPanel>
-
-            <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Bottom">
-                <Button x:Name="NotchStyleButton" Click="OnNotchStyle" Padding="8,2" FontSize="11" CornerRadius="6" />
-                <Button x:Name="IslandStyleButton" Click="OnIslandStyle" Padding="8,2" FontSize="11" CornerRadius="6" />
-                <Button x:Name="ReportButton" Click="OnReport" Padding="8,2" FontSize="11" CornerRadius="6" />
-                <Button x:Name="QuitButton" Click="OnQuit" Padding="8,2" FontSize="11" CornerRadius="6" />
-            </StackPanel>
+                <!-- Nút: mở app, chi tiết | từ chối, luôn cho phép, cho phép (cam Claude). -->
+                <Grid Grid.Row="5">
+                    <StackPanel x:Name="LeftButtons" Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="HostButton" Style="{StaticResource PillButton}" Background="#14FFFFFF"
+                                Foreground="#A6FFFFFF" Click="OnHost">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <FontIcon Glyph="&#xE8A7;" FontFamily="{StaticResource IconFont}" FontSize="11" />
+                                <TextBlock x:Name="HostText" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="DetailButton" Style="{StaticResource PillButton}" Background="#14FFFFFF"
+                                Foreground="#A6FFFFFF" Click="OnDetail" />
+                    </StackPanel>
+                    <StackPanel x:Name="DecisionButtons" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button x:Name="DenyButton" Style="{StaticResource PillButton}" Background="#1AFFFFFF"
+                                Foreground="#CCFFFFFF" Click="OnDeny" />
+                        <Button x:Name="AlwaysButton" Style="{StaticResource PillButton}" Background="#1AFFFFFF"
+                                Foreground="{StaticResource InkPrimaryBrush}" Click="OnAlways" />
+                        <Button x:Name="AllowButton" Style="{StaticResource PillButton}" Background="{StaticResource ClaudeBrush}"
+                                Foreground="{StaticResource InkPrimaryBrush}" Click="OnAllow" />
+                    </StackPanel>
+                    <!-- Kết quả sau khi bấm (StateBanner), thay chỗ hàng nút quyết định. -->
+                    <StackPanel x:Name="StateBanner" Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right"
+                                VerticalAlignment="Center" Visibility="Collapsed">
+                        <FontIcon x:Name="StateIcon" FontFamily="{StaticResource IconFont}" FontSize="12" />
+                        <TextBlock x:Name="StateText" FontSize="12" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
         </Grid>
     </Grid>
 </Window>

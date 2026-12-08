@@ -28,7 +28,11 @@ $cases = @(
     @{ Name = "notch-collapsed";  Args = @("--style", "notch") },
     @{ Name = "notch-expanded";   Args = @("--style", "notch", "--expanded") },
     @{ Name = "island-collapsed"; Args = @("--style", "island") },
-    @{ Name = "island-expanded";  Args = @("--style", "island", "--expanded") }
+    @{ Name = "island-expanded";  Args = @("--style", "island", "--expanded") },
+    # Dự phòng: cắt cửa sổ theo hình (SetWindowRgn), không cần DWM ghép theo alpha.
+    @{ Name = "notch-collapsed-region";  Args = @("--style", "notch", "--shape", "region") },
+    @{ Name = "notch-expanded-region";   Args = @("--style", "notch", "--expanded", "--shape", "region") },
+    @{ Name = "island-expanded-region";  Args = @("--style", "island", "--expanded", "--shape", "region") }
 )
 
 foreach ($lang in @("vi", "en")) {
