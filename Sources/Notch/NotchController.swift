@@ -1147,6 +1147,7 @@ final class NotchController {
         SystemHUD.shared.start()
         PermissionWatch.shared.start()
         PRBaseWatch.shared.start()
+        ClaudeHookNudge.scheduleCheck()
         capsLock.start()
         inputSource.start()
         startPortal()

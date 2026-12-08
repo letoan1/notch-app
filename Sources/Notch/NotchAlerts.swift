@@ -60,13 +60,13 @@ final class AlertSettings: ObservableObject {
 
 /// Thẻ thông báo: notch thả xuống thành một thẻ rộng có icon, tiêu đề đậm và 1-2 dòng mô tả.
 struct NotchAlert: Equatable, Identifiable {
-    enum Kind: String { case lowBattery, batteryFull, networkLost, networkBack, awakeEnding, awakeOff, focusEnded, device, keyboardLock, permissionLost, automationDenied, moneyReceived, push, team, lookup, prBase }
+    enum Kind: String { case lowBattery, batteryFull, networkLost, networkBack, awakeEnding, awakeOff, focusEnded, device, keyboardLock, permissionLost, automationDenied, moneyReceived, push, team, lookup, prBase, claudeHook }
     enum Tone { case red, green, yellow, blue, neutral }
     enum Icon: Equatable {
         case battery(Double)
         case symbol(String)
     }
-    enum Action: Equatable { case none, batterySettings, networkSettings, extendAwake, unlockKeyboard, grantPermission, automationSettings, open(URL), claudeSession(String), openRai, openTeam, teamMessage(String?), reveal(URL), raiLookupMore, raiSettings, openRaiHome, openNotch, retargetPR(repo: String, number: Int, base: String) }
+    enum Action: Equatable { case none, batterySettings, networkSettings, extendAwake, unlockKeyboard, grantPermission, automationSettings, open(URL), claudeSession(String), openRai, openTeam, teamMessage(String?), reveal(URL), raiLookupMore, raiSettings, openRaiHome, openNotch, retargetPR(repo: String, number: Int, base: String), installClaudeHook, claudeSettings }
 
     /// Cập nhật thẻ đang hiện (cùng `key`) thì giữ id cũ để SwiftUI chỉ đổi nội dung, không thả lại.
     var id = UUID()
@@ -191,6 +191,12 @@ final class AlertCenter {
             openNotch?()
         case let .retargetPR(repo, number, base):
             PRBaseWatch.shared.retarget(repo: repo, number: number, to: base)
+        case .installClaudeHook:
+            ClaudeHookNudge.install()
+            hovering = false
+            return
+        case .claudeSettings:
+            SettingsWindowController.shared.show(pane: "claude")
         }
         hovering = false
         finish()
