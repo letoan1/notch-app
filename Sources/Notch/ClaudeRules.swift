@@ -400,6 +400,8 @@ enum ClaudeHookInstaller {
     /// Gỡ đúng các lệnh roost-hook khỏi ~/.claude/settings.json (trước khi xoá app). Sao lưu file cũ cạnh bên;
     /// nhóm nào chỉ còn rỗng thì bỏ nhóm, event rỗng thì bỏ event.
     static func uninstall() -> RemoveOutcome {
+        // Đã tự gỡ thì thôi nhắc cài lại (ClaudeHookNudge).
+        UserDefaults.standard.set(99, forKey: "claudeHookNudge.count")
         let fm = FileManager.default
         let url = file
         guard let original = fm.contents(atPath: url.path), !original.isEmpty else { return .notThere }

@@ -17,6 +17,8 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         return !d.bool(forKey: Self.doneKey) && d.object(forKey: "theme") == nil && d.object(forKey: "language") == nil
     }
 
+    var isOpen: Bool { window != nil }
+
     /// Lần đầu mở app thì hiện.
     func showIfNeeded() {
         let d = UserDefaults.standard
@@ -113,12 +115,20 @@ private struct OnboardingView: View {
     }
     """
 
+    static let hasClaudeCode = FileManager.default.fileExists(atPath: NSHomeDirectory() + "/.claude")
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 header
-                permissions
-                claude
+                // Máy có Claude Code: đưa mục hook lên đầu, đây là thứ đáng cài nhất.
+                if Self.hasClaudeCode {
+                    claude
+                    permissions
+                } else {
+                    permissions
+                    claude
+                }
                 appearance
                 faceUnlock
                 StatsSection()
@@ -210,6 +220,7 @@ private struct OnboardingView: View {
                         } label: {
                             Label(L("Cài vào ~/.claude/settings.json", "Install into ~/.claude/settings.json"), systemImage: "wand.and.stars")
                         }
+                        .buttonStyle(SButtonStyle(Self.hasClaudeCode ? .primary : .secondary))
                         .help(L("Chỉ thêm phần còn thiếu, file cũ được sao lưu cạnh bên.", "Only adds what's missing; the old file is backed up next to it."))
                         Button {
                             NSPasteboard.general.clearContents()
