@@ -30,7 +30,7 @@ public partial class App : Application
         Vault = new Vault(Paths.VaultFile, new DpapiProtector());
         Strings.Language = options.Language ?? Settings.Data.Language;
 
-        _notch = new NotchWindow(options.Style ?? Settings.Data.NotchStyle, options.Expanded, options.RegionShape);
+        _notch = new NotchWindow(options.Style ?? Settings.Data.NotchStyle, options.Expanded, options.RegionShape, options.DebugShape);
         _notch.Activate();
 
         if (options.QuitAfterSeconds > 0)

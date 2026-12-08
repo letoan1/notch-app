@@ -25,12 +25,14 @@ internal sealed class NotchVisual
     private readonly DropShadow _shadow;
     private readonly CompositionEasingFunction _easing;
 
-    public NotchVisual(UIElement host)
+    /// <param name="debugFill">Tô màu cam thay vì đen để thấy hình có được vẽ không (cờ --debug-shape).</param>
+    public NotchVisual(UIElement host, bool debugFill = false)
     {
         _compositor = ElementCompositionPreview.GetElementVisual(host).Compositor;
         _geometry = _compositor.CreatePathGeometry();
         _sprite = _compositor.CreateSpriteShape(_geometry);
-        _sprite.FillBrush = _compositor.CreateColorBrush(Colors.Black);
+        _sprite.FillBrush = _compositor.CreateColorBrush(
+            debugFill ? Microsoft.UI.ColorHelper.FromArgb(255, 217, 120, 87) : Colors.Black);
         _shapes = _compositor.CreateShapeVisual();
         _shapes.Shapes.Add(_sprite);
         _shadow = _compositor.CreateDropShadow();
@@ -39,7 +41,6 @@ internal sealed class NotchVisual
         _shadow.Color = Colors.Black;
         _layer = _compositor.CreateLayerVisual();
         _layer.Children.InsertAtTop(_shapes);
-        _layer.Shadow = _shadow;
         // Gần giống spring mở notch của bản Mac: vọt nhanh, dừng mềm.
         _easing = _compositor.CreateCubicBezierEasingFunction(new Vector2(0.2f, 0.9f), new Vector2(0.25f, 1f));
         ElementCompositionPreview.SetElementChildVisual(host, _layer);
@@ -49,9 +50,18 @@ internal sealed class NotchVisual
     public void Set(NotchStyle style, NotchFrame frame, float windowWidth, float windowHeight)
     {
         Resize(windowWidth, windowHeight, frame);
-        _geometry.Path = ToPath(NotchGeometry.Build(style, frame));
-        // Notch dính mép trên thì không có bóng (như bản Mac lúc thu gọn).
-        _shadow.Opacity = style == NotchStyle.Island ? 0.35f : 0f;
+        try
+        {
+            _geometry.Path = ToPath(NotchGeometry.Build(style, frame));
+        }
+        catch (Exception e)
+        {
+            Log.Error("Không dựng được đường notch", e);
+        }
+        // Chỉ đảo có bóng; notch dính mép trên thì gỡ hẳn bóng (bóng mờ 16 có thể loang vào mép trên).
+        _shadow.Opacity = 0.35f;
+        _layer.Shadow = style == NotchStyle.Island ? _shadow : null;
+        Log.Info($"Hình notch: kiểu {style}, cửa sổ {windowWidth}x{windowHeight}, khung {frame.ShapeWidth}x{frame.ShapeHeight}");
     }
 
     /// <summary>Đổi cỡ vùng vẽ khi cửa sổ đổi cỡ. Đường vẽ tính từ đường giữa nên chỉ dời Offset.</summary>

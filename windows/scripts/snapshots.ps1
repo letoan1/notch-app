@@ -30,7 +30,11 @@ $cases = @(
     @{ Name = "island-collapsed"; Args = @("--style", "island") },
     @{ Name = "island-expanded";  Args = @("--style", "island", "--expanded") },
     # Thử nghiệm: chỉ nền trong suốt theo alpha, không cắt vùng.
-    @{ Name = "notch-expanded-alpha";    Args = @("--style", "notch", "--expanded", "--shape", "alpha") }
+    @{ Name = "notch-expanded-alpha";    Args = @("--style", "notch", "--expanded", "--shape", "alpha") },
+    # Kiểm tra: hình notch tô cam. Không thấy cam = Composition không vẽ, màu đen là nền cửa sổ.
+    @{ Name = "notch-collapsed-debug";   Args = @("--style", "notch", "--debug-shape") },
+    @{ Name = "notch-expanded-debug";    Args = @("--style", "notch", "--expanded", "--debug-shape") },
+    @{ Name = "island-expanded-debug";   Args = @("--style", "island", "--expanded", "--debug-shape") }
 )
 
 foreach ($lang in @("vi", "en")) {

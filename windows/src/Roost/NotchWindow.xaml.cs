@@ -33,7 +33,7 @@ public sealed partial class NotchWindow : Window
     private bool _expanded;
     private double _scale;
 
-    public NotchWindow(NotchStyle style, bool pinnedOpen, bool regionShape = true)
+    public NotchWindow(NotchStyle style, bool pinnedOpen, bool regionShape = true, bool debugShape = false)
     {
         InitializeComponent();
         _style = style;
@@ -57,7 +57,7 @@ public sealed partial class NotchWindow : Window
         Native.MakeOverlay(_hwnd);
         _scale = Native.ScaleFor(_hwnd);
 
-        _visual = new NotchVisual(ShapeHost);
+        _visual = new NotchVisual(ShapeHost, debugShape);
         _cardVisual = ElementCompositionPreview.GetElementVisual(Card);
         _compositor = _cardVisual.Compositor;
         _cardVisual.Opacity = _expanded ? 1 : 0;
