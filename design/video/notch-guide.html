@@ -4,258 +4,246 @@
 <meta charset="utf-8">
 <title>Roost: hướng dẫn tuỳ biến notch</title>
 <!-- Video ngắn cho mục "Tuỳ biến notch" trong màn hướng dẫn. ?lang=en bản tiếng Anh, ?capture=1 để render-guide.mjs xuất từng khung.
-     Nhịp: chữ động trên nền giấy → camera đẩy vào notch → 3 bước → cảnh báo → chữ kết. -->
+     Chỉ có màn hình MacBook, nghiêng 3D theo camera; chữ gõ từng ký tự trên nền giấy phía trên màn hình.
+     Ảnh notch và cửa sổ Cài đặt là ảnh chụp thật của Roost (real/<vi|en>/, @2x, giao diện Mặc định, tab Khay). -->
 <style>
-:root{--paper:#f3ede2;--ink:#1d1a16;--ink2:#6f665a;--mark:#ffb03a;--accent:#ff7a2f;--panel:#2a2a2d;--line:rgba(255,255,255,.09);
-  --mute:rgba(255,255,255,.55);--ok:#3fbf73;--bad:#ff5d5d;--ui:-apple-system,"SF Pro Display","SF Pro Text",system-ui,sans-serif}
+:root{--paper:#f4ede2;--ink:#f4ede2;--ink2:rgba(244,237,226,.62);--mark:#ffb03a;--accent:#ff7a2f;--ok:#3fbf73;--bad:#ff5d5d;
+  --ui:system-ui,"Helvetica Neue",sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{background:#111;overflow:hidden}
-#stage{position:relative;width:1168px;height:600px;overflow:hidden;background:var(--paper);font-family:var(--ui);color:var(--ink)}
-#stage::before{content:"";position:absolute;inset:0;background:radial-gradient(rgba(0,0,0,.05) 1px,transparent 1.2px) 0 0/22px 22px;opacity:.5}
+#stage{position:relative;width:1168px;height:600px;overflow:hidden;font-family:var(--ui);color:var(--ink);
+  background:radial-gradient(760px 520px at 74% 62%,rgba(255,122,47,.24),rgba(255,122,47,0) 70%),radial-gradient(620px 420px at 6% 0%,rgba(150,110,255,.12),rgba(150,110,255,0) 70%),#14110e}
+#stage::before{content:"";position:absolute;inset:0;background:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1.2px) 0 0/22px 22px;opacity:.6}
 
-/* chữ động */
-.title{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font:800 76px/1.08 var(--ui);letter-spacing:-2.4px;z-index:40}
-.title .ln{display:block;overflow:hidden;padding:0 0 6px}
-.title .w{display:inline-block;margin:0 .12em;will-change:transform}
-.title .w.p{margin-left:-.1em}
-.mk{position:relative;display:inline-block;z-index:0}
-.mk::before{content:"";position:absolute;left:-.12em;right:-.12em;bottom:.08em;height:.42em;background:var(--mark);border-radius:.12em;z-index:-1;transform-origin:left center;transform:scaleX(var(--k,0)) skewX(-8deg)}
-.brand{position:absolute;left:0;right:0;bottom:56px;text-align:center;font:700 22px var(--ui);letter-spacing:.5px;color:var(--ink2);z-index:40}
-.brand b{color:var(--ink)}
+/* chữ trồi từng từ, cụm [..] tô bút dạ */
+.title{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font:700 70px/1.14 var(--ui);letter-spacing:-1.6px;z-index:40}
+.ln{display:block;overflow:hidden;padding-bottom:.08em}
+.w{display:inline-block;margin-right:.24em;will-change:transform}
+.w.p{margin-left:-.24em}
+.mk{position:relative;z-index:0}
+.mk::before{content:"";position:absolute;left:-.08em;right:-.08em;bottom:.04em;height:.36em;background:var(--accent);opacity:.85;border-radius:.1em;z-index:-1;transform-origin:left center;transform:scaleX(var(--k,0)) skewX(-6deg)}
+.scrim{position:absolute;inset:0;z-index:30;pointer-events:none;background:linear-gradient(90deg,#14110e 0%,rgba(20,17,14,.96) 30%,rgba(20,17,14,0) 46%)}
+#head{position:absolute;left:60px;top:50%;width:380px;transform:translateY(-50%);font:700 42px/1.16 var(--ui);letter-spacing:-.8px;z-index:40}
+#head .num{display:block;font:800 22px var(--ui);letter-spacing:3px;color:var(--accent);margin-bottom:14px;overflow:hidden}
+#head .sub{display:block;font:500 18px/1.4 var(--ui);letter-spacing:0;color:var(--ink2);margin-top:16px}
+.brand{position:absolute;left:0;right:0;bottom:60px;text-align:center;font:600 22px var(--ui);letter-spacing:.3px;color:var(--ink2);z-index:40;opacity:0}
 
-/* camera: cả "thế giới" (laptop) nằm trong #cam, transform theo thời gian */
-#cam{position:absolute;left:0;top:0;width:1168px;height:600px;transform-origin:0 0;z-index:10}
-.laptop{position:absolute;left:-26px;top:-26px;width:1220px;height:652px;background:#0d0d0f;border-radius:38px;box-shadow:0 40px 90px rgba(60,40,10,.28)}
-.base{position:absolute;left:-150px;top:626px;width:1468px;height:34px;background:linear-gradient(#cfc8bd,#a99f91);border-radius:0 0 40px 40px}
-.base::before{content:"";position:absolute;left:50%;top:0;width:220px;height:12px;margin-left:-110px;background:#958b7d;border-radius:0 0 14px 14px}
-#world{position:absolute;left:0;top:0;width:1168px;height:600px;overflow:hidden;border-radius:12px;
-  background:radial-gradient(620px 420px at 18% 108%,#7a3d1c 0%,transparent 62%),radial-gradient(640px 420px at 96% -6%,#2b3f66 0%,transparent 60%),#16141a}
-.menubar{position:absolute;left:0;right:0;top:0;height:30px;background:rgba(255,255,255,.07)}
+/* màn hình MacBook trong không gian 3D */
+#persp{position:absolute;inset:0;perspective:1700px;perspective-origin:50% 30%;z-index:10}
+#cam{position:absolute;left:0;top:0;width:1168px;height:600px;transform-origin:0 0;transform-style:preserve-3d}
+.bezel{position:absolute;left:-16px;top:-16px;width:1200px;height:634px;border-radius:30px 30px 24px 24px;background:#0a0a0b;
+  box-shadow:0 0 0 1px #000,0 0 0 2.5px #8c9097,0 0 0 3.5px #d3d6db,0 0 0 4.5px #6e7278,0 50px 100px rgba(0,0,0,.6)}
 
-/* notch */
-.notch{position:absolute;top:0;left:50%;background:#000;box-shadow:0 18px 50px rgba(0,0,0,.5);overflow:hidden}
-.row{position:absolute;top:0;left:26px;width:668px;height:52px;display:flex;align-items:center;gap:6px}
-.row .sp{flex:1}
-.ic{width:40px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;flex:none}
-.ic.sel{background:rgba(255,255,255,.14)}
-.ic svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
-.ic.sel svg{opacity:1}
-.ic.new{background:rgba(255,122,47,.32)}
-.body{position:absolute;left:30px;width:660px;top:64px;height:160px;display:flex;gap:18px}
-.art{width:150px;height:150px;border-radius:16px;background:linear-gradient(135deg,#ffb03a,#ff5f6d)}
-.meta{flex:1;padding-top:18px}
-.bar{height:14px;border-radius:7px;background:rgba(255,255,255,.18);margin-bottom:12px}
-.cam{position:absolute;top:0;left:50%;width:200px;height:40px;margin-left:-100px;background:#000;border-radius:0 0 16px 16px;z-index:5}
-.cam i{position:absolute;left:50%;top:13px;width:11px;height:11px;margin-left:-5px;border-radius:50%;background:#1d2533;box-shadow:inset 0 0 0 2px #0b0f16}
-.hatch{position:absolute;top:0;left:50%;width:200px;height:48px;margin-left:-100px;border-radius:0 0 16px 16px;z-index:6;
-  background:repeating-linear-gradient(135deg,rgba(255,93,93,.55) 0 8px,rgba(255,93,93,.15) 8px 16px);box-shadow:0 0 0 2px var(--bad);opacity:0}
-.orb{position:absolute;top:6px;width:44px;height:44px;border-radius:50%;background:#000;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px rgba(255,255,255,.14);opacity:0}
-.orb svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.tag{position:absolute;top:58px;padding:5px 10px;border-radius:8px;background:var(--paper);color:var(--ink);font:700 14px var(--ui);white-space:nowrap;opacity:0;z-index:7;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+#world{position:absolute;left:0;top:0;width:1168px;height:600px;overflow:hidden;border-radius:12px 12px 4px 4px;background:#0b2a6b}
+#wall{position:absolute;inset:0;width:1168px;height:600px}
+.menubar{position:absolute;left:0;right:0;top:0;height:30px;background:rgba(255,255,255,.16);backdrop-filter:blur(20px);
+  display:flex;align-items:center;justify-content:space-between;padding:0 18px;font:600 13px var(--ui);color:#fff;text-shadow:0 0 6px rgba(0,0,0,.15)}
+.menubar span{display:flex;gap:18px;align-items:center}.menubar i{font-style:normal;font-weight:500}
+.glare{position:absolute;inset:0;pointer-events:none;z-index:50;background:linear-gradient(118deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,.03) 33%,rgba(255,255,255,0) 33.3%)}
+
+/* notch thật: ảnh 840x340 điểm, giữa mép trên */
+.pill{position:absolute;top:0;left:50%;width:196px;height:32px;margin-left:-98px;background:#000;border-radius:0 0 14px 14px;z-index:3}
+#notch{position:absolute;left:164px;top:0;width:840px;height:340px;transform-origin:50% 0;z-index:4}
+#notch img{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.hatch{position:absolute;top:0;left:50%;width:192px;height:34px;margin-left:-96px;border-radius:0 0 14px 14px;z-index:6;
+  background:repeating-linear-gradient(135deg,rgba(255,93,93,.8) 0 8px,rgba(255,93,93,.32) 8px 16px);box-shadow:0 0 0 2px var(--bad);opacity:0}
+.tag{position:absolute;top:44px;padding:6px 11px;border-radius:9px;background:var(--paper);color:#1a1612;font:700 15px var(--ui);white-space:nowrap;opacity:0;z-index:7;box-shadow:0 8px 20px rgba(0,0,0,.3)}
 .tag::before{content:"";position:absolute;left:50%;top:-5px;width:11px;height:11px;margin-left:-5.5px;background:var(--paper);transform:rotate(45deg);border-radius:2px}
+.ring{position:absolute;z-index:21;width:20px;height:20px;border-radius:50%;border:3px solid var(--accent);opacity:0}
+.badge{position:absolute;z-index:8;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 21px var(--ui);color:#fff;opacity:0;box-shadow:0 6px 16px rgba(0,0,0,.4)}
 
-/* cửa sổ Cài đặt */
-.win{position:absolute;left:50%;top:84px;width:760px;height:372px;margin-left:-380px;background:var(--panel);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px var(--line);overflow:hidden;opacity:0;color:#f2f2f2}
-.win .tb{height:40px;display:flex;align-items:center;padding:0 16px;gap:8px;border-bottom:1px solid var(--line);font:600 14px var(--ui);color:var(--mute)}
-.dot{width:12px;height:12px;border-radius:50%}
-.win h3{font:700 20px var(--ui);margin:18px 24px 4px}
-.win p{font:400 14px var(--ui);color:var(--mute);margin:0 24px 14px}
-.prev{position:relative;margin:0 24px;height:150px;border-radius:12px;background:#151517;box-shadow:0 0 0 1px var(--line)}
-.mini{position:absolute;top:0;left:50%;width:430px;height:64px;margin-left:-215px;background:#000;border-radius:0 0 20px 20px;display:flex;align-items:center;padding:0 14px;gap:4px}
-.mini .sp{flex:1}.mini .ic{width:30px;height:26px}.mini .ic svg{width:16px;height:16px}
-.slot{position:absolute;top:12px;width:40px;height:40px;border-radius:50%;border:1.5px dashed rgba(255,255,255,.25)}
-.tray{margin:16px 24px 0;padding:12px 14px;border-radius:12px;background:#1f1f22;box-shadow:0 0 0 1px var(--line);display:flex;align-items:center;gap:10px;font:600 13px var(--ui)}
-.tray span{color:var(--mute);font-weight:500;margin-right:6px}
-.chip{width:34px;height:34px;border-radius:10px;background:#2f2f33;display:flex;align-items:center;justify-content:center}
-.chip svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.drag{position:absolute;z-index:20;width:34px;height:34px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center;box-shadow:0 12px 26px rgba(0,0,0,.5);opacity:0}
-.drag svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ghost{position:absolute;z-index:19;width:34px;height:34px;border-radius:10px;background:var(--accent);opacity:0}
-.pop{position:absolute;z-index:21;width:20px;height:20px;border-radius:50%;border:3px solid var(--accent);opacity:0}
+/* cửa sổ Cài đặt thật: ảnh 920x680 điểm, hiện ở 0.82 */
+#win{position:absolute;left:206.8px;top:30px;width:754.4px;height:557.6px;border-radius:14px;overflow:hidden;opacity:0;z-index:9;
+  box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.14)}
+#win img{position:absolute;inset:0;width:100%;height:100%}
+.drag{position:absolute;z-index:20;border-radius:999px;overflow:hidden;box-shadow:0 14px 30px rgba(0,0,0,.55),0 0 0 2px var(--accent);opacity:0}
+.drag img{display:block;width:100%;height:100%}
+.ghost{position:absolute;z-index:19;border-radius:999px;background:var(--accent);opacity:0}
 
 /* con trỏ: chấm tròn + vòng gợn khi bấm */
 .cursor{position:absolute;z-index:30;left:0;top:0;width:0;height:0}
-.cursor .d{position:absolute;left:-10px;top:-10px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(0,0,0,.55),0 6px 14px rgba(0,0,0,.4)}
-.cursor .r{position:absolute;left:-10px;top:-10px;width:20px;height:20px;border-radius:50%;border:2.5px solid #fff;opacity:0}
-
-/* thẻ bước: giấy kem, góc dưới trái */
-.step{position:absolute;left:36px;bottom:30px;display:flex;align-items:center;gap:16px;padding:14px 22px 14px 16px;background:var(--paper);border-radius:16px;box-shadow:0 14px 34px rgba(0,0,0,.35);z-index:35;opacity:0;max-width:820px}
-.step .n{font:800 40px/1 var(--ui);color:var(--accent);letter-spacing:-1px;font-variant-numeric:tabular-nums}
-.step .t{font:700 25px/1.2 var(--ui);letter-spacing:-.4px}
-.step .t small{display:block;font:500 17px var(--ui);color:var(--ink2);letter-spacing:0;margin-top:3px}
-.progress{position:absolute;left:0;bottom:0;height:5px;background:var(--accent);z-index:36}
-.badge{position:absolute;z-index:8;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 19px var(--ui);color:#fff;opacity:0}
+.cursor .d{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(0,0,0,.55),0 6px 14px rgba(0,0,0,.4)}
+.cursor .r{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;border:2.5px solid #fff;opacity:0}
 </style>
 </head>
 <body>
 <div id="stage">
-  <div id="cam">
-    <div class="base"></div>
-    <div class="laptop"></div>
+  <div id="persp"><div id="cam">
+    <div class="bezel"></div>
     <div id="world">
-      <div class="menubar"></div>
-      <div class="notch" id="notch">
-        <div class="row" id="row"></div>
-        <div class="body" id="nbody"><div class="art"></div><div class="meta"><div class="bar" style="width:60%"></div><div class="bar" style="width:38%"></div><div class="bar" style="width:80%;margin-top:30px;height:6px"></div></div></div>
-      </div>
-      <div class="orb" id="orbL" style="left:150px"></div>
-      <div class="orb" id="orbR" style="right:150px"></div>
-      <div class="cam"><i></i></div>
+      <svg id="wall" viewBox="0 0 1168 600" preserveAspectRatio="none"></svg>
+      <div class="menubar"><span><b>Finder</b><i>File</i><i>Edit</i></span><span><i>9:41</i></span></div>
+      <div class="pill" id="pill"></div>
+      <div id="notch"></div>
       <div class="hatch" id="hatch"></div>
       <div class="badge" id="badge"></div>
       <div id="tags"></div>
-
-      <div class="win" id="win">
-        <div class="tb"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><span style="margin-left:10px" id="wtitle"></span></div>
-        <h3 id="h3"></h3><p id="wp"></p>
-        <div class="prev"><div class="slot" style="left:60px"></div><div class="slot" style="right:60px"></div><div class="mini" id="mini"></div></div>
-        <div class="tray" id="tray"><span id="trayLabel"></span></div>
-      </div>
+      <div class="ring" id="ringL"></div><div class="ring" id="ringR"></div>
+      <div id="win"></div>
       <div class="ghost" id="g1"></div><div class="ghost" id="g2"></div><div class="ghost" id="g3"></div>
       <div class="drag" id="drag"></div>
-      <div class="pop" id="pop"></div>
+      <div class="ring" id="pop"></div>
       <div class="cursor" id="cursor"><div class="r" id="ripple"></div><div class="d"></div></div>
+      <div class="glare"></div>
     </div>
-  </div>
+  </div></div>
 
-  <div class="title" id="t1"></div>
-  <div class="title" id="t2"></div>
-  <div class="brand" id="brand"><b>Roost</b></div>
-  <div class="step" id="step"><div class="n" id="stepN"></div><div class="t" id="stepT"></div></div>
-  <div class="progress" id="progress"></div>
+  <div class="title" id="title"></div>
+  <div class="title" id="title2"></div>
+  <div class="scrim" id="scrim"></div>
+  <div id="head"></div>
+  <div class="brand" id="brand">Roost</div>
 </div>
 <script>
 const EN = new URLSearchParams(location.search).get('lang') === 'en';
 const T = (vi, en) => EN ? en : vi;
-const I = {
-  music:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
-  tray:'<path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6H3v-6z"/>',
-  cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
-  gauge:'<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/>',
-  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
-  cup:'<path d="M5 9h11v5a5 5 0 0 1-10 0z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/><path d="M3 20h16"/>',
-  timer:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>',
-  speaker:'<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9a4 4 0 0 1 0 6"/>',
-  cpu:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
-  chat:'<path d="M4 5h16v11H9l-5 4z"/>',
-  folder:'<path d="M3 6h6l2 2h10v11H3z"/>',
-  quote:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9 9v3M14 9v3"/>',
-};
-const svg = (k) => `<svg viewBox="0 0 24 24">${I[k]}</svg>`;
-const ic = (k, cls) => `<div class="ic ${cls || ''}" data-k="${k}">${svg(k)}</div>`;
 const $ = (id) => document.getElementById(id);
-
-// Chữ động: mỗi từ một span; [..] là cụm được tô bút dạ.
-function words(el, lines) {
-  el.innerHTML = lines.map((l) => '<span class="ln">' + l.split(/(\[[^\]]+\])/).filter(Boolean).flatMap((part) =>
-    part.startsWith('[') ? [`<span class="w mk">${part.slice(1, -1)}</span>`] : part.trim().split(/\s+/).filter(Boolean).map((w) => `<span class="w${/^[.,!?]+$/.test(w) ? ' p' : ''}">${w}</span>`)
-  ).join(' ') + '</span>').join('');
-}
-words($('t1'), T(['Notch mới cài', 'chỉ giữ [vài thứ].'], ['A fresh notch', 'keeps [just a few].']));
-words($('t2'), T(['Notch của bạn,', '[bạn quyết].'], ['Your notch,', '[your call].']));
-
-const ROW_MIN = { left:['music','tray','cam'], right:['gauge','gear'] };
-const ROW_CUP = { left:['music','tray','cam'], right:['cup','gauge','gear'] };
-const ROW_FULL = { left:['music','speaker','tray','cam','cpu','quote'], right:['chat','cup','timer','folder','gauge','gear'] };
-let lastRow = '';
-function setRow(r, fresh) {
-  const key = JSON.stringify(r) + fresh;
-  if (key === lastRow) return; lastRow = key;
-  const html = r.left.map((k, i) => ic(k, i === 0 ? 'sel' : '')).join('') + '<div class="sp"></div>' + r.right.map((k) => ic(k, k === fresh ? 'new' : '')).join('');
-  $('row').innerHTML = html; $('mini').innerHTML = html;
-}
-$('wtitle').textContent = T('Cài đặt › Giao diện', 'Settings › Appearance');
-$('h3').textContent = T('Bố cục notch', 'Notch layout');
-$('wp').textContent = T('Kéo icon vào notch để thêm, kéo ra khay để bỏ.', 'Drag an icon onto the notch to add it, back to the tray to remove it.');
-$('trayLabel').textContent = T('Chưa dùng', 'Not in use');
-$('tray').insertAdjacentHTML('beforeend', ['cup','timer','folder','chat','quote'].map((k) => `<div class="chip" data-k="${k}">${svg(k)}</div>`).join(''));
-const TAGS = [['tray', T('Nhạc, Khay, Gương', 'Music, Tray, Mirror')], ['gauge', T('Mức dùng Claude', 'Claude usage')]];
-$('tags').innerHTML = TAGS.map(([k, l]) => `<div class="tag" data-k="${k}">${l}</div>`).join('');
-
-const STEPS = [
-  { a:6.4,  b:8.4,  n:'01', t:T('Mở Cài đặt', 'Open Settings'), s:T('Giao diện › Bố cục notch', 'Appearance › Notch layout') },
-  { a:8.4,  b:12.0, n:'02', t:T('Kéo icon lên notch', 'Drag an icon onto the notch'), s:T('Kéo ngược ra khay để bỏ', 'Drag it back to the tray to remove') },
-  { a:12.0, b:14.8, n:'03', t:T('Hoặc đặt thành nút tròn hai bên', 'Or make it a round button on the side'), s:T('Tối đa 3 nút mỗi bên, không bị che', 'Up to 3 each side, never covered') },
-  { a:14.8, b:17.4, n:'!',  t:T('Đừng bật quá nhiều', "Don't turn on too much"), s:T('Phần giữa bị tai thỏ của MacBook che mất', "The middle hides under the MacBook's camera housing") },
-];
-const DURATION = 20.5;
+const DIR = `real/${EN ? 'en' : 'vi'}/`;
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => { x = clamp(x); return x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3)/2; };
 const back = (x) => { x = clamp(x); const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 const span = (t, a, b) => ease((t - a) / (b - a));
 const lerp = (a, b, k) => a + (b - a) * k;
 
-// Camera: điểm (fx,fy) của thế giới nằm giữa khung (584,300), phóng s, dịch thêm dy theo chiều dọc.
+// Hình nền sóng tự vẽ (không dùng ảnh nền của Apple).
+$('wall').innerHTML = `
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dbeaff"/><stop offset=".45" stop-color="#7fb2ff"/><stop offset="1" stop-color="#0d3ec2"/></linearGradient>
+    <linearGradient id="w1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a2f9c"/><stop offset=".55" stop-color="#2f6fff"/><stop offset="1" stop-color="#a9d0ff"/></linearGradient>
+    <linearGradient id="w2" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity=".0"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".75"/><stop offset="1" stop-color="#ffffff" stop-opacity=".1"/></linearGradient>
+    <linearGradient id="w3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b55e8"/><stop offset="1" stop-color="#06217a"/></linearGradient>
+    <linearGradient id="w4" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd9a8" stop-opacity=".9"/><stop offset=".4" stop-color="#ffe9cc" stop-opacity=".25"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <rect width="1168" height="600" fill="url(#sky)"/>
+  <ellipse cx="180" cy="200" rx="320" ry="160" fill="url(#w4)" filter="url(#blur)"/>
+  <path d="M-40,520 C180,430 300,250 560,250 C800,250 900,80 1220,40 L1220,640 L-40,640 Z" fill="url(#w1)" filter="url(#soft)"/>
+  <path d="M-40,560 C220,470 360,330 600,320 C840,310 960,150 1220,110" fill="none" stroke="url(#w2)" stroke-width="26" filter="url(#soft)"/>
+  <path d="M-40,620 C260,540 420,420 660,410 C880,400 1000,260 1220,220 L1220,640 L-40,640 Z" fill="url(#w3)" filter="url(#soft)"/>
+  <path d="M-40,640 C300,600 480,500 720,500 C930,500 1040,380 1220,350" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="10" filter="url(#soft)"/>`;
+
+// Toạ độ đo trên ảnh chụp thật (pixel @2x).
+const PX = EN
+  ? { chip: { x: 1345, y: 729, w: 233, h: 51 }, target: { x: 1296, y: 260 } }
+  : { chip: { x: 1390, y: 757, w: 250, h: 51 }, target: { x: 1296, y: 289 } };
+const NOTCH = { x: 164, y: 0 }, WIN = { x: 206.8, y: 30, s: 0.82 };
+const notchPt = (px, py) => ({ x: NOTCH.x + px / 2, y: NOTCH.y + py / 2 });
+const winPt = (px, py) => ({ x: WIN.x + px / 2 * WIN.s, y: WIN.y + py / 2 * WIN.s });
+const GEAR = notchPt(1370, 38), ORB_L = notchPt(168, 38), ORB_R = notchPt(1510, 38);
+const CHIP = { ...winPt(PX.chip.x, PX.chip.y), w: PX.chip.w / 2 * WIN.s, h: PX.chip.h / 2 * WIN.s };
+const TARGET = winPt(PX.target.x, PX.target.y);
+
+const NOTCHES = ['lean', 'cup', 'orbs', 'full'];
+$('notch').innerHTML = NOTCHES.map((n) => `<img id="n-${n}" src="${DIR}${n}-open.png">`).join('');
+$('win').innerHTML = `<img src="${DIR}lean-settings.png"><img id="w-cup" src="${DIR}cup-settings.png" style="opacity:0">`;
+$('drag').innerHTML = `<img src="${DIR}chip.png">`;
+const TAGS = [
+  { x: notchPt(390, 38).x, l: T('Nhạc, Khay, Gương', 'Music, Tray, Mirror') },
+  { x: notchPt(1226, 38).x, l: T('Mức dùng Claude', 'Claude usage') },
+];
+$('tags').innerHTML = TAGS.map((g) => `<div class="tag">${g.l}</div>`).join('');
+
+// Chữ trồi: "|" xuống dòng, [..] tô bút dạ.
+function words(text) {
+  return text.split('|').map((l) => '<span class="ln">' + l.split(/(\[[^\]]+\])/).filter(Boolean).flatMap((part) =>
+    part.startsWith('[') ? [`<span class="w mk">${part.slice(1, -1)}</span>`]
+      : part.trim().split(/\s+/).filter(Boolean).map((w) => `<span class="w${/^[.,!?]+$/.test(w) ? ' p' : ''}">${w}</span>`)
+  ).join('') + '</span>').join('');
+}
+function kinetic(el, t, tin, tout, step = .07) {
+  el.querySelectorAll('.w').forEach((w, i) => {
+    const k = back((t - tin - i * step) / .5), o = span(t, tout + i * .02, tout + .3 + i * .02);
+    w.style.transform = `translateY(${(1 - k) * 110 - o * 110}%)`;
+    w.style.opacity = clamp((t - tin - i * step) / .15);
+    if (w.classList.contains('mk')) w.style.setProperty('--k', span(t, tin + i * step + .3, tin + i * step + .7));
+  });
+}
+const TITLE_IN = T('Tuỳ biến notch|trong [30 giây].', 'Make the notch yours|in [30 seconds].');
+$('title').innerHTML = words(TITLE_IN);
+const TITLE_OUT = T('Notch của bạn,|[bạn quyết].', 'Your notch,|[your call].');
+$('title2').innerHTML = words(TITLE_OUT);
+const HEADS = [
+  { a:5.2,  b:6.7,  n:'', t:T('Mới cài|chỉ có [vài thứ].', 'A fresh notch|keeps [just a few].'), sub:T('Nhạc, Khay, Gương và mức dùng Claude.', 'Music, Tray, Mirror and Claude usage.') },
+  { a:6.9,  b:8.7,  n:'01', t:T('Mở Cài đặt|› [Bố cục notch]', 'Open Settings|› [Notch layout]') },
+  { a:8.9,  b:12.0, n:'02', t:T('Kéo icon|[lên notch].', 'Drag an icon|[onto the notch].'), sub:T('Kéo ngược ra khay để bỏ.', 'Drag it back to remove it.') },
+  { a:12.2, b:14.8, n:'03', t:T('Hoặc thành|[nút tròn] hai bên.', 'Or a [round button]|on the side.'), sub:T('Tối đa 3 nút mỗi bên, không bị che.', 'Up to 3 each side, never covered.') },
+  { a:15.0, b:17.3, n:'!', t:T('Đừng bật|[quá nhiều].', "Don't turn on|[too much]."), sub:T('Phần giữa nằm dưới tai thỏ của MacBook.', "The middle sits under the MacBook's camera.") },
+];
+const DURATION = 21;
+
+// Camera 3D: điểm (fx,fy) của màn hình đặt tại (sx,sy) trên khung, phóng s, nghiêng rx/ry (độ).
+const SIDE = { s: .8, fx: 584, fy: 0, sx: 826, sy: 170 };
 const CAM = [
-  { t:0,    s:.42, fx:584, fy:420, dy:420 },
-  { t:2.9,  s:.42, fx:584, fy:420, dy:420 },
-  { t:3.7,  s:.5,  fx:584, fy:300, dy:0 },
-  { t:4.4,  s:.5,  fx:584, fy:300, dy:0 },
-  { t:5.4,  s:1.15, fx:584, fy:261, dy:0 },
-  { t:6.6,  s:1.15, fx:584, fy:261, dy:0 },
-  { t:7.4,  s:1,   fx:584, fy:300, dy:0 },
-  { t:8.6,  s:1,   fx:584, fy:300, dy:0 },
-  { t:9.3,  s:1.28, fx:584, fy:330, dy:0 },
-  { t:11.4, s:1.28, fx:584, fy:330, dy:0 },
-  { t:12.3, s:1.1, fx:584, fy:273, dy:0 },
-  { t:16.8, s:1.1, fx:584, fy:273, dy:0 },
-  { t:17.8, s:.5,  fx:584, fy:300, dy:0 },
-  { t:18.2, s:.42, fx:584, fy:420, dy:440 },
-  { t:DURATION, s:.42, fx:584, fy:420, dy:440 },
+  { t:0,    s:.9, fx:584, fy:300, sx:2100, sy:350, rx:4, ry:48, o:0 },
+  { t:2.9,  s:.9, fx:584, fy:300, sx:2100, sy:350, rx:4, ry:48, o:0 },
+  { t:4.2,  s:.9, fx:584, fy:300, sx:860, sy:350, rx:4, ry:22, o:1 },
+  { t:4.5,  s:.9, fx:584, fy:300, sx:860, sy:350, rx:4, ry:21, o:1 },
+  { t:5.4,  ...SIDE, rx:6, ry:18, o:1 },
+  { t:7.4,  ...SIDE, rx:6, ry:15, o:1 },
+  { t:8.1,  s:.86, fx:584, fy:300, sx:866, sy:352, rx:4, ry:14, o:1 },
+  { t:8.7,  s:.86, fx:584, fy:300, sx:866, sy:352, rx:4, ry:14, o:1 },
+  { t:9.4,  s:.95, fx:745, fy:262, sx:880, sy:330, rx:5, ry:12, o:1 },
+  { t:11.4, s:.95, fx:745, fy:262, sx:880, sy:330, rx:5, ry:10, o:1 },
+  { t:12.3, ...SIDE, rx:6, ry:18, o:1 },
+  { t:16.9, ...SIDE, rx:6, ry:14, o:1 },
+  { t:18.0, s:.9, fx:584, fy:300, sx:2100, sy:350, rx:4, ry:48, o:0 },
+  { t:DURATION, s:.9, fx:584, fy:300, sx:2100, sy:350, rx:4, ry:48, o:0 },
 ];
 function camAt(t) {
   for (let i = 1; i < CAM.length; i++) {
     const a = CAM[i - 1], b = CAM[i];
-    if (t <= b.t) { const k = span(t, a.t, b.t); return { s: lerp(a.s, b.s, k), fx: lerp(a.fx, b.fx, k), fy: lerp(a.fy, b.fy, k), dy: lerp(a.dy, b.dy, k) }; }
+    if (t <= b.t) { const k = span(t, a.t, b.t), r = {}; for (const key in b) r[key] = lerp(a[key], b[key], k); return r; }
   }
   return CAM[CAM.length - 1];
 }
-
-function kinetic(el, t, tin, tout) {
-  el.querySelectorAll('.w').forEach((w, i) => {
-    const k = back((t - tin - i * .09) / .5), o = span(t, tout, tout + .35);
-    w.style.transform = `translateY(${(1 - k) * 105 - o * 60}%)`;
-    w.style.opacity = clamp((t - tin - i * .09) / .2) * (1 - o);
-    if (w.classList.contains('mk')) w.style.setProperty('--k', span(t, tin + i * .09 + .35, tin + i * .09 + .8));
-  });
+function notchMix(t) {
+  const seq = [['lean', 0], ['cup', 11.0], ['orbs', 12.6], ['full', 15.0], ['orbs', 16.6]];
+  const o = { lean: 0, cup: 0, orbs: 0, full: 0 };
+  for (const [n, a] of seq) if (t >= a) { const k = clamp((t - a) / .25); for (const key in o) o[key] *= 1 - k; o[n] = Math.max(o[n], k); }
+  if (t < 11) o.lean = 1;
+  return o;
 }
+const ring = (el, p, k, size = 20) => Object.assign(el.style, { left: p.x - size / 2 + 'px', top: p.y - size / 2 + 'px', opacity: k > 0 && k < 1 ? 1 - k : 0, transform: `scale(${1 + k * 2.6})` });
 
 function render(t) {
-  kinetic($('t1'), t, .15, 2.75);
-  kinetic($('t2'), t, 18.15, DURATION + 5);
-  $('brand').style.opacity = span(t, 19, 19.5);
-  $('brand').style.transform = `translateY(${(1 - span(t, 19, 19.5)) * 12}px)`;
+  kinetic($('title'), t, .2, 2.7);
+  kinetic($('title2'), t, 18.2, DURATION + 5);
+  $('title').style.visibility = t < 3.4 ? 'visible' : 'hidden';
+  $('title2').style.visibility = t > 18 ? 'visible' : 'hidden';
+  $('brand').style.opacity = span(t, 19.6, 20.1);
+
+  const h = HEADS.find((x) => t >= x.a - .05 && t < x.b + .5);
+  const head = $('head');
+  if (h) {
+    if (head.dataset.a != h.a) {
+      head.dataset.a = h.a;
+      head.innerHTML = (h.n ? `<span class="num"><span class="w">${h.n === '!' ? T('LƯU Ý', 'HEADS UP') : T('BƯỚC ', 'STEP ') + h.n}</span></span>` : '') + words(h.t) + (h.sub ? `<span class="sub">${h.sub}</span>` : '');
+    }
+    kinetic(head, t, h.a, h.b);
+    const sub = head.querySelector('.sub');
+    if (sub) { sub.style.opacity = span(t, h.a + .5, h.a + .9) * (1 - span(t, h.b, h.b + .3)); sub.style.transform = `translateY(${(1 - span(t, h.a + .5, h.a + .9)) * 10}px)`; }
+    head.querySelector('.num') && (head.querySelector('.num').style.color = h.n === '!' ? 'var(--bad)' : 'var(--accent)');
+    head.style.visibility = 'visible';
+  } else head.style.visibility = 'hidden';
+  $('scrim').style.opacity = span(t, 4.6, 5.2) * (1 - span(t, 17.4, 17.9));
 
   const c = camAt(t);
-  $('cam').style.transform = `translate(${584 - c.fx * c.s}px, ${300 - c.fy * c.s + c.dy}px) scale(${c.s})`;
-  $('cam').style.opacity = clamp((t - 2.7) / .4) * (1 - span(t, 17.9, 18.3));
+  $('cam').style.transform = `translate(${c.sx}px, ${c.sy}px) rotateX(${c.rx}deg) rotateY(${c.ry}deg) scale3d(${c.s}, ${c.s}, ${c.s}) translate(${-c.fx}px, ${-c.fy}px)`;
+  $('persp').style.opacity = c.o;
 
-  // Notch: viên thu gọn → mở (4.6–5.3).
-  const open = span(t, 4.6, 5.3);
-  const n = $('notch');
-  const w = lerp(200, 720, open), h = lerp(40, 250, open);
-  n.style.width = w + 'px'; n.style.height = h + 'px'; n.style.marginLeft = -w / 2 + 'px';
-  n.style.borderRadius = `0 0 ${lerp(16, 34, open)}px ${lerp(16, 34, open)}px`;
-  $('row').style.opacity = span(t, 5.0, 5.4); $('nbody').style.opacity = span(t, 5.1, 5.5);
-  $('row').style.left = (w - 668) / 2 + 'px'; $('nbody').style.left = (w - 660) / 2 + 'px';
+  // Notch: viên thu gọn → mở (4.6–5.3), kiểu lò xo từ mép trên.
+  const open = back((t - 4.6) / .7);
+  $('notch').style.transform = `scale(${lerp(.24, 1, open)}, ${lerp(.1, 1, open)})`;
+  $('notch').style.opacity = clamp((t - 4.6) / .2);
+  $('pill').style.opacity = 1 - clamp((t - 4.7) / .2);
+  const mix = notchMix(t);
+  for (const n of NOTCHES) $('n-' + n).style.opacity = mix[n];
 
-  if (t < 11.0) setRow(ROW_MIN, '');
-  else if (t < 15.0) setRow(ROW_CUP, t < 12.4 ? 'cup' : '');
-  else if (t < 16.6) setRow(ROW_FULL, '');
-  else setRow(ROW_CUP, '');
-
-  // Vị trí lấy từ trang (hệ toạ độ của thế giới), không đoán.
-  const wr = $('world').getBoundingClientRect(), s = c.s;
-  const rel = (el) => { const r = el.getBoundingClientRect(); return { x: (r.left - wr.left) / s, y: (r.top - wr.top) / s, w: r.width / s, h: r.height / s }; };
-  const center = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
-
-  // Thẻ tên dưới icon.
   document.querySelectorAll('.tag').forEach((g, i) => {
-    const icon = $('row').querySelector(`.ic[data-k="${g.dataset.k}"]`);
-    if (!icon || t < 5) { g.style.opacity = 0; return; }
-    const p = center(rel(icon)), k = back((t - 5.55 - i * .2) / .4), o = span(t, 6.3, 6.6);
-    g.style.left = p.x - g.offsetWidth / 2 + 'px';
-    g.style.opacity = clamp((t - 5.55 - i * .2) / .15) * (1 - o);
+    const k = back((t - 5.7 - i * .2) / .4), o = span(t, 6.6, 6.9);
+    g.style.left = TAGS[i].x - g.offsetWidth / 2 + 'px';
+    g.style.opacity = clamp((t - 5.7 - i * .2) / .15) * (1 - o);
     g.style.transform = `translateY(${(1 - k) * -8}px) scale(${lerp(.8, 1, k)})`;
   });
 
@@ -263,50 +251,35 @@ function render(t) {
   const winK = back((t - 7.5) / .5), winOut = span(t, 11.7, 12.1);
   $('win').style.opacity = clamp((t - 7.5) / .2) * (1 - winOut);
   $('win').style.transform = `translateY(${(1 - winK) * 40 + winOut * 20}px) scale(${lerp(.94, 1, winK)})`;
-  n.style.opacity = 1 - clamp((t - 7.5) / .3) * (1 - winOut) * .7;
+  $('w-cup').style.opacity = clamp((t - 10.95) / .2);
 
-  // Kéo ly cà phê từ khay lên notch nhỏ.
-  const chip = rel(document.querySelector('.chip[data-k="cup"]'));
-  const miniIcons = [...$('mini').querySelectorAll('.ic')];
-  const gaugeMini = rel(miniIcons.find((e) => e.dataset.k === 'gauge'));
-  const from = { x: chip.x, y: chip.y };
-  const to = { x: gaugeMini.x - 36, y: gaugeMini.y + gaugeMini.h / 2 - 17 };
+  // Kéo chip (cắt từ ảnh thật) lên thanh công cụ của notch xem trước.
+  const from = { x: CHIP.x, y: CHIP.y }, to = { x: TARGET.x - CHIP.w / 2, y: TARGET.y - CHIP.h / 2 };
   const dragPos = (tt) => { const k = span(tt, 9.6, 10.9); return { x: lerp(from.x, to.x, k), y: lerp(from.y, to.y, k) - Math.sin(k * Math.PI) * 50 }; };
-  const dragOn = t > 9.4 && t < 10.95;
-  const dp = dragPos(t);
-  $('drag').innerHTML = svg('cup');
-  Object.assign($('drag').style, { opacity: dragOn ? 1 : 0, left: dp.x + 'px', top: dp.y + 'px', transform: `rotate(${dragOn ? Math.sin(span(t, 9.6, 10.9) * Math.PI) * -8 : 0}deg) scale(${dragOn ? 1.1 : 1})` });
+  const dragOn = t > 9.4 && t < 10.95, dk = span(t, 9.6, 10.9), dp = dragPos(t);
+  Object.assign($('drag').style, { width: CHIP.w + 'px', height: CHIP.h + 'px', left: dp.x + 'px', top: dp.y + 'px', opacity: dragOn ? 1 : 0,
+    transform: `rotate(${dragOn ? Math.sin(dk * Math.PI) * -6 : 0}deg) scale(${dragOn ? lerp(1.08, .55, span(t, 10.3, 10.9)) : 1})` });
   ['g1', 'g2', 'g3'].forEach((id, i) => {
-    const gp = dragPos(t - (i + 1) * .06), moving = t > 9.65 && t < 10.9;
-    Object.assign($(id).style, { left: gp.x + 'px', top: gp.y + 'px', opacity: moving ? .28 - i * .08 : 0 });
+    const gp = dragPos(t - (i + 1) * .06), moving = t > 9.65 && t < 10.8;
+    Object.assign($(id).style, { width: CHIP.w + 'px', height: CHIP.h + 'px', left: gp.x + 'px', top: gp.y + 'px', opacity: moving ? .22 - i * .06 : 0 });
   });
-  document.querySelector('.chip[data-k="cup"]').style.opacity = t > 9.4 ? .25 : 1;
-  const cupMini = miniIcons.find((e) => e.dataset.k === 'cup');
-  const pk = clamp((t - 11.0) / .5);
-  if (cupMini && t > 11 && t < 11.6) { const p = center(rel(cupMini)); Object.assign($('pop').style, { left: p.x - 10 + 'px', top: p.y - 10 + 'px', opacity: 1 - pk, transform: `scale(${1 + pk * 2.4})` }); }
-  else $('pop').style.opacity = 0;
+  ring($('pop'), TARGET, clamp((t - 11.0) / .5));
+  ring($('ringL'), ORB_L, clamp((t - 12.65) / .5), 26);
+  ring($('ringR'), ORB_R, clamp((t - 12.65) / .5), 26);
 
-  // Nút tròn hai bên notch.
-  const oL = back((t - 12.7) / .45), oR = back((t - 13.2) / .45), hideO = span(t, 14.7, 15.0) * (1 - span(t, 16.7, 17.0));
-  $('orbL').innerHTML = svg('timer'); $('orbR').innerHTML = svg('folder');
-  $('orbL').style.opacity = clamp((t - 12.7) / .15) * (1 - hideO); $('orbL').style.transform = `scale(${lerp(.3, 1, oL)})`;
-  $('orbR').style.opacity = clamp((t - 13.2) / .15) * (1 - hideO); $('orbR').style.transform = `scale(${lerp(.3, 1, oR)})`;
-
-  // Cảnh báo: quá nhiều mục, phần giữa bị che.
-  const bad = span(t, 15.1, 15.4) * (1 - span(t, 16.3, 16.6));
+  // Cảnh báo: bật quá nhiều, phần giữa bị tai thỏ che.
+  const bad = span(t, 15.3, 15.6) * (1 - span(t, 16.3, 16.6));
   $('hatch').style.opacity = bad;
   const b = $('badge');
-  b.style.left = '567px'; b.style.top = '262px';
-  if (t < 16.5) { b.textContent = '✕'; b.style.background = 'var(--bad)'; b.style.opacity = bad; b.style.transform = `scale(${lerp(.4, 1, back((t - 15.2) / .4))})`; }
-  else { const g = back((t - 16.7) / .4); b.textContent = '✓'; b.style.background = 'var(--ok)'; b.style.opacity = clamp((t - 16.7) / .15) * (1 - span(t, 17.4, 17.7)); b.style.transform = `scale(${lerp(.4, 1, g)})`; }
+  b.style.left = 584 - 19 + 'px'; b.style.top = '186px';
+  if (t < 16.5) { b.textContent = '✕'; b.style.background = 'var(--bad)'; b.style.opacity = bad; b.style.transform = `scale(${lerp(.4, 1, back((t - 15.4) / .4))})`; }
+  else { b.textContent = '✓'; b.style.background = 'var(--ok)'; b.style.opacity = clamp((t - 16.7) / .15) * (1 - span(t, 17.3, 17.6)); b.style.transform = `scale(${lerp(.4, 1, back((t - 16.7) / .4))})`; }
 
-  // Con trỏ: tới nút Cài đặt, bấm, rồi kéo ly cà phê.
-  const gearEl = $('row').querySelector('.ic[data-k="gear"]');
-  const gear = gearEl ? center(rel(gearEl)) : { x: 900, y: 26 };
+  // Con trỏ: tới nút Cài đặt, bấm, rồi kéo chip.
   const path = [
-    [0, 820, 330], [6.5, 820, 330], [7.15, gear.x, gear.y], [7.4, gear.x, gear.y],
-    [8.9, from.x + 17, from.y + 17], [9.4, from.x + 17, from.y + 17], [10.9, to.x + 17, to.y + 17], [11.3, to.x + 17, to.y + 17],
-    [12.2, 880, 360], [DURATION, 880, 360],
+    [0, 820, 330], [6.5, 820, 330], [7.15, GEAR.x, GEAR.y], [7.4, GEAR.x, GEAR.y],
+    [8.9, CHIP.x + CHIP.w * .3, CHIP.y + CHIP.h / 2], [9.4, CHIP.x + CHIP.w * .3, CHIP.y + CHIP.h / 2],
+    [11.3, TARGET.x, TARGET.y], [12.2, 880, 360], [DURATION, 880, 360],
   ];
   let px = path[0][1], py = path[0][2];
   for (let i = 1; i < path.length; i++) {
@@ -314,38 +287,27 @@ function render(t) {
     if (t <= tb) { const kk = span(t, ta, tb); px = lerp(xa, xb, kk); py = lerp(ya, yb, kk); break; }
     px = xb; py = yb;
   }
-  if (dragOn && t > 9.6) { px = dp.x + 17; py = dp.y + 17; }
+  if (dragOn && t > 9.6) { px = dp.x + CHIP.w * .3; py = dp.y + CHIP.h / 2; }
+  if (t >= 10.95 && t < 11.3) { px = TARGET.x; py = TARGET.y; }
   const press = (t > 7.2 && t < 7.4) || dragOn;
   $('cursor').style.transform = `translate(${px}px, ${py}px) scale(${press ? .8 : 1})`;
   $('cursor').style.opacity = clamp((t - 6.5) / .3) * (1 - span(t, 12.0, 12.4));
   const rip = [7.2, 9.4, 10.9].map((a) => clamp((t - a) / .45)).find((k) => k > 0 && k < 1);
   $('ripple').style.opacity = rip ? 1 - rip : 0;
   $('ripple').style.transform = `scale(${rip ? 1 + rip * 2.6 : 1})`;
-
-  // Thẻ bước + thanh tiến độ.
-  const st = STEPS.find((x) => t >= x.a && t < x.b);
-  const el = $('step');
-  if (st) {
-    if (el.dataset.n !== st.n) { el.dataset.n = st.n; $('stepN').textContent = st.n; $('stepT').innerHTML = `${st.t}<small>${st.s}</small>`; }
-    const k = back((t - st.a) / .45), o = span(t, st.b - .25, st.b);
-    el.style.opacity = clamp((t - st.a) / .15) * (1 - o);
-    el.style.transform = `translateX(${(1 - k) * -40}px)`;
-    $('stepN').style.color = st.n === '!' ? 'var(--bad)' : 'var(--accent)';
-  } else el.style.opacity = 0;
-  const pr = clamp((t - 6.4) / (17.4 - 6.4));
-  $('progress').style.width = pr * 1168 + 'px';
-  $('progress').style.opacity = t > 6.4 && t < 17.6 ? 1 : 0;
 }
 
 window.__duration = DURATION;
 window.__seek = (t) => render(t);
-window.__ready = true;
-render(0);
-if (!new URLSearchParams(location.search).has('capture')) {
-  const t0 = performance.now();
-  const loop = () => { render(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); };
-  requestAnimationFrame(loop);
-}
+Promise.all([...document.images].map((img) => img.decode().catch(() => {}))).then(() => {
+  render(0);
+  window.__ready = true;
+  if (!new URLSearchParams(location.search).has('capture')) {
+    const t0 = performance.now();
+    const loop = () => { render(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+});
 </script>
 </body>
 </html>
