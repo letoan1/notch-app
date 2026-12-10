@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Roost thumb</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600&family=Bricolage+Grotesque:opsz,wdth,wght@96,75,800&family=Fraunces:ital,opsz,wght@1,72,600&display=swap" rel="stylesheet">
+<style>
+/* Ảnh bìa cho video. ?r=34 cho bản 1080×1440, ?r=916 cho bìa Reels 1080×1920. */
+:root{--paper:#f1ece2;--ink:#121212;--o:#ff5b1f;--blue:#3552ff}
+*{margin:0;box-sizing:border-box}
+body{background:#888}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--paper)}
+.r34 #stage{width:1080px;height:1440px}
+.blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.55}
+.b1{width:760px;height:620px;left:-220px;top:380px;background:#ffb08a}
+.b2{width:700px;height:600px;right:-200px;top:300px;background:#b9c3ff}
+.r34 .b1{left:-380px;top:620px}.r34 .b2{right:-380px;top:560px}
+.grain{position:absolute;inset:0;opacity:.09;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E")}
+.bezel{position:absolute;left:0;right:0;top:0;height:34px;background:#0b0b0b}
+/* Thẻ cắt từ khung 11.6 s của video */
+.card{position:absolute;left:50%;top:34px;width:1041px;height:394px;transform:translateX(-50%) scale(.98);transform-origin:top center;
+  background:url(frame-perm.png) -537px -133px no-repeat;border-radius:0 0 46px 46px;
+  filter:drop-shadow(0 30px 40px rgba(40,30,20,.28))}
+.copy{position:absolute;left:0;right:0;top:500px;text-align:center}
+.r34 .copy{top:580px}
+.a{font:800 112px/1 'Bricolage Grotesque';font-stretch:75%;color:var(--ink);letter-spacing:-1px}
+.b{font:600 italic 116px/1.15 'Fraunces';color:var(--o)}
+.r34 .a{font-size:112px;line-height:1.02}.r34 .b{font-size:100px}
+.sub{margin-top:28px;font:500 34px 'Be Vietnam Pro';color:var(--ink);opacity:.62}
+.r34 .sub{font-size:36px;line-height:1.45;margin-top:40px}
+.foot{position:absolute;left:0;right:0;bottom:70px;display:flex;align-items:center;justify-content:center;gap:22px}
+.r34 .foot{bottom:110px;flex-direction:column;gap:26px}
+.brand{display:flex;align-items:center;gap:16px;font:800 46px 'Bricolage Grotesque';font-stretch:75%;color:var(--ink)}
+.brand img{width:72px;height:72px;border-radius:17px;box-shadow:0 8px 16px rgba(40,30,20,.2)}
+.url{font:600 30px 'Be Vietnam Pro';color:#fff;background:var(--blue);border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);border-radius:999px;padding:10px 28px}
+.r34 .br{display:block}
+.free{font:600 28px 'Be Vietnam Pro';color:var(--ink);opacity:.6}
+.spark{position:absolute;width:56px;height:56px}
+.spark svg{width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round}
+.s1{left:250px;top:560px;transform:rotate(-12deg)}.s2{right:250px;top:700px;width:44px;height:44px}
+.r34 .s1{left:70px;top:520px}.r34 .s2{right:70px;top:900px}
+.r916 #stage{height:1920px}
+.r916 .copy{top:640px}.r916 .foot{bottom:440px}
+.r916 .b1{top:900px}.r916 .b2{top:800px}
+.r916 .s1{top:570px}.r916 .s2{top:990px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="blob b1"></div><div class="blob b2"></div><div class="grain"></div>
+  <div class="bezel"></div>
+  <div class="card"></div>
+  <div class="spark s1"><svg viewBox="0 0 40 40"><path d="M20 4v10M20 26v10M4 20h10M26 20h10M9 9l6 6M25 25l6 6M31 9l-6 6M15 25l-6 6"/></svg></div>
+  <div class="spark s2"><svg viewBox="0 0 40 40"><path d="M20 4v10M20 26v10M4 20h10M26 20h10"/></svg></div>
+  <div class="copy">
+    <div class="a">Notch của bạn,</div>
+    <div class="b">làm được nhiều hơn.</div>
+    <div class="sub">Nhạc, lịch và Claude Code<span class="br"> </span>ngay trên notch MacBook</div>
+  </div>
+  <div class="foot">
+    <div class="brand"><img src="../../../site/assets/icon.png" alt="">Roost</div>
+    <div class="url">getroost.site</div>
+  </div>
+</div>
+<script>
+const r = new URLSearchParams(location.search).get('r');
+if (r === '34' || r === '916') document.documentElement.classList.add('r34');
+if (r === '916') document.documentElement.classList.add('r916');
+document.fonts.ready.then(() => { window.__ready = true; });
+</script>
+</body>
+</html>
