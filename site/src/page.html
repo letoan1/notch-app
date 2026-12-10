@@ -1,0 +1,916 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[[Roost: cho notch MacBook một việc để làm||Roost: give your MacBook notch something to do]]</title>
+<meta name="description" content="[[Roost biến notch MacBook thành chỗ cho nhạc, lịch, khay file, mức dùng AI và yêu cầu của Claude Code. Miễn phí, mã nguồn mở, gần như không tốn CPU.||Roost turns the MacBook notch into a home for music, calendar, a file tray, AI usage and Claude Code requests. Free, open source, almost zero CPU.]]">
+<link rel="canonical" href="https://getroost.site/{{path}}">
+<link rel="alternate" hreflang="vi" href="https://getroost.site/">
+<link rel="alternate" hreflang="en" href="https://getroost.site/en/">
+<link rel="alternate" hreflang="x-default" href="https://getroost.site/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Roost">
+<meta property="og:title" content="[[Roost: cho notch MacBook một việc để làm||Roost: give your MacBook notch something to do]]">
+<meta property="og:description" content="[[Nhạc, lịch, khay file, mức dùng AI và Claude Code ngay trên notch. Miễn phí, mã nguồn mở.||Music, calendar, a file tray, AI usage and Claude Code right in the notch. Free and open source.]]">
+<meta property="og:url" content="https://getroost.site/{{path}}">
+<meta property="og:locale" content="[[vi_VN||en_US]]">
+<meta property="og:image" content="https://getroost.site/assets/[[og.png||og-en.png]]">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1ece2">
+<link rel="icon" href="{{root}}assets/icon-192.png">
+<link rel="apple-touch-icon" href="{{root}}assets/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Bricolage+Grotesque:opsz,wdth,wght@96,75,800;96,100,700&family=Fraunces:ital,opsz,wght@1,72,400&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f1ece2;--paper2:#e8e1d3;--white:#fffdf8;
+  --ink:#121212;--ink2:#3b3833;--mute:#625d55;
+  --o:#ff5b1f;--blue:#3552ff;--lime:#c9f24b;--pink:#ffb4d2;
+  --display:"Bricolage Grotesque","Be Vietnam Pro",sans-serif;
+  --serif:"Fraunces",Georgia,serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);--spring:cubic-bezier(.34,1.56,.64,1);
+  --max:1240px;--W:min(1040px,72vw);--p:0;--e:0;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--paper);color:var(--ink);font:16px/1.6 "Be Vietnam Pro",-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body::after{content:"";position:fixed;inset:0;z-index:90;pointer-events:none;opacity:.06;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%;height:auto}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:10px}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 28px}
+.i{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.apple{width:16px;height:16px;fill:currentColor;flex:none}
+.mono{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.serif{font-family:var(--serif);font-style:italic;font-weight:400;text-transform:none;letter-spacing:-.02em}
+.d{font-family:var(--display);font-stretch:condensed;font-weight:800;text-transform:uppercase;line-height:.93;letter-spacing:-.005em}
+.d .serif{font-size:.92em;letter-spacing:-.03em}
+kbd{font:12px var(--mono);padding:1px 6px;border:1.5px solid currentColor;border-radius:6px}
+.lab{display:inline-flex;align-items:center;gap:10px}
+.lab::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--o)}
+.star{display:inline-block;width:.62em;height:.62em;background:currentColor;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);vertical-align:.06em}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:0 24px;border:2px solid var(--ink);border-radius:999px;font-weight:600;font-size:15px;white-space:nowrap;background:var(--white);box-shadow:4px 4px 0 var(--ink);transition:transform .15s var(--ease),box-shadow .15s var(--ease)}
+.btn:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}
+.btn:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--ink)}
+.btn-ink{background:var(--ink);color:var(--paper);box-shadow:4px 4px 0 var(--o)}
+.btn-ink:hover{box-shadow:6px 6px 0 var(--o)}
+.btn small{font:500 12px var(--mono);opacity:.7}
+.brew{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 6px 0 18px;border:2px solid var(--ink);border-radius:999px;background:var(--paper2);font:13px var(--mono)}
+.copy{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:99px;background:var(--ink);color:var(--paper);font:600 13px "Be Vietnam Pro",sans-serif}
+.copy.ok{background:var(--lime);color:var(--ink)}
+
+/* nav: pills that read on any background */
+.nav{position:fixed;inset:12px 14px auto;z-index:80;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.nav>*{pointer-events:auto}
+.pill{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border:2px solid var(--ink);border-radius:99px;background:var(--paper);font-size:13.5px;font-weight:600}
+.brand img{width:20px;height:20px}
+.brand .mono{font-size:10.5px;opacity:.6}
+.nr{display:flex;gap:8px}
+.links{gap:2px;padding:0 4px;transition:opacity .25s,transform .35s var(--ease)}
+.pin-on .nav:not(.past) .links{opacity:0;transform:translateY(-8px);pointer-events:none}
+.links a{padding:4px 10px;border-radius:99px;transition:background .15s}
+.links a:hover{background:var(--ink);color:var(--paper)}
+.get{background:var(--o);color:var(--ink)}
+.get:hover{background:var(--lime)}
+
+/* hero: the notch grows as you scroll */
+.hero{position:relative}
+.pinbox{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:100svh;padding:76px 28px 30px;overflow:hidden}
+.nt{position:relative;width:100%;margin:0 auto}
+.nt-c,.hint,.stks{display:none}
+.nt-o{width:100%}
+.ntabs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:14px 0 22px}
+.chip{min-height:36px;padding:6px 14px;border:2px solid var(--ink);border-radius:99px;background:var(--paper);font-size:13px;font-weight:600;transition:background .15s,color .15s}
+.chip:hover{background:var(--paper2)}
+.chip[aria-selected=true]{background:var(--ink);color:var(--paper)}
+h1{width:100%}
+.fit{display:block;width:max-content;font-size:16vw;white-space:nowrap}
+.fit>span{display:inline-block;opacity:0;transform:translateY(.4em) rotate(2deg);transition:opacity .7s var(--ease),transform .9s var(--ease)}
+.l2>span{transition-delay:.12s}
+.ready .fit>span{opacity:1;transform:none}
+.l2 .serif{color:var(--o)}
+.hrow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:20px 40px;margin-top:40px;padding-top:20px;border-top:2px solid var(--ink)}
+.lead{max-width:540px;font-size:clamp(16px,1.4vw,19px);color:var(--ink2)}
+.lead b{color:var(--ink);font-weight:600}
+.ctas{display:flex;flex-wrap:wrap;gap:12px}
+
+.pin-on .hero{height:190vh}
+.pin-on .pinbox{position:sticky;top:0;height:100vh;min-height:0;padding-top:0}
+.pin-on .nt{position:absolute;top:0;left:50%;width:var(--W);transform:translateX(-50%)}
+.pin-on .nt-c{display:block;position:absolute;top:0;left:50%;width:calc(var(--W) * .4167);transform:translateX(calc(-50% + var(--W) * .0208));opacity:clamp(0,calc(1 - var(--p) * 12),1)}
+.pin-on .nt-o{transform-origin:50% 0;transform:scale(calc(.42 + .58 * var(--e)));opacity:clamp(0,calc((var(--p) - .015) * 12),1)}
+.pin-on .ntabs{position:absolute;left:50%;top:calc(var(--W) * .2611 + 16px);margin:0;transform:translate(-50%,-8px);opacity:0;pointer-events:none;transition:opacity .3s,transform .5s var(--spring)}
+.pin-on .hero.open .ntabs{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.pin-on .hint{display:block;position:absolute;left:50%;top:calc(var(--W) * .044 + 18px);transform:translateX(-50%);white-space:nowrap;opacity:clamp(0,calc(1 - var(--p) * 8),1)}
+.hint i{display:inline-block;font-style:normal;animation:nudge 1.4s ease-in-out infinite}
+@keyframes nudge{50%{transform:translateY(4px)}}
+.pin-on .stks{display:block;position:absolute;inset:0;pointer-events:none}
+.s{position:absolute;display:grid;place-items:center;text-align:center;border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);transform:scale(0) rotate(var(--r));transition:transform .55s var(--spring);font-weight:600;line-height:1.1}
+.ready .s{transform:scale(1) rotate(var(--r))}
+.s:nth-child(1){transition-delay:.35s}.s:nth-child(2){transition-delay:.45s}.s:nth-child(3){transition-delay:.55s}.s:nth-child(4){transition-delay:.65s}
+.s1{left:6%;top:16%;width:128px;height:128px;border-radius:50%;background:var(--o);--r:-14deg;font-size:13px}
+.s1 b{display:block;font:800 34px/1 var(--display);font-stretch:condensed}
+.s2{right:5%;top:11%;width:150px;height:150px;background:var(--lime);clip-path:polygon(50% 0,62% 18%,82% 8%,82% 30%,100% 38%,88% 55%,100% 72%,80% 78%,78% 100%,58% 90%,42% 100%,32% 82%,10% 86%,14% 64%,0 50%,14% 34%,8% 14%,30% 16%);border:0;box-shadow:none;font:800 20px/1 var(--display);font-stretch:condensed;text-transform:uppercase;--r:10deg}
+.s3{right:13%;top:calc(var(--W) * .2611 - 30px);width:96px;height:96px;border-radius:50%;background:#000;border:4px solid var(--white);outline:2px solid var(--ink);--r:8deg;overflow:hidden}
+.s3 img{width:70px}
+.s4{left:13%;top:calc(var(--W) * .2611 - 10px);padding:8px 16px;border-radius:10px;background:var(--blue);color:var(--white);font:800 22px/1 var(--display);font-stretch:condensed;text-transform:uppercase;--r:-5deg}
+
+/* capture gallery: two slow rows of pinned cards */
+.caps{display:grid;gap:22px;margin:44px 0 24px;padding:14px 0 18px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+.caprow .tr{display:flex;align-items:flex-start;gap:26px;width:max-content;padding:0 13px;animation:marq 90s linear infinite}
+.caprow.rev .tr{animation-direction:reverse;animation-duration:110s}
+.caps:hover .tr,.caps.paused .tr{animation-play-state:paused}
+.cap{flex:none;margin:0;padding:8px 8px 0;background:var(--white);border:2px solid var(--ink);border-radius:14px;box-shadow:4px 4px 0 var(--ink);rotate:-1.2deg;transition:rotate .25s var(--ease),translate .25s var(--ease)}
+.cap:nth-child(even){rotate:1deg}
+.cap:hover{rotate:0deg;translate:0 -4px}
+.cap img{display:block;height:84px;width:auto;border-radius:8px;background:var(--ink)}
+.cap figcaption{display:flex;align-items:center;gap:7px;padding:8px 4px 9px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink)}
+.cap figcaption i{width:9px;height:9px;border-radius:50%;background:var(--c);border:1.5px solid var(--ink)}
+.cap figcaption span{margin-left:auto;color:var(--mute)}
+@keyframes marq{to{transform:translate3d(-50%,0,0)}}
+
+/* sections */
+section{position:relative}
+.sec{padding:120px 0}
+h2.d{font-size:clamp(54px,8.6vw,138px);margin:18px 0 22px}
+.sub{font-size:18px;color:var(--ink2);max-width:560px}
+.rv{opacity:0;transform:translateY(30px);transition:opacity .8s var(--ease),transform .9s var(--ease)}
+.rv.in{opacity:1;transform:none}
+
+/* tour: horizontal track pinned while you scroll */
+.hs{padding:90px 0 40px}
+.hs-pin{overflow:hidden}
+.track{display:flex;flex-direction:column;gap:28px;padding:0 28px;max-width:var(--max);margin:0 auto}
+.intro h2.d{font-size:clamp(54px,7vw,116px)}
+.intro .go{margin-top:26px;display:none}
+.panel{display:flex;flex-direction:column;gap:18px;border:2px solid var(--ink);border-radius:30px;padding:26px 30px 30px;box-shadow:8px 8px 0 var(--ink);overflow:hidden}
+.c-o{background:var(--o)}.c-l{background:var(--lime)}.c-b{background:var(--blue);color:var(--white)}.c-p{background:var(--pink)}
+.ptop{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}
+.pn{font-size:clamp(84px,9vw,150px);line-height:.78}
+.ptag{padding:6px 12px;border:2px solid currentColor;border-radius:99px}
+.pimg{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.pimg img{width:100%;max-height:100%;object-fit:contain}
+.pbody{display:grid;grid-template-columns:1.1fr 1fr;gap:16px 32px;align-items:end}
+.pbody h3{font-size:clamp(34px,3.6vw,58px);line-height:.98}
+.pbody p{margin-top:10px;font-size:15.5px;max-width:460px}
+.pbody ul{list-style:none;display:grid;gap:8px;font-size:14.5px;font-weight:500}
+.pbody li{display:flex;gap:10px;padding-top:8px;border-top:1.5px solid currentColor}
+.pbody li::before{content:"→";flex:none}
+.hs-bar{display:none}
+.pin-on .hs{padding:0}
+.pin-on .hs-pin{position:sticky;top:0;height:100vh;display:flex;align-items:center}
+.pin-on .track{flex-direction:row;align-items:center;max-width:none;margin:0;padding:0 6vw 0 28px;gap:36px;will-change:transform}
+.pin-on .intro{flex:none;width:min(560px,40vw)}
+.pin-on .intro .go{display:inline-flex}
+.pin-on .panel{flex:none;width:min(1060px,76vw);height:min(80vh,660px)}
+.pin-on .hs-bar{display:block;position:absolute;left:28px;right:28px;bottom:28px;height:4px;border-radius:4px;background:rgba(18,18,18,.12)}
+.hs-bar i{display:block;height:100%;width:100%;border-radius:4px;background:var(--ink);transform-origin:0 0;transform:scaleX(var(--hp,0))}
+
+/* claude */
+.claude{background:var(--ink);color:var(--paper)}
+.claude .sub{color:#c9c3b8}
+.claude h2 .serif{color:var(--o)}
+.cl-row{display:grid;grid-template-columns:1fr auto;gap:40px;align-items:end}
+.keys{display:flex;gap:16px}
+.key{position:relative;width:150px;height:130px;border-radius:22px;background:var(--paper);color:var(--ink);border:2px solid var(--paper);box-shadow:0 10px 0 #8d877c;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:14px 16px;text-align:left;transition:transform .12s,box-shadow .12s}
+.key b{font:800 40px/1 var(--display);font-stretch:condensed}
+.key small{font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.key.y{background:var(--lime);border-color:var(--lime);box-shadow:0 10px 0 #7d9a22}
+.key.n{background:var(--o);border-color:var(--o);box-shadow:0 10px 0 #a3360d}
+.key:hover{transform:translateY(3px);box-shadow:0 7px 0 var(--sh,#8d877c)}
+.key.y{--sh:#7d9a22}.key.n{--sh:#a3360d}
+.key:active,.key.hit{transform:translateY(10px);box-shadow:0 0 0 var(--sh)}
+.stamp{position:absolute;left:50%;top:-58px;transform:translateX(-50%) rotate(-8deg) scale(.4);opacity:0;padding:6px 14px;border:3px solid currentColor;border-radius:8px;font:800 22px/1 var(--display);font-stretch:condensed;text-transform:uppercase;white-space:nowrap;color:var(--lime);transition:transform .45s var(--spring),opacity .2s;pointer-events:none}
+.stamp.on{opacity:1;transform:translateX(-50%) rotate(-8deg) scale(1)}
+.cl-list{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);margin-top:80px;border-top:2px solid #3a3733}
+.cl-list li{padding:26px 24px 10px 0;border-right:2px solid #3a3733;margin-right:24px}
+.cl-list li:last-child{border-right:0;margin-right:0}
+.cl-list .mono{color:var(--o)}
+.cl-list h3{font:800 30px/1 var(--display);font-stretch:condensed;text-transform:uppercase;margin:14px 0 10px}
+.cl-list p{color:#c9c3b8;font-size:14.5px}
+.todo{display:none}
+.todo.show{display:grid;place-items:center;text-align:center;min-height:200px;margin-top:40px;padding:28px;border:2px dashed currentColor;border-radius:24px;font-size:14px;opacity:.85}
+.todo.show b{display:block;font:12px var(--mono);letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px;color:var(--o)}
+.todo code{font:12.5px var(--mono);padding:2px 6px;border-radius:6px;background:rgba(127,127,127,.18)}
+.todo.has-img{display:block;margin-top:40px}
+.todo.has-img img{border-radius:24px}
+
+/* themes: a deck of real captures */
+.themes{background:var(--tb);color:var(--paper);transition:background-color .7s var(--ease);overflow:hidden}
+.themes[data-t=standard]{--tb:#17130f}.themes[data-t=pixel]{--tb:#1d0f3a}.themes[data-t=cassette]{--tb:#2a1a0e}.themes[data-t=vangogh]{--tb:#0b1a44}.themes[data-t=beret]{--tb:#0d2438}
+.themes .sub{color:rgba(241,236,226,.75)}
+.themes h2 .serif{color:var(--lime)}
+.tlist{display:flex;flex-wrap:wrap;gap:6px 26px;margin:40px 0 46px}
+.tn{display:flex;align-items:center;gap:10px;font:800 clamp(34px,4.6vw,76px)/1 var(--display);font-stretch:condensed;text-transform:uppercase;color:rgba(241,236,226,.3);transition:color .25s}
+.tn:hover{color:rgba(241,236,226,.6)}
+.tn[aria-selected=true]{color:var(--paper)}
+.tn img{width:0;opacity:0;border-radius:50%;background:#000;transition:width .45s var(--spring),opacity .25s}
+.tn[aria-selected=true] img{width:58px;opacity:1}
+.deck{position:relative;aspect-ratio:1440/480;margin-right:72px;margin-top:64px;cursor:pointer}
+.card{position:absolute;inset:0;border-radius:26px;border:2px solid rgba(255,255,255,.18);overflow:hidden;transform:translate(calc(var(--d) * 18px),calc(var(--d) * -16px)) rotate(calc(var(--d) * 1.6deg)) scale(calc(1 - var(--d) * .035));z-index:calc(10 - var(--d));filter:brightness(calc(1 - var(--d) * .14));transition:transform .7s var(--spring),filter .5s;box-shadow:0 30px 60px -30px rgba(0,0,0,.7)}
+.card img{position:absolute;left:5%;top:0;width:90%;transition:opacity .25s}
+.card .mono{position:absolute;left:22px;bottom:18px;color:rgba(255,255,255,.85)}
+.w-standard{background:radial-gradient(70% 90% at 20% 120%,#ff7a3c,transparent 60%),radial-gradient(60% 90% at 90% 120%,#c2185b,transparent 60%),linear-gradient(#211528,#3a1b20)}
+.w-pixel{background:radial-gradient(70% 90% at 20% 120%,#ff4fb4,transparent 60%),radial-gradient(60% 90% at 90% 120%,#6a4cff,transparent 60%),linear-gradient(#170c36,#2b1050)}
+.w-cassette{background:radial-gradient(70% 90% at 20% 120%,#ffa24c,transparent 60%),radial-gradient(60% 90% at 90% 120%,#b2552a,transparent 60%),linear-gradient(#2a190c,#43250f)}
+.w-vangogh{background:radial-gradient(70% 90% at 20% 120%,#ffd24a,transparent 60%),radial-gradient(60% 90% at 90% 120%,#2b6cff,transparent 60%),linear-gradient(#0a1640,#13265e)}
+.w-beret{background:radial-gradient(70% 90% at 20% 120%,#7cc4ff,transparent 60%),radial-gradient(60% 90% at 90% 120%,#3a7bd5,transparent 60%),linear-gradient(#0c1f33,#14324d)}
+.tbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:18px;margin-top:48px}
+.tbar p{max-width:560px;color:rgba(241,236,226,.8)}
+.tbar p b{color:var(--paper)}
+.themes .chip{background:transparent;border-color:rgba(241,236,226,.5);color:var(--paper)}
+.themes .chip[aria-selected=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+
+/* pets: stickers you can drag */
+.pets{background:var(--paper2)}
+.pets.sec{padding-bottom:0}
+.ph{display:grid;grid-template-columns:1.3fr 1fr;gap:40px;align-items:end}
+.ph h2.d{font-size:clamp(54px,7vw,116px)}
+.board{position:relative;height:440px;margin-top:50px;border:2px solid var(--ink);border-radius:30px;background:var(--paper) radial-gradient(rgba(18,18,18,.18) 1.2px,transparent 1.4px) 0 0/22px 22px;box-shadow:8px 8px 0 var(--ink);overflow:hidden;touch-action:pan-y}
+.stk{position:absolute;display:flex;flex-direction:column;align-items:center;gap:10px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;rotate:var(--r);transition:scale .2s var(--spring)}
+.stk.drag{cursor:grabbing;scale:1.08;z-index:5}
+.stk .disc{width:130px;height:130px;border-radius:50%;background:#000;border:6px solid var(--white);box-shadow:5px 5px 0 var(--ink),0 0 0 2px var(--ink);display:grid;place-items:center;overflow:hidden}
+.stk img{width:96px;pointer-events:none;animation:bob 2.4s ease-in-out infinite;animation-delay:var(--dl,0s)}
+.stk.px img{image-rendering:pixelated}
+.stk b{padding:4px 12px;border:2px solid var(--ink);border-radius:8px;background:var(--white);font:800 18px/1 var(--display);font-stretch:condensed;text-transform:uppercase;white-space:nowrap}
+@keyframes bob{50%{translate:0 -7px}}
+.drag-hint{position:absolute;right:28px;bottom:22px;font-size:26px;color:var(--mute)}
+.prem{margin-top:90px;padding:90px 0 100px;border-block:2px solid var(--ink);background:linear-gradient(rgba(18,18,18,.07) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,rgba(18,18,18,.07) 1px,transparent 1px) 0 0/40px 40px,var(--paper)}
+.prem-grid{display:grid;grid-template-columns:1fr 1.05fr;gap:56px;align-items:center}
+.ptape{display:inline-block;padding:7px 16px;background:#e6d3ad;rotate:-2deg;clip-path:polygon(2% 0,100% 6%,98% 100%,0 94%)}
+.prem-txt h3{font-size:clamp(54px,6.6vw,108px);margin:22px 0 20px}
+.prem-txt h3 .serif{color:var(--o)}
+.prem-txt>p{font-size:18px;color:var(--ink2);max-width:520px}
+.prem-txt .ctas{margin-top:30px}
+.prem-txt .pfine{margin-top:18px;color:var(--mute);font-size:11.5px}
+.desk{position:relative;padding-top:34px}
+.note{position:absolute;z-index:3;left:-26px;top:0;width:220px;padding:26px 20px 22px;background:#fbe38a;font-size:24px;line-height:1.15;rotate:-5deg;box-shadow:4px 6px 14px rgba(0,0,0,.18)}
+.note::before{content:"";position:absolute;left:50%;top:-12px;width:96px;height:26px;translate:-50% 0;rotate:3deg;background:rgba(222,203,160,.85)}
+.desk .note{transition:opacity .35s,translate .35s var(--ease)}
+.desk.agent .note{opacity:0;translate:0 -14px}
+.note-t{display:none}
+@media (hover:none){.note-k{display:none}.note-t{display:inline}}
+.board2{position:relative;aspect-ratio:720/662;border:2px solid var(--ink);border-radius:30px;background:#29335f;box-shadow:8px 8px 0 var(--ink);overflow:hidden}
+.board2::before{content:"";position:absolute;z-index:2;inset:14px;border:2px dashed rgba(255,255,255,.28);border-radius:20px;pointer-events:none}
+.board2 img,.board2 canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.board2 canvas{opacity:0;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+.board2.live canvas{opacity:1}
+.board2.live #cat{visibility:hidden}
+.dtag,.kcount{position:absolute;z-index:3;bottom:22px;padding:7px 12px;border:2px solid var(--ink);border-radius:8px;background:var(--white);font-size:11px;box-shadow:3px 3px 0 var(--ink)}
+.dtag{left:22px;rotate:-2deg;background:#d9f7c9;color:var(--ink);cursor:pointer;transition:transform .15s var(--ease),box-shadow .15s}
+.dtag:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.dtag:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.kcount{right:22px;rotate:2deg}
+.kcount b{color:var(--o);font-weight:600}
+.coats{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:30px}
+.coat{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px 4px 6px;border:2px solid var(--ink);border-radius:10px;background:var(--white);font-weight:600;font-size:14.5px;transition:transform .15s var(--ease),box-shadow .15s}
+.coat img{width:34px;height:auto;border-radius:6px;background:#29335f}
+.coat:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
+.coat[aria-selected=true]{background:#fbe38a;box-shadow:4px 4px 0 var(--ink)}
+.perm{margin-top:56px}
+.pscreen{position:relative;border-radius:24px;overflow:hidden;border:2px solid rgba(255,255,255,.14);aspect-ratio:1440/450}
+.pscreen img{position:absolute;left:5%;top:0;width:90%}
+.pscreen .mono{position:absolute;left:20px;bottom:16px;color:rgba(255,255,255,.85)}
+.pmini{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+.pmini .pscreen{border-radius:18px}
+.pmini .mono{left:14px;bottom:10px;font-size:10.5px}
+
+/* features: an editorial index */
+.rows{list-style:none;margin-top:56px;border-bottom:2px solid var(--ink)}
+.row{display:grid;grid-template-columns:70px minmax(0,1.15fr) minmax(0,1fr) 40px;gap:24px;align-items:center;padding:24px 14px;border-top:2px solid var(--ink);transition:background .2s,color .2s,padding .3s var(--ease)}
+.row:hover{background:var(--ink);color:var(--paper);padding-left:26px}
+.row h3{font-size:clamp(30px,3.4vw,52px)}
+.row p{font-size:15px;color:var(--ink2)}
+.row:hover p{color:#d6d0c4}
+.row .i{width:30px;height:30px;transition:transform .4s var(--spring)}
+.row:hover .i{transform:rotate(-12deg) scale(1.15);color:var(--o)}
+.new{display:inline-block;font:600 11px var(--mono);letter-spacing:.06em;padding:4px 8px;border-radius:6px;background:var(--o);color:var(--ink);vertical-align:middle;margin-left:10px}
+
+/* numbers */
+.perf{background:var(--o)}
+.perf .sub{color:var(--ink)}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);margin-top:60px;border-block:2px solid var(--ink)}
+.num{padding:34px 22px 30px;border-right:2px solid var(--ink)}
+.num:last-child{border-right:0}
+.num b{display:block;font:800 clamp(64px,8.4vw,140px)/.85 var(--display);font-stretch:condensed;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.num span{display:block;margin-top:16px;font-weight:500;font-size:15px}
+
+/* privacy */
+.privacy{background:var(--blue);color:var(--white)}
+.privacy .sub{color:rgba(255,253,248,.85)}
+.privacy h2 .serif{color:var(--lime)}
+.pcards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:56px}
+.pc{padding:26px;border:2px solid var(--ink);border-radius:24px;background:var(--white);color:var(--ink);box-shadow:6px 6px 0 var(--ink)}
+.pc:nth-child(2){rotate:1deg}.pc:nth-child(3){rotate:-1deg}
+.pc .i{width:30px;height:30px;color:var(--blue)}
+.pc b{display:block;font:800 26px/1 var(--display);font-stretch:condensed;text-transform:uppercase;margin:16px 0 8px}
+.pc p{font-size:14.5px;color:var(--ink2)}
+.plist{display:grid;gap:14px;margin-top:30px}
+details.box{border:2px solid var(--ink);border-radius:20px;background:var(--white);color:var(--ink)}
+details.box summary{cursor:pointer;list-style:none;padding:20px 24px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:12px}
+summary::-webkit-details-marker{display:none}
+details.box summary::after,.faq summary::after{content:"+";font:800 28px/1 var(--display);transition:transform .3s var(--spring)}
+details[open]>summary::after{transform:rotate(45deg)}
+.tbl{overflow-x:auto;padding:0 24px 22px}
+.tbl table{width:100%;border-collapse:collapse;font-size:14px;min-width:620px}
+.tbl th{text-align:left;color:var(--mute);font-weight:600;padding:10px 12px 10px 0;border-bottom:2px solid var(--ink)}
+.tbl td{padding:12px 12px 12px 0;border-bottom:1px solid rgba(18,18,18,.15);color:var(--ink2);vertical-align:top}
+.tbl td b{color:var(--ink)}
+
+/* install */
+.install{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:56px}
+.ic-card{padding:34px;border:2px solid var(--ink);border-radius:30px;background:var(--white);box-shadow:8px 8px 0 var(--ink)}
+.ic-card.lime{background:var(--lime)}
+.ic-card h3{font-size:clamp(36px,3.6vw,56px)}
+.ic-card p{margin-top:10px;color:var(--ink2);max-width:480px}
+.code{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:22px;padding:8px 8px 8px 18px;border-radius:16px;background:var(--ink);color:var(--paper);font:14px var(--mono);overflow-x:auto}
+.code .copy{background:var(--paper);color:var(--ink)}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.badge{display:inline-block;font:600 11px var(--mono);letter-spacing:.06em;padding:5px 10px;border-radius:99px;background:var(--ink);color:var(--lime);vertical-align:middle}
+
+/* releases */
+.rel{margin-top:56px;border-bottom:2px solid var(--ink)}
+.rel article{display:grid;grid-template-columns:260px 1fr;gap:30px;padding:28px 0;border-top:2px solid var(--ink)}
+.rel .v{font:800 clamp(52px,6vw,92px)/.85 var(--display);font-stretch:condensed;display:flex;flex-direction:column;gap:10px}
+.rel .v small{align-self:flex-start;font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:99px;background:var(--o)}
+.rel ul{padding-left:18px;display:grid;gap:6px;color:var(--ink2);max-width:760px}
+.rel a.more{display:inline-block;margin-top:12px;font-weight:600;border-bottom:2px solid var(--o)}
+
+/* faq */
+.two{display:grid;grid-template-columns:1fr 1.25fr;gap:60px;align-items:start}
+.two h2.d{font-size:clamp(54px,6.4vw,104px)}
+.faq{border-bottom:2px solid var(--ink)}
+.faq details{border-top:2px solid var(--ink)}
+.faq summary{cursor:pointer;list-style:none;padding:22px 4px;font-weight:600;font-size:18px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.faq p{color:var(--ink2);padding:0 4px 24px;max-width:66ch}
+
+/* final */
+.final{background:var(--ink);color:var(--paper);padding:130px 0 0;overflow:hidden}
+.final .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:30px}
+.final h2.d{font-size:clamp(50px,7vw,112px);max-width:12ch;margin:0}
+.final h2 .serif{color:var(--o)}
+.final .btn{box-shadow:4px 4px 0 var(--o);color:var(--ink)}
+.final .btn:hover{box-shadow:6px 6px 0 var(--o)}
+.final .btn-ink{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+.big{display:flex;justify-content:space-between;margin-top:80px;padding:0 10px;font:800 1px/0.8 var(--display);font-stretch:condensed;text-transform:uppercase;color:var(--paper);user-select:none}
+.big span{display:inline-block;transform:translateY(40%);transition:transform 1s var(--ease),color .3s}
+.big.in span{transform:none}
+.big span:nth-child(2){transition-delay:.06s}.big span:nth-child(3){transition-delay:.12s}.big span:nth-child(4){transition-delay:.18s}.big span:nth-child(5){transition-delay:.24s}
+.big span:hover{color:var(--o)}
+footer{background:var(--ink);color:#b9b3a8;font-size:14px;padding:26px 0 40px;border-top:2px solid #2c2a27}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
+footer nav{display:flex;gap:20px;flex-wrap:wrap}
+footer a:hover{color:var(--paper)}
+
+/* pointer ring */
+.cur{position:fixed;left:0;top:0;z-index:95;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid #fff;border-radius:50%;pointer-events:none;mix-blend-mode:difference;opacity:0;transition:width .25s var(--ease),height .25s var(--ease),margin .25s var(--ease),opacity .2s}
+.cur.on{opacity:1}
+.cur.big{width:64px;height:64px;margin:-32px 0 0 -32px}
+
+@media (max-width:1000px){
+  .links{display:none}
+  .cl-row,.ph,.two,.install,.prem-grid{grid-template-columns:1fr}
+  .note{left:0}
+  .cl-list{grid-template-columns:1fr 1fr;row-gap:10px}
+  .cl-list li:nth-child(2){border-right:0;margin-right:0}
+  .pcards{grid-template-columns:1fr}
+  .nums{grid-template-columns:1fr 1fr}
+  .num:nth-child(2){border-right:0}
+  .num:nth-child(-n+2){border-bottom:2px solid var(--ink)}
+  .row{grid-template-columns:50px 1fr 30px}
+  .row p{grid-column:2/3;grid-row:2}
+  .rel article{grid-template-columns:1fr;gap:12px}
+  .deck{margin-right:40px}
+}
+@media (max-width:640px){
+  .wrap{padding:0 20px}
+  .sec{padding:84px 0}
+  .nav{inset:10px 10px auto}
+  .pill{height:36px;padding:0 12px}
+  .brand .mono{display:none}
+  .pinbox{padding:64px 20px 26px;min-height:0}
+  .brew{width:100%;justify-content:space-between;font-size:11.5px;padding-left:14px}
+  .btn{width:100%}
+  .caps{gap:16px;margin:32px 0 16px}
+  .cap img{height:58px}
+  .cap figcaption{font-size:10px;padding:6px 3px 7px}
+  .track{padding:0 20px}
+  .panel{padding:20px;border-radius:24px;box-shadow:5px 5px 0 var(--ink)}
+  .pbody{grid-template-columns:1fr}
+  .keys{width:100%}
+  .key{flex:1;height:112px}
+  .cl-list{grid-template-columns:1fr}
+  .cl-list li{border-right:0;margin-right:0;border-bottom:2px solid #3a3733}
+  .deck{margin-right:22px;margin-top:40px}
+  .card{transform:translate(calc(var(--d) * 8px),calc(var(--d) * -8px)) rotate(calc(var(--d) * 1deg)) scale(calc(1 - var(--d) * .03));border-radius:16px}
+  .card .mono{left:12px;bottom:8px;font-size:10px}
+  .tlist{gap:4px 18px}
+  .tn[aria-selected=true] img{width:40px}
+  .board{height:380px}
+  .stk .disc{width:86px;height:86px;border-width:4px}
+  .stk img{width:64px}
+  .stk b{font-size:14px}
+  .stk:nth-child(1){left:4%!important}.stk:nth-child(2){left:22%!important;top:52%!important}.stk:nth-child(3){left:38%!important}.stk:nth-child(4){left:56%!important;top:50%!important}.stk:nth-child(5){left:66%!important;top:8%!important}
+  .drag-hint{font-size:18px;right:16px}
+  .ic-card{padding:24px}
+  .prem{padding:70px 0}
+  .note{width:170px;font-size:19px;padding:20px 16px 16px}
+  .coat{font-size:13px;padding-right:10px}
+  .pmini{grid-template-columns:1fr}
+  .dtag{display:none}
+  .num{padding:24px 14px}
+  .row{gap:14px;padding:20px 6px}
+  .row:hover{padding-left:12px}
+  .final{padding-top:90px}
+}
+/* opening: the app icon flies into the notch, the notch opens into the page */
+.splash{position:fixed;inset:0;z-index:100;overflow:hidden;cursor:pointer}
+.iris{position:absolute;top:0;left:50%;width:170px;height:32px;transform:translateX(-50%);border-radius:0 0 16px 16px;background:#000;box-shadow:0 0 0 200vmax var(--ink);transition:width .55s cubic-bezier(.3,1.35,.5,1),height .55s cubic-bezier(.3,1.35,.5,1),border-radius .5s,background-color .35s}
+.iris-in{height:100%;display:flex;align-items:center;justify-content:center;gap:12px;color:#fff;font:800 24px/1 var(--display);font-stretch:condensed;text-transform:uppercase;opacity:0;transition:opacity .25s}
+.iris-in img{width:34px;height:34px;border-radius:9px}
+.flyicon{position:absolute;left:50%;top:50%;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:26px;opacity:0;transform:scale(.7);transition:transform .7s cubic-bezier(.6,0,.2,1),opacity .4s;box-shadow:0 0 80px 10px rgba(255,91,31,.35)}
+.splash.p0 .flyicon{opacity:1;transform:scale(1);transition:transform .6s cubic-bezier(.2,1.4,.4,1),opacity .4s}
+.splash.p1 .flyicon{opacity:0;transform:translateY(calc(-50vh + 40px)) scale(.3)}
+.splash.p1 .iris{width:min(360px,80vw);height:78px;border-radius:0 0 30px 30px;transition-delay:.35s}
+.splash.p1 .iris-in{opacity:1;transition-delay:.6s}
+.splash.p2 .iris{width:100vw;height:100vh;border-radius:0;background-color:transparent;transition:width .85s cubic-bezier(.7,0,.15,1),height .85s cubic-bezier(.7,0,.15,1),border-radius .85s,background-color .45s .15s}
+.splash.p2 .iris-in{opacity:0;transition-delay:0s}
+.splash .skip{position:absolute;right:22px;bottom:20px;color:rgba(255,255,255,.45);transition:opacity .3s}
+.splash.p2 .skip{opacity:0}
+@media (prefers-reduced-motion:reduce){
+  .splash{display:none}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .rv,.fit>span,.big span{opacity:1;transform:none}
+}
+</style>
+<noscript><style>.splash{display:none}.rv,.fit>span,.big span{opacity:1;transform:none}.fit{font-size:11vw;white-space:normal;width:auto}.big{font-size:24vw}</style></noscript>
+</head>
+<body>
+<div class="splash" id="splash" aria-hidden="true"><div class="iris"><div class="iris-in"><img src="{{root}}assets/icon-192.webp" alt="">Roost</div></div><img class="flyicon" src="{{root}}assets/icon-192.webp" alt=""><span class="skip mono">[[Bấm để bỏ qua||Click to skip]]</span></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="m23 7-7 5 7 5V7Z"/><rect x="1" y="5" width="15" height="14" rx="2"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2Z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><path d="m4 17 6-5-6-5M12 19h8"/></symbol>
+  <symbol id="i-face" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 12.6a10 10 0 0 1 14 0M8.5 16.1a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 20 0M12 20h.01"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-gh" viewBox="0 0 24 24"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3.1-.3 6.4-1.5 6.4-7A5.4 5.4 0 0 0 20 4.8 5 5 0 0 0 19.9 1S18.7.6 16 2.5a13.4 13.4 0 0 0-7 0C6.3.6 5.1 1 5.1 1A5 5 0 0 0 5 4.8a5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.3 6.6 6.4 7a3.4 3.4 0 0 0-.9 2.6V22"/></symbol>
+  <symbol id="apple" viewBox="0 0 24 24"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1ZM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5Z"/></symbol>
+</svg>
+<script>if(matchMedia('(min-width:901px)').matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('pin-on')</script>
+
+<header class="nav">
+  <a class="pill brand" href="{{root}}[[||en/]]"><img src="{{root}}assets/icon-192.webp" alt="" width="20" height="20"><span>Roost</span><span class="mono">v{{version}}</span></a>
+  <div class="nr">
+  <nav class="pill links" aria-label="[[Mục||Sections]]">
+    <a href="#tour">[[Tính năng||Features]]</a>
+    <a href="#claude">Claude Code</a>
+    <a href="#themes">[[Giao diện||Themes]]</a>
+    <a href="#privacy">[[Riêng tư||Privacy]]</a>
+    <a href="#faq">[[Hỏi đáp||FAQ]]</a>
+  </nav>
+    <a class="pill" href="{{other}}" hreflang="[[en||vi]]" lang="[[en||vi]]">[[EN||VI]]</a>
+    <a class="pill get" href="{{dmg}}"><svg class="apple" style="width:13px;height:13px" aria-hidden="true"><use href="#apple"/></svg>[[Tải về||Download]]</a>
+  </div>
+</header>
+
+<main>
+<section class="hero" id="hero">
+  <div class="pinbox">
+    <div class="nt">
+      <img class="nt-c" src="{{root}}assets/shots/standard-collapsed.webp" width="600" height="64" alt="">
+      <img class="nt-o" id="nto" src="{{root}}assets/shots/standard-media.webp" width="1440" height="376" alt="[[Notch Roost đang mở: nhạc và lịch (ảnh chụp thật)||The Roost notch, open: music and calendar (real capture)]]">
+    </div>
+    <p class="hint mono" aria-hidden="true">[[Cuộn xuống, notch sẽ mở||Scroll down to open the notch]] <i>↓</i></p>
+    <div class="ntabs" role="tablist" aria-label="[[Tab của notch||Notch tabs]]">
+      <button class="chip" role="tab" aria-selected="true" data-k="media">[[Nhạc và lịch||Music and calendar]]</button>
+      <button class="chip" role="tab" aria-selected="false" data-k="ai">[[Mức dùng AI||AI usage]]</button>
+      <button class="chip" role="tab" aria-selected="false" data-k="tray">[[Khay file||File tray]]</button>
+      <button class="chip" role="tab" aria-selected="false" data-k="system">[[Hệ thống||System]]</button>
+    </div>
+    <div class="stks" aria-hidden="true">
+      <span class="s s1"><span><b>[[0,01%||0.01%]]</b>[[CPU khi rảnh||CPU at idle]]</span></span>
+      <span class="s s2">[[Miễn phí<br>MIT||Free<br>MIT]]</span>
+      <span class="s s3"><img src="{{root}}assets/shots/pet-standard.webp" width="60" height="64" alt=""></span>
+      <span class="s s4">[[5 giao diện||5 themes]]</span>
+    </div>
+    <h1 class="d" id="h1"><span class="fit l1"><span>[[Notch nhỏ.||A tiny notch.]]</span></span><span class="fit l2"><span>[[<em class="serif">việc gì</em> cũng có chỗ.||<em class="serif">room</em> for everything.]]</span></span></h1>
+    <div class="hrow">
+      <p class="lead">[[Roost biến notch MacBook thành chỗ cho <b>nhạc, lịch, khay file, mức dùng AI</b> và <b>yêu cầu của Claude Code</b>. Rê chuột lên là thấy, không mở thêm cửa sổ nào.||Roost turns your MacBook notch into a home for <b>music, calendar, a file tray, AI usage</b> and <b>Claude Code requests</b>. Hover to see it, no extra windows.]]</p>
+      <div class="ctas">
+        <a class="btn btn-ink" href="{{dmg}}"><svg class="apple" aria-hidden="true"><use href="#apple"/></svg>[[Tải cho Mac||Download for Mac]] <small>{{version}}</small></a>
+        <div class="brew"><span><b>brew</b> install --cask letoan1/tap/roost</span><button class="copy" data-copy="brew install --cask letoan1/tap/roost"><svg class="i" style="width:15px;height:15px" aria-hidden="true"><use href="#i-copy"/></svg><span>[[Chép||Copy]]</span></button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="caps" id="tapes" aria-label="[[Ảnh chụp thật của mọi giao diện||Real captures of every theme]]">
+  <div class="caprow"><div class="tr">{{marq1}}</div></div>
+  <div class="caprow rev" aria-hidden="true"><div class="tr">{{marq2}}</div></div>
+</div>
+
+<section class="hs" id="tour">
+  <div class="hs-pin" id="hspin">
+    <div class="track" id="track">
+      <div class="intro">
+        <span class="lab mono">01 / [[Mỗi ngày||Every day]]</span>
+        <h2 class="d">[[Bốn việc.<br><em class="serif">Một</em> cái notch.||Four jobs.<br><em class="serif">One</em> notch.]]</h2>
+        <p class="sub">[[Những thứ bạn mở hằng ngày, gom về chỗ con trỏ chuột vẫn đi qua.||The things you open every day, gathered where your pointer already goes.]]</p>
+        <span class="go mono pill">[[Cuộn tiếp||Keep scrolling]] →</span>
+      </div>
+      <article class="panel c-o">
+        <div class="ptop"><span class="pn d">01</span><span class="ptag mono">[[Nhạc và lịch||Music and calendar]]</span></div>
+        <div class="pimg"><img loading="lazy" src="{{root}}assets/shots/standard-media.webp" width="1440" height="376" alt="[[Tab nhạc và lịch, ảnh chụp thật||Music and calendar tab, real capture]]"></div>
+        <div class="pbody">
+          <div><h3 class="d">[[Đang nghe gì, họp lúc nào||What's playing, what's next]]</h3><p>[[Spotify, Apple Music, YouTube hay Podcasts. Ảnh bìa và sóng nhạc ở hai cánh notch, lịch 7 ngày nằm ngay bên cạnh.||Spotify, Apple Music, YouTube or Podcasts. Artwork and a live waveform on the notch wings, a 7-day calendar right beside them.]]</p></div>
+          <ul><li>[[Lời bài hát chạy theo nhạc, karaoke tách giọng ngay trên Mac||Synced lyrics, on-device karaoke vocal removal]]</li><li>[[Một nút vào thẳng Meet, Zoom hay Teams||One button straight into Meet, Zoom or Teams]]</li><li>[[Hẹn giờ tắt nhạc, nhỏ dần rồi dừng||A sleep timer that fades out, then stops]]</li></ul>
+        </div>
+      </article>
+      <article class="panel c-l">
+        <div class="ptop"><span class="pn d">02</span><span class="ptag mono">[[Mức dùng AI||AI usage]]</span></div>
+        <div class="pimg"><img loading="lazy" src="{{root}}assets/shots/standard-ai.webp" width="1440" height="376" alt="[[Tab mức dùng AI, ảnh chụp thật||AI usage tab, real capture]]"></div>
+        <div class="pbody">
+          <div><h3 class="d">[[Claude và Codex còn bao nhiêu||How much Claude and Codex is left]]</h3><p>[[Hạn mức 5 giờ và 7 ngày của cả hai trong một tab, kèm token và chi phí ước tính đọc từ file phiên trên máy.||Both 5-hour and 7-day limits in one tab, plus tokens and estimated cost read from session files on your Mac.]]</p></div>
+          <ul><li>[[Bấm chip mức dùng ở cánh notch để mở||Click the usage chip on the notch wing to open it]]</li><li>[[Codex đọc từ file trên máy, không gọi mạng||Codex is read from local files, no network]]</li></ul>
+        </div>
+      </article>
+      <article class="panel c-b">
+        <div class="ptop"><span class="pn d">03</span><span class="ptag mono">[[Khay file||File tray]]</span></div>
+        <div class="pimg"><img loading="lazy" src="{{root}}assets/shots/standard-tray.webp" width="1440" height="376" alt="[[Khay file, ảnh chụp thật||File tray, real capture]]"></div>
+        <div class="pbody">
+          <div><h3 class="d">[[Cất tạm, kéo ra||Park it, drag it out]]</h3><p>[[Thả file lên notch rồi kéo sang app khác. Ảnh chụp màn hình tự bay vào khay, kể cả khi chụp vào clipboard.||Drop files on the notch, then drag them into another app. Screenshots fly in automatically, even ones taken to the clipboard.]]</p></div>
+          <ul><li>[[Phím cách mở Quick Look, chuột phải để AirDrop||Space for Quick Look, right-click to AirDrop]]</li><li>[[iPhone gửi ảnh, file, link qua Portal||Your iPhone sends photos, files and links via Portal]]</li></ul>
+        </div>
+      </article>
+      <article class="panel c-p">
+        <div class="ptop"><span class="pn d">04</span><span class="ptag mono">[[Hệ thống||System]]</span></div>
+        <div class="pimg"><img loading="lazy" src="{{root}}assets/shots/standard-system.webp" width="1440" height="376" alt="[[Tab hệ thống, ảnh chụp thật||System tab, real capture]]"></div>
+        <div class="pbody">
+          <div><h3 class="d">[[Máy đang thế nào||How your Mac is doing]]</h3><p>[[CPU, bộ nhớ, pin, mạng, ổ đĩa và nhiệt độ trên một trang. Chỉ đo khi tab đang mở, đóng là thôi.||CPU, memory, battery, network, disk and temperature on one page. Measured only while the tab is open.]]</p></div>
+          <ul><li>[[Âm lượng riêng từng app, chọn loa và mic||Per-app volume, pick speakers and mic]]</li><li>[[Giữ máy thức, lau phím, báo mất mạng||Keep awake, keyboard cleaning, network alerts]]</li></ul>
+        </div>
+      </article>
+    </div>
+    <div class="hs-bar" aria-hidden="true"><i id="hsbar"></i></div>
+  </div>
+</section>
+
+<section class="claude sec" id="claude">
+  <div class="wrap">
+    <span class="lab mono rv">02 / Claude Code [[và||and]] Codex</span>
+    <h2 class="d rv">[[Claude hỏi.<br><em class="serif">Bạn quyết.</em>||Claude asks.<br><em class="serif">You decide.</em>]]</h2>
+    <div class="cl-row rv">
+      <p class="sub">[[Khi Claude Code xin chạy lệnh, sửa file hay hỏi bạn một câu, notch tự mở và hiện thẻ. Trả lời bằng phím tắt rồi quay lại việc đang làm. Thử bấm hai phím bên cạnh xem.||When Claude Code wants to run a command, edit a file or ask you something, the notch opens with a card. Answer with a shortcut and get back to work. Try the two keys here.]]</p>
+      <div class="keys">
+        <button class="key y" data-stamp="[[Đã cho phép||Allowed]]"><span class="stamp"></span><b>⌃⌥Y</b><small>[[Cho phép||Allow]]</small></button>
+        <button class="key n" data-stamp="[[Đã từ chối||Denied]]"><span class="stamp" style="color:var(--o)"></span><b>⌃⌥N</b><small>[[Từ chối||Deny]]</small></button>
+      </div>
+    </div>
+    <figure class="perm rv">
+      <div class="pscreen w-standard"><img loading="lazy" src="{{root}}assets/shots/claude-permission.webp" width="1440" height="384" alt="[[Thẻ Claude Code xin chạy lệnh trên notch, ảnh chụp thật||Claude Code asking to run a command on the notch, real capture]]"><span class="mono">[[Mặc định / ảnh chụp thật||Default / real capture]]</span></div>
+      <div class="pmini">
+        <div class="pscreen w-pixel"><img loading="lazy" src="{{root}}assets/shots/perm-pixel.webp" width="1440" height="384" alt="[[Cùng thẻ đó trong giao diện Pixel||The same card in the Pixel theme]]"><span class="mono">Pixel</span></div>
+        <div class="pscreen w-beret"><img loading="lazy" src="{{root}}assets/shots/perm-beret.webp" width="1440" height="400" alt="[[Cùng thẻ đó trong giao diện Béret||The same card in the Béret theme]]"><span class="mono">Béret</span></div>
+      </div>
+    </figure>
+    <ol class="cl-list">
+      <li class="rv"><span class="mono">01</span><h3>[[Xem kỹ rồi duyệt||Look, then approve]]</h3><p>[[Mở cả lệnh hoặc phần thay đổi của file, từ chối kèm lời nhắn. Lệnh rủi ro có viền đỏ.||See the whole command or diff, reject with a note. Risky commands get a red outline.]]</p></li>
+      <li class="rv"><span class="mono">02</span><h3>[[Nhiều phiên, một hàng đợi||Many sessions, one queue]]</h3><p>[[Biết project nào, phiên nào đang hỏi. Trả lời thẻ này không đụng thẻ khác.||Know which project and session is asking. Answering one card leaves the rest alone.]]</p></li>
+      <li class="rv"><span class="mono">03</span><h3>[[Cho phép hẹp nhất||Narrowest allow]]</h3><p>[[Luôn cho phép chỉ áp đúng quy tắc Claude gợi ý, ghi rõ nơi lưu, thu hồi được.||Always allow applies only the rule Claude suggests, shows where it's saved, and can be revoked.]]</p></li>
+      <li class="rv"><span class="mono">04</span><h3>[[Không bao giờ làm treo||Never blocks]]</h3><p>[[Tắt Roost thì hook trả về ngay, terminal hỏi bạn như bình thường. Dùng được cả Codex CLI.||Quit Roost and the hook returns at once; the terminal asks as usual. Works with Codex CLI too.]]</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="themes sec" id="themes" data-t="standard">
+  <div class="wrap">
+    <span class="lab mono rv">03 / [[Giao diện||Themes]]</span>
+    <h2 class="d rv">[[Năm giao diện.<br><em class="serif">Năm tính cách.</em>||Five themes.<br><em class="serif">Five moods.</em>]]</h2>
+    <p class="sub rv">[[Không chỉ đổi màu: mỗi giao diện vẽ lại từng tab, nút bấm và cả thú cưng. Bấm vào chồng ảnh để lật.||Not a color swap: every theme redraws each tab, button and even the pet. Click the stack to flip through.]]</p>
+    <div class="tlist rv" role="tablist" aria-label="[[Chọn giao diện||Choose a theme]]">
+      <button class="tn" role="tab" aria-selected="true" data-t="standard">[[Mặc định||Default]]<img src="{{root}}assets/shots/pet-standard.webp" width="60" height="64" alt=""></button>
+      <button class="tn" role="tab" aria-selected="false" data-t="pixel">Pixel<img src="{{root}}assets/shots/pet-pixel.webp" width="60" height="64" alt="" style="image-rendering:pixelated"></button>
+      <button class="tn" role="tab" aria-selected="false" data-t="cassette">Cassette<img src="{{root}}assets/shots/pet-cassette.webp" width="60" height="64" alt=""></button>
+      <button class="tn" role="tab" aria-selected="false" data-t="vangogh">Van Gogh<img src="{{root}}assets/shots/pet-vangogh.webp" width="60" height="64" alt=""></button>
+      <button class="tn" role="tab" aria-selected="false" data-t="beret">Béret<img src="{{root}}assets/shots/pet-beret.webp" width="60" height="64" alt=""></button>
+    </div>
+    <div class="deck rv" id="deck" role="img" aria-label="[[Ảnh chụp thật của giao diện đang chọn||Real capture of the selected theme]]">
+      <div class="card w-standard" data-t="standard" style="--d:0"><img loading="lazy" src="{{root}}assets/shots/standard-media.webp" width="1440" height="376" alt=""><span class="mono">[[Mặc định||Default]] / [[ảnh chụp thật||real capture]]</span></div>
+      <div class="card w-pixel" data-t="pixel" style="--d:1"><img loading="lazy" src="{{root}}assets/shots/pixel-media.webp" width="1440" height="376" alt=""><span class="mono">Pixel 8-bit / [[ảnh chụp thật||real capture]]</span></div>
+      <div class="card w-cassette" data-t="cassette" style="--d:2"><img loading="lazy" src="{{root}}assets/shots/cassette-media.webp" width="1440" height="376" alt=""><span class="mono">Cassette / [[ảnh chụp thật||real capture]]</span></div>
+      <div class="card w-vangogh" data-t="vangogh" style="--d:3"><img loading="lazy" src="{{root}}assets/shots/vangogh-media.webp" width="1440" height="376" alt=""><span class="mono">Van Gogh / [[ảnh chụp thật||real capture]]</span></div>
+      <div class="card w-beret" data-t="beret" style="--d:4"><img loading="lazy" src="{{root}}assets/shots/beret-media.webp" width="1440" height="376" alt=""><span class="mono">Béret / [[ảnh chụp thật||real capture]]</span></div>
+    </div>
+    <div class="tbar">
+      <p id="tdesc"></p>
+      <div class="ntabs" style="margin:0" role="tablist" aria-label="[[Tab||Tabs]]" id="ttabs">
+        <button class="chip" role="tab" aria-selected="true" data-k="media">[[Nhạc||Music]]</button>
+        <button class="chip" role="tab" aria-selected="false" data-k="ai">[[Mức dùng AI||AI usage]]</button>
+        <button class="chip" role="tab" aria-selected="false" data-k="tray">[[Khay file||Tray]]</button>
+        <button class="chip" role="tab" aria-selected="false" data-k="system">[[Hệ thống||System]]</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="pets sec" id="pets">
+  <div class="wrap">
+    <div class="ph">
+      <div class="rv">
+        <span class="lab mono">04 / [[Thú cưng||Pets]]</span>
+        <h2 class="d">[[Năm bạn nhỏ.<br><em class="serif">Kéo thử đi.</em>||Five tiny friends.<br><em class="serif">Drag them.</em>]]</h2>
+      </div>
+      <p class="sub rv">[[Mỗi giao diện một con, ngồi ngay trên notch. Nhún theo nhạc, nhìn theo con trỏ, đeo tai nghe khi âm thanh ra AirPods.||One per theme, sitting right on the notch. They bob to the music, follow your pointer and put on headphones when sound goes to AirPods.]]</p>
+    </div>
+    <div class="board rv" id="board">
+      <div class="stk" style="left:6%;top:14%;--r:-8deg;--dl:0s" role="img" aria-label="[[Cáo nhỏ, giao diện Mặc định||Little fox, Default theme]]"><span class="disc"><img loading="lazy" src="{{root}}assets/shots/pet-standard.webp" width="60" height="64" alt=""></span><b>[[Cáo nhỏ||Little fox]]</b></div>
+      <div class="stk px" style="left:27%;top:44%;--r:6deg;--dl:.4s" role="img" aria-label="[[Khủng long, giao diện Pixel||Pixel dino, Pixel theme]]"><span class="disc"><img loading="lazy" src="{{root}}assets/shots/pet-pixel.webp" width="60" height="64" alt=""></span><b>[[Khủng long||Pixel dino]]</b></div>
+      <div class="stk" style="left:45%;top:10%;--r:-3deg;--dl:.8s" role="img" aria-label="[[Walkman, giao diện Cassette||Walkman, Cassette theme]]"><span class="disc"><img loading="lazy" src="{{root}}assets/shots/pet-cassette.webp" width="60" height="64" alt=""></span><b>Walkman</b></div>
+      <div class="stk" style="left:63%;top:46%;--r:9deg;--dl:1.2s" role="img" aria-label="[[Hoạ sĩ tí hon, giao diện Van Gogh||Tiny painter, Van Gogh theme]]"><span class="disc"><img loading="lazy" src="{{root}}assets/shots/pet-vangogh.webp" width="60" height="64" alt=""></span><b>[[Hoạ sĩ||Painter]]</b></div>
+      <div class="stk" style="left:80%;top:12%;--r:-10deg;--dl:1.6s" role="img" aria-label="[[Ma Béret, giao diện Béret||Béret ghost, Béret theme]]"><span class="disc"><img loading="lazy" src="{{root}}assets/shots/pet-beret.webp" width="60" height="64" alt=""></span><b>[[Ma Béret||Béret ghost]]</b></div>
+      <span class="drag-hint serif" aria-hidden="true">[[kéo chúng đi đâu tuỳ bạn||put them wherever you like]] ↖</span>
+    </div>
+  </div>
+  <div class="prem" id="premium">
+    <div class="wrap prem-grid">
+      <div class="prem-txt rv">
+        <span class="ptape mono">[[Premium, thú cưng trên màn hình||Premium, a pet for your desktop]]</span>
+        <h3 class="d">[[Bạn gõ phím,<br><em class="serif">mèo gõ theo.</em>||You type,<br><em class="serif">the cat types too.</em>]]</h3>
+        <p>[[Mới trong {{version}}: một chú mèo ngồi sau bàn phím tí hon ở góc màn hình. Bạn bấm phím nào, chân nó bấm đúng phím đó. Xoa đầu là nó híp mắt, nhạc lên là nó nhún, ngừng gõ một lúc là nó cuộn tròn ngủ.||New in {{version}}: a cat behind a tiny keyboard in the corner of your screen. Press a key and its paw presses the same one. Pat its head and it melts, play music and it bobs along, stop typing for a while and it curls up for a nap.]]</p>
+        <div class="ctas">
+          <a class="btn btn-ink" href="{{dmg}}"><svg class="apple" aria-hidden="true"><use href="#apple"/></svg>[[Tải Roost||Download Roost]]</a>
+          <a class="btn" href="#faq">[[Premium là gì?||What's Premium?]]</a>
+        </div>
+        <p class="pfine mono">[[Mở bằng key Premium / kiểm tra ngay trên máy / 8 bộ lông||Unlocked with a Premium key / checked on your Mac / 8 coats]]</p>
+      </div>
+      <div class="desk rv">
+        <span class="note serif" aria-hidden="true"><span class="note-k">[[Gõ thử vài phím xem||Go on, type something]]</span><span class="note-t">[[Chạm vào mèo xem||Tap the cat]]</span></span>
+        <div class="board2">
+          <img id="cat" loading="lazy" src="{{root}}assets/shots/pet/ginger-tabby-still.webp" width="720" height="662" alt="[[Mèo Premium sau bàn phím tí hon, vẽ bằng chính code của app||The Premium cat behind its tiny keyboard, drawn by the app's own code]]">
+          <canvas id="catc" aria-hidden="true"></canvas>
+          <button class="dtag mono" id="agent" type="button" hidden>✦ [[Xem AI agent làm việc||Watch an AI agent]]</button>
+          <span class="kcount mono" aria-live="off">[[Phím đã gõ||Keys typed]] <b id="kc">0</b></span>
+        </div>
+        <div class="coats" role="tablist" aria-label="[[Bộ lông||Coats]]">
+          <button class="coat" role="tab" aria-selected="false" data-c="classic-black"><img src="{{root}}assets/shots/pet/classic-black-head.webp" width="88" height="84" alt="">[[Mèo mun||Classic Black]]</button>
+          <button class="coat" role="tab" aria-selected="true" data-c="ginger-tabby"><img src="{{root}}assets/shots/pet/ginger-tabby-head.webp" width="88" height="84" alt="">[[Cam vằn||Ginger Tabby]]</button>
+          <button class="coat" role="tab" aria-selected="false" data-c="golden-shaded"><img src="{{root}}assets/shots/pet/golden-shaded-head.webp" width="88" height="84" alt="">[[Vàng khói||Golden Shaded]]</button>
+          <button class="coat" role="tab" aria-selected="false" data-c="mochi-calico"><img src="{{root}}assets/shots/pet/mochi-calico-head.webp" width="88" height="84" alt="">[[Tam thể||Mochi Calico]]</button>
+          <button class="coat" role="tab" aria-selected="false" data-c="tuxedo"><img src="{{root}}assets/shots/pet/tuxedo-head.webp" width="88" height="84" alt="">Tuxedo</button>
+          <button class="coat" role="tab" aria-selected="false" data-c="blue-smoke"><img src="{{root}}assets/shots/pet/blue-smoke-head.webp" width="88" height="84" alt="">[[Xám khói||Blue Smoke]]</button>
+          <button class="coat" role="tab" aria-selected="false" data-c="peach-cream"><img src="{{root}}assets/shots/pet/peach-cream-head.webp" width="88" height="84" alt="">[[Kem đào||Peach Cream]]</button>
+          <button class="coat" role="tab" aria-selected="false" data-c="tortie"><img src="{{root}}assets/shots/pet/tortie-head.webp" width="88" height="84" alt="">[[Đồi mồi||Tortie]]</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="features">
+  <div class="wrap">
+    <span class="lab mono rv">05 / [[Và còn nữa||And more]]</span>
+    <h2 class="d rv">[[Chín thứ nhỏ<br><em class="serif">dùng hoài không chán.</em>||Nine small things<br><em class="serif">you'll keep using.</em>]]</h2>
+    <ol class="rows">
+      <li class="row rv"><span class="mono">01</span><h3 class="d">[[Không gian dự án||Project workspaces]]<span class="new">[[MỚI||NEW]]</span></h3><p>[[Mở thư mục, terminal và trình soạn thảo của từng dự án ngay trên notch.||Open each project's folder, terminal and editor right from the notch.]]</p><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg></li>
+      <li class="row rv"><span class="mono">02</span><h3 class="d">[[Rái, trợ lý||Rái, the assistant]]</h3><p>[[Chọn một đoạn rồi bấm <kbd>⌃⌥R</kbd>: tóm tắt, dịch, viết lại ngay trong notch, bằng API key Claude của bạn.||Select text and press <kbd>⌃⌥R</kbd> to summarize, translate or rewrite in the notch, with your own Claude API key.]]</p><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg></li>
+      <li class="row rv"><span class="mono">03</span><h3 class="d">TeamLink</h3><p>[[Gõ cửa, nhắn tin, gửi file lên notch của đồng đội. Mã hoá đầu cuối, server tự dựng trên Cloudflare.||Knock, message and send files to a teammate's notch. End-to-end encrypted, on your own Cloudflare relay.]]</p><svg class="i" aria-hidden="true"><use href="#i-users"/></svg></li>
+      <li class="row rv"><span class="mono">04</span><h3 class="d">[[Portal từ iPhone||Portal from iPhone]]</h3><p>[[Hất ảnh, file, link từ iPhone, máy bay giấy đáp thẳng vào khay qua mạng nội bộ.||Fling photos, files and links from your iPhone; a paper plane lands them in the tray over your local network.]]</p><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg></li>
+      <li class="row rv"><span class="mono">05</span><h3 class="d">Live Activity</h3><p>[[Build CI hay lệnh chạy lâu nằm trên cánh notch tới khi xong, bằng <kbd>roost live</kbd> và <kbd>roost push</kbd>.||CI builds and long jobs live on the notch until they finish, with <kbd>roost live</kbd> and <kbd>roost push</kbd>.]]</p><svg class="i" aria-hidden="true"><use href="#i-term"/></svg></li>
+      <li class="row rv"><span class="mono">06</span><h3 class="d">[[Gương camera||Camera mirror]]</h3><p>[[Soi trước khi họp, nhắc lệch khung, bật đèn viền khi thiếu sáng.||Check yourself before a call, with framing hints and a ring light when it's dark.]]</p><svg class="i" aria-hidden="true"><use href="#i-cam"/></svg></li>
+      <li class="row rv"><span class="mono">07</span><h3 class="d">[[Mở khoá bằng mặt||Face unlock]]</h3><p>[[Nhìn vào camera, chớp mắt nhẹ là Mac mở khoá. Dữ liệu mã hoá, chỉ nằm trên máy này.||Look at the camera and blink to unlock. Data is encrypted and never leaves this Mac.]]</p><svg class="i" aria-hidden="true"><use href="#i-face"/></svg></li>
+      <li class="row rv"><span class="mono">08</span><h3 class="d">[[Thông báo gọn||Quiet alerts]]</h3><p>[[Âm lượng, độ sáng, pin, tai nghe, Caps Lock, bộ gõ V/E và mất mạng hiện ở hai cánh notch.||Volume, brightness, battery, headphones, Caps Lock, input source and network drops show on the notch wings.]]</p><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg></li>
+      <li class="row rv"><span class="mono">09</span><h3 class="d">[[Màn hình khoá||Lock screen]]</h3><p>[[Ảnh bìa, lời bài hát và một dòng thông tin dưới đồng hồ: âm lịch, cuộc họp, pin.||Artwork, lyrics and a line of info under the clock: lunar date, next meeting, battery.]]</p><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg></li>
+    </ol>
+  </div>
+</section>
+
+<section class="perf sec" id="perf">
+  <div class="wrap">
+    <span class="lab mono rv" style="--o:var(--ink)">06 / [[Hiệu năng||Performance]]</span>
+    <h2 class="d rv">[[Nhẹ tới mức<br><em class="serif">quên là nó đang chạy.</em>||So light<br><em class="serif">you forget it's running.</em>]]</h2>
+    <p class="sub rv">[[Không vòng lặp nền. Roost chỉ thức dậy khi có sự kiện, mọi hiệu ứng chạy bằng Core Animation.||No background loops. Roost wakes only on events, and every animation runs on Core Animation.]]</p>
+    <div class="nums">
+      <div class="num rv"><b data-n="0.01" data-d="2">[[0,01%||0.01%]]</b><span>[[CPU khi notch thu gọn, máy rảnh||CPU while collapsed and idle]]</span></div>
+      <div class="num rv"><b data-n="0.35" data-d="2">[[0,35%||0.35%]]</b><span>[[CPU khi thu gọn và đang phát nhạc||CPU while collapsed with music playing]]</span></div>
+      <div class="num rv"><b data-n="30" data-d="0" data-u="MB">30MB</b><span>[[RAM lúc vừa mở app||RAM right after launch]]</span></div>
+      <div class="num rv"><b>0</b><span>[[chỗ rò bộ nhớ theo leaks||leaks reported by leaks]]</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="privacy sec" id="privacy">
+  <div class="wrap">
+    <span class="lab mono rv" style="--o:var(--lime)">07 / [[Riêng tư||Privacy]]</span>
+    <h2 class="d rv">[[Làm gì trên máy bạn,<br><em class="serif">ghi hết ra đây.</em>||What it does on your Mac,<br><em class="serif">all written down.</em>]]</h2>
+    <p class="sub rv">[[Không analytics, không cần tài khoản. Mã nguồn công khai để bạn tự kiểm tra.||No analytics, no account. The source is public so you can check.]]</p>
+    <div class="pcards">
+      <div class="pc rv"><svg class="i" aria-hidden="true"><use href="#i-wifi"/></svg><b>[[Chỉ ra mạng khi bạn dùng||Online only when you ask]]</b><p>[[Mỗi địa chỉ Roost gọi gắn với một tính năng bạn tự bật. Bản cập nhật phải khớp chữ ký riêng của Roost.||Every address Roost calls belongs to a feature you turn on. Updates must match Roost's own signature.]]</p></div>
+      <div class="pc rv"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg><b>[[Quyền xin đúng lúc||Permissions when needed]]</b><p>[[Không cấp thì phần còn lại vẫn chạy. Không xin quyền ghi màn hình.||Decline and everything else still works. No screen recording permission.]]</p></div>
+      <div class="pc rv"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg><b>[[Dữ liệu nằm trên Mac||Data stays on your Mac]]</b><p>[[Yêu cầu của Claude Code đi qua socket cục bộ. Khoá và token nằm trong Keychain.||Claude Code requests go through a local socket. Keys and tokens live in the Keychain.]]</p></div>
+    </div>
+    <div class="plist rv">
+      <details class="box"><summary>[[Roost ra Internet ở đâu||Where Roost goes online]]</summary><div class="tbl">{{privacy_net}}</div></details>
+      <details class="box"><summary>[[Quyền Roost xin||Permissions Roost asks for]]</summary><div class="tbl">{{privacy_perm}}</div></details>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="install">
+  <div class="wrap">
+    <span class="lab mono rv">08 / [[Cài đặt||Install]]</span>
+    <h2 class="d rv">[[Một phút<br><em class="serif">là xong.</em>||Up and running<br><em class="serif">in a minute.</em>]]</h2>
+    <div class="install">
+      <article class="ic-card lime rv">
+        <span class="badge">[[KHUYÊN DÙNG||RECOMMENDED]]</span>
+        <h3 class="d" style="margin-top:14px">Homebrew</h3>
+        <p>[[Mở được ngay lần đầu, không phải vào Privacy &amp; Security.||Opens right away, no trip to Privacy &amp; Security.]]</p>
+        <div class="code"><span>brew install --cask letoan1/tap/roost</span><button class="copy" data-copy="brew install --cask letoan1/tap/roost"><span>[[Chép||Copy]]</span></button></div>
+      </article>
+      <article class="ic-card rv">
+        <span class="badge" style="color:var(--paper)">.dmg / {{size}}</span>
+        <h3 class="d" style="margin-top:14px">[[Tải trực tiếp||Direct download]]</h3>
+        <p>[[Một file cho cả Apple Silicon và Intel. Roost chưa notarize: lần đầu mở, vào System Settings › Privacy &amp; Security và bấm Open Anyway.||One file for Apple Silicon and Intel. Roost isn't notarized yet: on first launch, open System Settings › Privacy &amp; Security and click Open Anyway.]]</p>
+        <div class="btns">
+          <a class="btn btn-ink" href="{{dmg}}"><svg class="apple" aria-hidden="true"><use href="#apple"/></svg>Roost {{version}}</a>
+          <a class="btn" href="https://github.com/letoan1/notch-app/blob/main/docs/INSTALL.md">[[Hướng dẫn cài||Install guide]]</a>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="releases" style="padding-top:40px">
+  <div class="wrap">
+    <span class="lab mono rv">09 / [[Phiên bản||Releases]]</span>
+    <h2 class="d rv">[[Có gì mới.||What's new.]]</h2>
+    <p class="sub rv">[[Roost tự kiểm tra bản mới mỗi ngày và hỏi trước khi cài.||Roost checks for updates daily and asks before installing.]]</p>
+    <div class="rel">{{releases}}</div>
+    <p style="margin-top:40px"><a class="btn" href="https://github.com/letoan1/notch-app/releases">[[Mọi phiên bản trên GitHub||All releases on GitHub]] →</a></p>
+  </div>
+</section>
+
+<section class="sec" id="faq" style="padding-top:40px">
+  <div class="wrap two">
+    <div class="rv">
+      <span class="lab mono">10 / [[Hỏi nhanh||Quick answers]]</span>
+      <h2 class="d">[[Hỏi gì<br><em class="serif">cũng được.</em>||Ask<br><em class="serif">anything.</em>]]</h2>
+      <p class="sub">[[Không thấy câu bạn cần? <a href="https://github.com/letoan1/notch-app/issues/new" style="border-bottom:2px solid var(--o)">Mở một issue</a> trên GitHub.||Can't find yours? <a href="https://github.com/letoan1/notch-app/issues/new" style="border-bottom:2px solid var(--o)">Open an issue</a> on GitHub.]]</p>
+    </div>
+    <div class="faq rv">
+      <details><summary>[[Roost có mất phí không?||Does Roost cost anything?]]</summary><p>[[Không. Roost miễn phí và mã nguồn mở theo giấy phép MIT.||No. Roost is free and open source under the MIT license.]]</p></details>
+      <details><summary>[[Máy không có tai thỏ dùng được không?||Does it work without a notch?]]</summary><p>[[Được. Roost vẽ một notch ở giữa mép trên màn hình, hoặc bạn chọn kiểu viên nổi trong Cài đặt.||Yes. Roost draws a notch at the top center of the screen, or you can choose a floating pill in Settings.]]</p></details>
+      <details><summary>[[Sao macOS cảnh báo khi mở lần đầu?||Why does macOS warn me on first launch?]]</summary><p>[[Roost chưa ký Developer ID và chưa notarize. Cài bằng Homebrew thì không gặp cảnh báo này. Nếu tải .dmg, vào System Settings › Privacy &amp; Security, bấm Open Anyway một lần.||Roost isn't signed with a Developer ID or notarized yet. Homebrew avoids the warning. With the .dmg, open System Settings › Privacy &amp; Security and click Open Anyway once.]]</p></details>
+      <details><summary>[[Roost có dùng với Codex được không?||Does it work with Codex?]]</summary><p>[[Được. Vào Cài đặt › Claude Code › Codex CLI, chép đoạn hook vào ~/.codex/hooks.json, rồi chọn tin tưởng hook khi Codex hỏi.||Yes. Go to Settings › Claude Code › Codex CLI, copy the hook into ~/.codex/hooks.json, then trust it when Codex asks.]]</p></details>
+      <details><summary>[[Tắt Roost thì Claude Code có bị treo không?||Will Claude Code hang if Roost is closed?]]</summary><p>[[Không. Hook trả về ngay mà không quyết định gì, Claude Code hỏi bạn trong terminal như bình thường.||No. The hook returns immediately without deciding anything, and Claude Code asks you in the terminal as usual.]]</p></details>
+      <details><summary>[[Premium là gì?||What is Premium?]]</summary><p>[[Premium mở thú cưng trên màn hình. Key được kiểm tra ngay trên máy, không gọi mạng. Mọi tính năng khác đều miễn phí.||Premium unlocks the desktop pet. The key is checked on your Mac without going online. Everything else is free.]]</p></details>
+      <details><summary>[[Sao không có trên Mac App Store?||Why isn't it on the Mac App Store?]]</summary><p>[[Roost dùng API riêng của Apple để đọc bài đang phát và hiện trên màn hình khoá, điều App Store không cho phép.||Roost uses private Apple APIs to read what's playing and show it on the lock screen, which the App Store doesn't allow.]]</p></details>
+      <details><summary>[[Roost có giao diện tiếng Anh không?||Is Roost available in English?]]</summary><p>[[Có. Chọn Tiếng Việt hoặc English trong Cài đặt.||Yes. Choose English or Tiếng Việt in Settings.]]</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <div class="top rv">
+      <h2 class="d">[[Cho notch của bạn <em class="serif">một việc để làm.</em>||Give your notch <em class="serif">something to do.</em>]]</h2>
+      <div class="ctas">
+        <a class="btn btn-ink" href="{{dmg}}"><svg class="apple" aria-hidden="true"><use href="#apple"/></svg>[[Tải Roost miễn phí||Download Roost free]]</a>
+        <a class="btn" href="https://github.com/letoan1/notch-app"><svg class="i" aria-hidden="true"><use href="#i-gh"/></svg>GitHub</a>
+      </div>
+    </div>
+  </div>
+  <div class="big" id="big" aria-hidden="true"><span>R</span><span>o</span><span>o</span><span>s</span><span>t</span></div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>[[Làm bởi||Made by]] <a href="https://github.com/letoan1">letoan1</a>. [[Mã nguồn mở theo giấy phép MIT. macOS 14 trở lên.||Open source under the MIT license. macOS 14 or later.]]</span>
+    <nav aria-label="Footer">
+      <a href="https://github.com/letoan1/notch-app">GitHub</a>
+      <a href="https://github.com/letoan1/notch-app/releases">[[Bản phát hành||Releases]]</a>
+      <a href="https://github.com/letoan1/notch-app/issues/new">[[Báo lỗi||Report a bug]]</a>
+      <a href="{{other}}">[[English||Tiếng Việt]]</a>
+    </nav>
+  </div>
+</footer>
+<div class="cur" id="cur" aria-hidden="true"></div>
+
+<script>
+(()=>{
+const R='{{root}}assets/shots/',reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,fine=matchMedia('(pointer:fine)').matches;
+const pin=document.documentElement.classList.contains('pin-on');
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const sel=(list,el)=>list.forEach(b=>b.setAttribute('aria-selected',b===el));
+const seen=(els,cb,opt)=>{const io=new IntersectionObserver(es=>es.forEach(e=>cb(e,io)),opt);(Array.isArray(els)?els:[els]).forEach(x=>io.observe(x));return io};
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+
+// copy buttons
+$$('[data-copy]').forEach(b=>b.addEventListener('click',()=>navigator.clipboard.writeText(b.dataset.copy).then(()=>{const t=b.lastElementChild,o=t.textContent;b.classList.add('ok');t.textContent='[[Đã chép||Copied]]';setTimeout(()=>{b.classList.remove('ok');t.textContent=o},1600)})));
+
+// headline lines fill the width (capped so the pinned hero fits one screen)
+const h1=$('#h1'),hero=$('#hero'),hrow=$('.hrow'),big=$('#big');
+const fit=()=>{const w=h1.clientWidth,ls=$$('.fit',h1);ls.forEach(l=>{l.style.fontSize='100px';l.style.fontSize=Math.floor(100*w/l.offsetWidth*.99)+'px'});
+  if(pin){const W=Math.min(1040,innerWidth*.72),avail=innerHeight-W*.2611-74-hrow.offsetHeight-80,h=h1.offsetHeight;if(h>avail){const k=avail/h;ls.forEach(l=>l.style.fontSize=parseFloat(l.style.fontSize)*k+'px')}}
+  big.style.fontSize='100px';big.style.fontSize=Math.floor(100*(big.clientWidth-20)/[...big.children].reduce((s,c)=>s+c.offsetWidth,0)*.94)+'px'};
+// opening: icon in the middle of a dark screen flies up into the notch, the notch opens into the whole page;
+// the headline rises as it opens. Click skips. ?introSlow plays it 4x slower for checking.
+const splash=$('#splash'),SLOW=/[?&]introSlow/.test(location.search)?4:1;
+const opened=new Promise(done=>{
+  if(reduce||location.hash){splash.remove();return done()}
+  const ts=[],end=()=>{ts.forEach(clearTimeout);splash.remove();done()};
+  requestAnimationFrame(()=>requestAnimationFrame(()=>splash.classList.add('p0')));
+  ts.push(setTimeout(()=>{splash.classList.remove('p0');splash.classList.add('p1')},750*SLOW));
+  ts.push(setTimeout(()=>splash.classList.add('p2'),1900*SLOW));
+  ts.push(setTimeout(done,2150*SLOW));
+  ts.push(setTimeout(end,2850*SLOW));
+  splash.addEventListener('click',end);
+});
+fit();Promise.all([document.fonts?document.fonts.ready:null,opened]).then(()=>{fit();requestAnimationFrame(()=>document.body.classList.add('ready'))});
+let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{fit();sizeHs();tick()},120)});
+
+// notch tabs in the hero swap the real capture
+const nto=$('#nto'),nchips=$$('.chip',$('.hero .ntabs'));
+nchips.forEach(c=>c.addEventListener('click',()=>{nto.src=R+'standard-'+c.dataset.k+'.webp';sel(nchips,c)}));
+
+// scroll-driven parts: hero notch grows, tour track slides sideways
+const hspin=$('#hspin'),hs=$('#tour'),track=$('#track'),hsbar=$('#hsbar');let dx=0,ticking=false;
+const sizeHs=()=>{if(!pin)return;dx=Math.max(0,track.scrollWidth-innerWidth);hs.style.height=(dx+innerHeight)+'px'};
+const ease=t=>1-Math.pow(1-t,3);
+const nav=$('.nav');
+const tick=()=>{ticking=false;if(!pin)return;nav.classList.toggle('past',hero.getBoundingClientRect().bottom<innerHeight*.5);
+  const r=hero.getBoundingClientRect();if(r.bottom>0){const p=clamp(-r.top/(r.height-innerHeight));hero.style.setProperty('--p',p.toFixed(4));hero.style.setProperty('--e',ease(clamp(p/.55)).toFixed(4));hero.classList.toggle('open',p>.5)}
+  const q=hs.getBoundingClientRect();if(q.top<innerHeight&&q.bottom>0){const p=clamp(-q.top/(q.height-innerHeight));track.style.transform=`translate3d(${-p*dx}px,0,0)`;hsbar.style.setProperty('--hp',p.toFixed(4))}};
+if(pin){sizeHs();addEventListener('load',()=>{sizeHs();tick()});addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(tick)}},{passive:true});tick()}
+
+// capture rows only move while visible
+const tp=$('#tapes');seen(tp,e=>tp.classList.toggle('paused',!e.isIntersecting));
+
+// claude keys: click or press the real shortcuts
+const press=k=>{const st=$('.stamp',k);k.classList.add('hit');st.textContent=k.dataset.stamp;st.classList.add('on');setTimeout(()=>k.classList.remove('hit'),140);clearTimeout(k._t);k._t=setTimeout(()=>st.classList.remove('on'),1300)};
+$$('.key').forEach(k=>k.addEventListener('click',()=>press(k)));
+addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&(e.code==='KeyY'||e.code==='KeyN')){const k=$('.key.'+(e.code==='KeyY'?'y':'n'));const b=k.getBoundingClientRect();if(b.top<innerHeight&&b.bottom>0){e.preventDefault();press(k)}}});
+
+// themes: a deck of captures, the chosen one on top
+const D={standard:'[[Đen tuyền, gọn gàng, hợp với macOS.||Pure black and tidy, right at home on macOS.]]',pixel:'[[Khung pixel, chữ VT323 và thanh EXP lên cấp theo bài hát.||Pixel frames, VT323 type and an EXP bar that levels up with each song.]]',cassette:'[[Băng cassette quay khi phát nhạc, lịch bàn xé từng tờ.||A cassette that spins as music plays, and a tear-off desk calendar.]]',vangogh:'[[Nền Đêm đầy sao, nút vàng như nét cọ.||A Starry Night backdrop with golden, brushstroke buttons.]]',beret:'[[Icon vẽ tay xanh da trời, lịch đóng dấu hình nhỏ cho ngày đã qua.||Hand-drawn sky-blue icons, and a calendar that stamps each day gone by.]]'};
+const N={standard:'[[Mặc định||Default]]',pixel:'Pixel 8-bit',cassette:'Cassette',vangogh:'Van Gogh',beret:'Béret'};
+const T=Object.keys(N),ts=$('#themes'),tn=$$('.tn'),tc=$$('#ttabs .chip'),cards=$$('.card'),td=$('#tdesc');let ti=0,tk='media';
+const showT=()=>{const th=T[ti];cards.forEach((c,i)=>c.style.setProperty('--d',(i-ti+5)%5));sel(tn,tn[ti]);ts.dataset.t=th;td.innerHTML='<b>'+N[th]+'.</b> '+D[th]};
+tn.forEach((b,i)=>b.addEventListener('click',()=>{ti=i;showT()}));
+$('#deck').addEventListener('click',()=>{ti=(ti+1)%5;showT()});
+tc.forEach(b=>b.addEventListener('click',()=>{tk=b.dataset.k;sel(tc,b);cards.forEach(c=>{const im=$('img',c),src=R+c.dataset.t+'-'+tk+'.webp',n=new Image();n.onload=()=>{im.src=src};n.src=src})}));
+showT();
+
+// pets: drag the stickers around the board
+const board=$('#board');
+$$('.stk',board).forEach(s=>{let sx=0,sy=0,x=0,y=0,ox=0,oy=0,id=null;
+  s.addEventListener('pointerdown',e=>{id=e.pointerId;s.setPointerCapture(id);sx=e.clientX;sy=e.clientY;ox=x;oy=y;s.classList.add('drag')});
+  s.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;const b=board.getBoundingClientRect(),r=s.getBoundingClientRect();
+    let nx=ox+e.clientX-sx,ny=oy+e.clientY-sy;const minX=x-(r.left-b.left),maxX=x+(b.right-r.right),minY=y-(r.top-b.top),maxY=y+(b.bottom-r.bottom);
+    x=clamp(nx,minX,maxX);y=clamp(ny,minY,maxY);s.style.translate=x+'px '+y+'px'});
+  const up=()=>{id=null;s.classList.remove('drag')};s.addEventListener('pointerup',up);s.addEventListener('pointercancel',up)});
+
+// premium cat: the app's own cat engine drawn live on a canvas; the still stays until it loads
+const board2=$('.board2'),cat=$('#cat'),kc=$('#kc'),coats=$$('.coat');let coat='ginger-tabby',keys=0,catOn=false,deskCat=null,catLoad=null;
+const loadCat=()=>catLoad||(catLoad=import('./{{root}}cat/desk-cat.js').then(m=>{deskCat=m.mountCat({board:board2,canvas:$('#catc'),coat,onKey:()=>{kc.textContent=++keys}});deskCat.setVisible(catOn);return deskCat},()=>null));
+seen($('#premium'),e=>{catOn=e.isIntersecting;if(catOn&&!reduce)loadCat();if(deskCat)deskCat.setVisible(catOn)},{rootMargin:'200px 0px'});
+// the Claude Code moods from the app: glasses, a wave with "!", then a little party
+const agent=$('#agent');if(!reduce){agent.hidden=false;let agentT=0;agent.addEventListener('click',()=>loadCat().then(c=>{if(!c)return;c.agentDemo();const d=agent.closest('.desk');d.classList.add('agent');clearTimeout(agentT);agentT=setTimeout(()=>d.classList.remove('agent'),11000)}))}
+addEventListener('keydown',e=>{if(catOn&&!deskCat&&!e.repeat&&!e.metaKey)kc.textContent=++keys});
+coats.forEach(b=>b.addEventListener('click',()=>{coat=b.dataset.c;sel(coats,b);if(deskCat)deskCat.setCoat(coat);const n=new Image(),src=R+'pet/'+coat+'-still.webp';n.onload=()=>{cat.src=src};n.src=src}));
+
+// numbers count up once
+const dec='[[,||.]]';
+seen($$('.num b[data-n]'),(e,io)=>{if(!e.isIntersecting)return;io.unobserve(e.target);if(reduce)return;const b=e.target,n=+b.dataset.n,d=+b.dataset.d,u=b.dataset.u||'%',t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/1200),v=(n*(1-Math.pow(1-k,3))).toFixed(d).replace('.',dec);b.textContent=v+u;if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)},{threshold:.6});
+
+// pointer ring
+if(fine&&!reduce){const cur=$('#cur');let mx=0,my=0,cr=0;
+  addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY;cur.classList.add('on');cur.classList.toggle('big',!!e.target.closest('a,button,.stk,.deck'));if(!cr)cr=requestAnimationFrame(()=>{cr=0;cur.style.transform=`translate3d(${mx}px,${my}px,0)`})},{passive:true});
+  document.addEventListener('pointerleave',()=>cur.classList.remove('on'))}
+
+// screens still waiting for a real capture: shown as notes only on a local preview
+const local=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)||location.protocol==='file:';
+$$('figure.todo').forEach(f=>{const im=new Image();im.onload=()=>{im.alt=f.dataset.alt;f.replaceChildren(im);f.classList.add('has-img')};im.onerror=()=>{if(local)f.classList.add('show')};im.src=f.dataset.src});
+
+// reveal on scroll
+const rv=$$('.rv').concat(big);
+if(!reduce)seen(rv,(e,io)=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}},{rootMargin:'0px 0px -8% 0px'});else rv.forEach(el=>el.classList.add('in'));
+})();
+</script>
+</body>
+</html>
