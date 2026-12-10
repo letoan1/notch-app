@@ -23,6 +23,8 @@ new_sqlite_classes = ["Quota"]
 TEAM_DAILY_UPLOAD_MB = "1024"
 TEAM_DAILY_UPLOADS = "200"
 GLOBAL_DAILY_UPLOAD_MB = "5120"
+# Dùng thử: để trống = không giới hạn (server tự dựng). Server dùng thử chung của Roost deploy bằng
+# `npm run deploy:trial` (14 ngày, 5 máy, 100 MB và 30 file mỗi ngày cho mỗi team).
 
 # File đã mã hoá đầu cuối. Đặt lifecycle xoá sau 7 ngày khi tạo bucket (xem docs/TEAM-LINK.md).
 [[r2_buckets]]

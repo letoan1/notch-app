@@ -1,0 +1,110 @@
+{
+  "formatVersion": 1,
+  "name": "Khoai môn",
+  "author": "Roost",
+  "headSurface": "dome",
+  "idleLegs": "chest",
+  "palette": {
+    "body": "#AE9FC2",
+    "bodyShade": "#988AAE",
+    "legs": "#AE9FC2",
+    "paws": "#F1ECF5",
+    "earOuter": "#8E7FA5",
+    "earInner": "#E7B2C6",
+    "nose": "#C98AA0",
+    "mouth": "#5D4E70",
+    "iris": "#D9D43F",
+    "pupil": "#262412",
+    "tail": "#8E7FA5",
+    "whiskers": "#F4F0F8B0",
+    "crease": "#5D4E7099",
+    "outline": "#FFFFFFD0"
+  },
+  "shape": {
+    "bodyWidth": 1.12,
+    "headScale": 1.08,
+    "cheekFullness": 1.16,
+    "earPointiness": 0.82,
+    "earSize": 0.92
+  },
+  "regions": [
+    {
+      "space": "body",
+      "fill": "#F1ECF5",
+      "alpha": 1,
+      "anchors": [
+        {
+          "x": 0,
+          "y": -62,
+          "inX": -14,
+          "inY": -62,
+          "outX": 14,
+          "outY": -62
+        },
+        {
+          "x": 26,
+          "y": -20,
+          "inX": 24,
+          "inY": -46,
+          "outX": 28,
+          "outY": -4
+        },
+        {
+          "x": 40,
+          "y": 40
+        },
+        {
+          "x": -40,
+          "y": 40
+        },
+        {
+          "x": -26,
+          "y": -20,
+          "inX": -28,
+          "inY": -4,
+          "outX": -24,
+          "outY": -46
+        }
+      ]
+    },
+    {
+      "space": "head",
+      "fill": "#EFE8F3",
+      "anchors": [
+        {
+          "x": -20,
+          "y": 6,
+          "inX": -24,
+          "inY": 0,
+          "outX": -14,
+          "outY": 2
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "inX": -8,
+          "inY": 6,
+          "outX": 8,
+          "outY": 6
+        },
+        {
+          "x": 20,
+          "y": 6,
+          "inX": 14,
+          "inY": 2,
+          "outX": 24,
+          "outY": 0
+        },
+        {
+          "x": 30,
+          "y": 40
+        },
+        {
+          "x": -30,
+          "y": 40
+        }
+      ]
+    }
+  ],
+  "marks": []
+}

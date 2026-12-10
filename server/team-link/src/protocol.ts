@@ -49,7 +49,7 @@ export type JoinInfo = { name: string; agree: string };
 
 export type ServerFrame =
   | { v: 1; type: "challenge"; nonce: string }
-  | { v: 1; type: "welcome"; device: string; root: string; transient: true }
+  | { v: 1; type: "welcome"; device: string; root: string; transient: true; trial?: number; maxMembers?: number }
   | { v: 1; type: "pending" }
   | { v: 1; type: "members"; members: Member[] }
   | { v: 1; type: "presence"; online: string[] }

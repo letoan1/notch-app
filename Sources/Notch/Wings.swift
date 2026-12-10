@@ -25,12 +25,17 @@ enum WingContent: Equatable {
     }
 }
 
-/// Hai cánh lúc thu gọn. Hai bên luôn rộng bằng nhau để notch vẫn nằm giữa camera.
+/// Hai cánh lúc thu gọn. Mỗi bên rộng theo nội dung của nó: bên trống không chừa khoảng đen che menu.
 struct WingLayout: Equatable {
     var left: WingContent?
     var right: WingContent?
-    /// Bề rộng mỗi bên; 0 = không có cánh.
-    var width: CGFloat
+    var leftWidth: CGFloat
+    var rightWidth: CGFloat
+    /// Nửa tổng bề rộng hai cánh (shapeSize nhân đôi); 0 = không có cánh.
+    var width: CGFloat { (leftWidth + rightWidth) / 2 }
+    /// Lệch tâm khi hai bên khác nhau: dời khung sang phải để mép notch vẫn khớp camera.
+    var skew: CGFloat { (rightWidth - leftWidth) / 2 }
+    static let none = WingLayout(left: nil, right: nil, leftWidth: 0, rightWidth: 0)
 
     /// Chỉ hiện cuộc họp bắt đầu trong vòng 2 giờ tới (hoặc đang diễn ra).
     static let meetingWindow: TimeInterval = 2 * 3600
@@ -76,8 +81,8 @@ struct WingLayout: Equatable {
                 if left == nil { left = .liveIcon } else { right = .liveIcon }
             }
         }
-        let width = [left, right].compactMap { $0?.width(height: height) }.max() ?? 0
-        return WingLayout(left: left, right: right, width: width)
+        return WingLayout(left: left, right: right,
+                          leftWidth: left?.width(height: height) ?? 0, rightWidth: right?.width(height: height) ?? 0)
     }
 }
 
@@ -92,11 +97,9 @@ struct CollapsedWings: View {
     var body: some View {
         HStack(spacing: 0) {
             // Mỗi món giữ bề rộng riêng, bám mép ngoài khi bên kia rộng hơn (không trôi vào giữa khe).
-            side(layout.left).frame(width: layout.left?.width(height: height) ?? 0)
-                .frame(width: layout.width, height: height, alignment: .leading)
+            side(layout.left).frame(width: layout.leftWidth, height: height)
             Spacer(minLength: 0)
-            side(layout.right).frame(width: layout.right?.width(height: height) ?? 0)
-                .frame(width: layout.width, height: height, alignment: .trailing)
+            side(layout.right).frame(width: layout.rightWidth, height: height)
         }
     }
 

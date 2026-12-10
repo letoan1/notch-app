@@ -156,6 +156,7 @@ final class TrayStore: ObservableObject {
     func add(_ url: URL) {
         let url = url.standardizedFileURL
         guard !files.contains(url), let item = Self.makeItem(url, addedAt: Date()) else { return }
+        Stats.shared.bump(.trayFile)
         items.append(item)
         fresh.insert(url)
         files.append(url)

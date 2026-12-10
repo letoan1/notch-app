@@ -1,0 +1,12 @@
+{
+  "vi": [
+    "Máy có dùng Claude Code mà chưa cài hook thì notch nhắc một thẻ có nút Cài hook, bấm là duyệt quyền được ngay trên notch. Thẻ nhắc tối đa hai lần.",
+    "Màn chào lần đầu đưa bước cài hook Claude Code lên đầu nếu máy có Claude Code.",
+    "Mèo trên bàn phím có thêm bộ lông Tam thể."
+  ],
+  "en": [
+    "If you use Claude Code but haven't set up the hook, the notch shows a card with an Install button so you can approve requests right on the notch. It asks at most twice.",
+    "The first-run guide now starts with the Claude Code hook step on Macs that have Claude Code.",
+    "The keyboard cat gets a new Tam thể (calico) coat."
+  ]
+}

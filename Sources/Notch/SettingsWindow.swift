@@ -110,7 +110,7 @@ final class SettingsWindowController {
             case .sound: SoundPane(settings: s)
             case .calendar: CalendarPane(settings: s)
             case .tray: TrayPane(settings: s)
-            case .portal: PortalPane(settings: s)
+            case .portal: if Labs.ready(.portal) { PortalPane(settings: s) } else { ComingSoonPane(pane: .portal) }
             case .team: TeamSettingsPane()
             case .mirror: MirrorPane(settings: s)
             case .claude: ClaudePane()
@@ -120,7 +120,7 @@ final class SettingsWindowController {
             case .pet: PetPane(settings: s)
             case .face: FaceUnlockPane()
             case .bank: SPage { VietQRSettingsSection(); SePaySettingsSection() }
-            case .chirp: ChirpPane()
+            case .chirp: if Labs.ready(.chirp) { ChirpPane() } else { ComingSoonPane(pane: .chirp) }
             case .rai: RaiPane()
             case .about: AboutPane()
             }
@@ -157,7 +157,8 @@ final class SettingsWindowController {
         win.titlebarAppearsTransparent = true
         win.titleVisibility = .hidden
         win.title = L("Cài đặt Roost", "Roost Settings")
-        win.isMovableByWindowBackground = true
+        // Không kéo cửa sổ từ nền: kéo nút trong Bố cục notch sẽ bị cửa sổ giành mất. Kéo bằng thanh trên cùng.
+        win.isMovableByWindowBackground = false
         // Toolbar rỗng kiểu unified: thanh tiêu đề cao 52 pt, 3 nút cửa sổ hạ xuống nằm gọn trong thẻ thanh bên,
         // ngang hàng tiêu đề trang. Tự đúng khi đổi cỡ, toàn màn hình và chế độ tối.
         let bar = NSToolbar(identifier: "roost.settings")
@@ -337,6 +338,7 @@ private struct GeneralPane: View {
                                      "In Low Power Mode or below 20% battery, turns off the live visualizer, the pet and the glow."),
                            isOn: $settings.powerSaver)
             }
+            StatsSection()
         }
     }
 
@@ -409,10 +411,10 @@ private struct AppearancePane: View {
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 SRow("rectangle.lefthalf.inset.filled", L("Bên trái", "Left side")) {
-                    SPicker($settings.leftWing, Array(SettingsStore.WingItem.allCases), title: { $0.title })
+                    SPicker($settings.leftWing, SettingsStore.WingItem.allCases.filter { $0 != .chirp || Labs.ready(.chirp) || settings.leftWing == .chirp }, title: { $0.title })
                 }
                 SRow("rectangle.righthalf.inset.filled", L("Bên phải", "Right side")) {
-                    SPicker($settings.rightWing, Array(SettingsStore.WingItem.allCases), title: { $0.title })
+                    SPicker($settings.rightWing, SettingsStore.WingItem.allCases.filter { $0 != .chirp || Labs.ready(.chirp) || settings.rightWing == .chirp }, title: { $0.title })
                 }
             }
             SSection(L("Bố cục notch", "Notch layout"),

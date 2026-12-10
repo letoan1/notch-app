@@ -1,0 +1,303 @@
+{
+  "formatVersion": 1,
+  "name": "Mè đen",
+  "author": "Roost",
+  "headSurface": "dome",
+  "idleLegs": "chest",
+  "palette": {
+    "body": "#4A494E",
+    "bodyShade": "#3E3D42",
+    "legs": "#4A494E",
+    "paws": "#4A494E",
+    "earOuter": "#3E3D42",
+    "earInner": "#B98E8E",
+    "nose": "#2A292C",
+    "mouth": "#1E1D20",
+    "iris": "#E9C23E",
+    "pupil": "#14130F",
+    "tail": "#3E3D42",
+    "whiskers": "#E0E6EBAD",
+    "crease": "#D1EBE380"
+  },
+  "shape": {
+    "bodyWidth": 1.0,
+    "headScale": 1.02,
+    "earPointiness": 1.08,
+    "tailThickness": 0.95
+  },
+  "regions": [],
+  "marks": [
+    {
+      "space": "head",
+      "kind": "stroke",
+      "color": "#D8CFB8",
+      "alpha": 0.75,
+      "width": 1.6,
+      "points": [
+        [
+          -30,
+          -30
+        ],
+        [
+          -28.4,
+          -27.6
+        ]
+      ]
+    },
+    {
+      "space": "head",
+      "kind": "stroke",
+      "color": "#D8CFB8",
+      "alpha": 0.75,
+      "width": 1.6,
+      "points": [
+        [
+          -18,
+          -36
+        ],
+        [
+          -16.4,
+          -33.6
+        ]
+      ]
+    },
+    {
+      "space": "head",
+      "kind": "stroke",
+      "color": "#D8CFB8",
+      "alpha": 0.75,
+      "width": 1.6,
+      "points": [
+        [
+          22,
+          -32
+        ],
+        [
+          23.6,
+          -29.6
+        ]
+      ]
+    },
+    {
+      "space": "head",
+      "kind": "stroke",
+      "color": "#D8CFB8",
+      "alpha": 0.75,
+      "width": 1.6,
+      "points": [
+        [
+          32,
+          -24
+        ],
+        [
+          33.6,
+          -21.6
+        ]
+      ]
+    },
+    {
+      "space": "head",
+      "kind": "stroke",
+      "color": "#D8CFB8",
+      "alpha": 0.75,
+      "width": 1.6,
+      "points": [
+        [
+          -36,
+          -14
+        ],
+        [
+          -34.4,
+          -11.6
+        ]
+      ]
+    },
+    {
+      "space": "head",
+      "kind": "stroke",
+      "color": "#D8CFB8",
+      "alpha": 0.75,
+      "width": 1.6,
+      "points": [
+        [
+          36,
+          -10
+        ],
+        [
+          37.6,
+          -7.6
+        ]
+      ]
+    },
+    {
+      "space": "body",
+      "kind": "stroke",
+      "color": "#D8CFB8",
+      "alpha": 0.75,
+      "width": 1.6,
+      "points": [
+        [
+          -34,
+          -70
+        ],
+        [
+          -32.4,
+          -67.6
+        ]
+      ]
+    },
+    {
+      "space": "body",
+      "kind": "stroke",
+      "color": "#D8CFB8",
+      "alpha": 0.75,
+      "width": 1.6,
+      "points": [
+        [
+          -20,
+          -80
+        ],
+        [
+          -18.4,
+          -77.6
+        ]
+      ]
+    },
+    {
+      "space": "body",
+      "kind": "stroke",
+      "color": "#D8CFB8",
+      "alpha": 0.75,
+      "width": 1.6,
+      "points": [
+        [
+          26,
+          -76
+        ],
+        [
+          27.6,
+          -73.6
+        ]
+      ]
+    },
+    {
+      "space": "body",
+      "kind": "stroke",
+      "color": "#D8CFB8",
+      "alpha": 0.75,
+      "width": 1.6,
+      "points": [
+        [
+          38,
+          -60
+        ],
+        [
+          39.6,
+          -57.6
+        ]
+      ]
+    },
+    {
+      "space": "body",
+      "kind": "stroke",
+      "color": "#D8CFB8",
+      "alpha": 0.75,
+      "width": 1.6,
+      "points": [
+        [
+          -42,
+          -44
+        ],
+        [
+          -40.4,
+          -41.6
+        ]
+      ]
+    },
+    {
+      "space": "body",
+      "kind": "stroke",
+      "color": "#D8CFB8",
+      "alpha": 0.75,
+      "width": 1.6,
+      "points": [
+        [
+          44,
+          -40
+        ],
+        [
+          45.6,
+          -37.6
+        ]
+      ]
+    },
+    {
+      "space": "body",
+      "kind": "stroke",
+      "color": "#D8CFB8",
+      "alpha": 0.75,
+      "width": 1.6,
+      "points": [
+        [
+          -30,
+          -22
+        ],
+        [
+          -28.4,
+          -19.6
+        ]
+      ]
+    },
+    {
+      "space": "body",
+      "kind": "stroke",
+      "color": "#D8CFB8",
+      "alpha": 0.75,
+      "width": 1.6,
+      "points": [
+        [
+          30,
+          -18
+        ],
+        [
+          31.6,
+          -15.6
+        ]
+      ]
+    },
+    {
+      "space": "body",
+      "kind": "stroke",
+      "color": "#D8CFB8",
+      "alpha": 0.75,
+      "width": 1.6,
+      "points": [
+        [
+          -12,
+          -60
+        ],
+        [
+          -10.4,
+          -57.6
+        ]
+      ]
+    },
+    {
+      "space": "body",
+      "kind": "stroke",
+      "color": "#D8CFB8",
+      "alpha": 0.75,
+      "width": 1.6,
+      "points": [
+        [
+          14,
+          -52
+        ],
+        [
+          15.6,
+          -49.6
+        ]
+      ]
+    }
+  ]
+}

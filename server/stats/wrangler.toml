@@ -1,0 +1,11 @@
+# Thống kê ẩn danh của Roost: mỗi máy gửi tối đa một ping mỗi ngày (xem docs/ANALYTICS.md).
+# Không lưu IP, quốc gia hay user agent; chỉ những trường trong src/index.ts.
+name = "roost-stats"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "roost-stats"
+database_id = "6bfb3c3d-35f7-4f1d-8460-9e7d3b22e85a"
+migrations_dir = "migrations"

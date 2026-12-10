@@ -424,3 +424,54 @@ describe("hạn mức tải file", () => {
     expect(codes).toContain("quota_server");
   });
 });
+
+describe("dùng thử", () => {
+  it("team mới nhận hạn dùng thử và số máy tối đa trong welcome", async () => {
+    const a = await identity("A");
+    const c = await connect("t-trial-info");
+    await hello(c, "t-trial-info", a, { create: await memberRecord("t-trial-info", a, a) });
+    const w = await c.next("welcome");
+    expect(w.trial).toBeGreaterThan(Date.now() + 13 * 86_400_000);
+    expect(w.maxMembers).toBe(3);
+  });
+
+  it("đủ số máy thì admin không duyệt thêm được", async () => {
+    const [a, b, c, d] = await Promise.all(["A", "B", "C", "D"].map(identity));
+    const ac = await create("t-trial-cap", a);
+    await invite("t-trial-cap", a, ac, b);
+    await invite("t-trial-cap", a, ac, c);
+    const secret = "f".repeat(32);
+    ac.send({ type: "invite.create", hash: await sha256hex(secret), exp: Date.now() + 3600_000 });
+    await ac.next("invite.ok");
+    const dc = await connect("t-trial-cap");
+    await hello(dc, "t-trial-cap", d, { invite: secret, join: { name: d.name, agree: d.agree } });
+    await dc.next("pending");
+    await ac.next("join.request", (f) => f.device === d.device);
+    ac.send({ type: "member.add", member: await memberRecord("t-trial-cap", d, a) });
+    expect((await ac.next("error")).code).toBe("trial_members");
+  });
+
+  it("hết hạn thì không vào được, team cũ không có hạn", async () => {
+    const a = await identity("A");
+    const ac = await create("t-trial-end", a);
+    ac.ws.close();
+    const { TEAM } = env as { TEAM: DurableObjectNamespace };
+    await runInDurableObject(TEAM.get(TEAM.idFromName("t-trial-end")), async (_o, state) => {
+      await state.storage.put("created", Date.now() - 15 * 86_400_000);
+    });
+    const again = await connect("t-trial-end");
+    await hello(again, "t-trial-end", a);
+    expect((await again.next("error")).code).toBe("trial_expired");
+
+    const b = await identity("B");
+    const bc = await create("t-legacy", b);
+    bc.ws.close();
+    await runInDurableObject(TEAM.get(TEAM.idFromName("t-legacy")), async (_o, state) => {
+      await state.storage.delete("created");
+    });
+    const back = await connect("t-legacy");
+    await hello(back, "t-legacy", b);
+    const w = await back.next("welcome");
+    expect(w.trial).toBeUndefined();
+  });
+});

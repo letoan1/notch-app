@@ -28,6 +28,8 @@ cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/DesktopPet/*.kurocat Resources/DesktopPet/KuroCat-LICENSE.txt "$APP/Contents/Resources/"
 # Font pixel VT323 (SIL OFL 1.1) cho giao diện Pixel 8-bit.
 cp Resources/VT323-Regular.ttf Resources/OFL-VT323.txt "$APP/Contents/Resources/"
+# Worker TeamLink đã đóng gói (npm run bundle trong server/team-link): Roost deploy vào Cloudflare của người dùng.
+cp Resources/TeamLink/index.js "$APP/Contents/Resources/team-link-worker.js"
 # Giao diện Van Gogh: nền tranh + hoạ sĩ chibi (ảnh tạo bằng AI).
 cp Resources/Beret/*.png Resources/Beret/*.ttf Resources/Beret/*.txt "$APP/Contents/Resources/"
 cp -R Resources/Beret/Icons "$APP/Contents/Resources/BeretIcons"

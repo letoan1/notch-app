@@ -435,7 +435,7 @@ struct NotchLayoutEditor: View {
 
     // Khay "Chưa dùng".
     private var tray: some View {
-        let unused = store.layout.items(.unused)
+        let unused = store.layout.items(.unused).filter { $0 != .chirp || Labs.ready(.chirp) }
         let on = target.wrappedValue == .unused
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
