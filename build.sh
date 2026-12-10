@@ -32,6 +32,8 @@ cp Resources/VT323-Regular.ttf Resources/OFL-VT323.txt "$APP/Contents/Resources/
 cp Resources/Beret/*.png Resources/Beret/*.ttf Resources/Beret/*.txt "$APP/Contents/Resources/"
 cp -R Resources/Beret/Icons "$APP/Contents/Resources/BeretIcons"
 cp Resources/VanGogh/vangogh-panel.jpg Resources/VanGogh/vangogh-painter.png "$APP/Contents/Resources/"
+# Video ngắn "Tuỳ biến notch" trong màn hướng dẫn (dựng bằng design/video/render-guide.mjs).
+cp Resources/Guide/*.mp4 "$APP/Contents/Resources/"
 # Hook cho Claude Code: 1 bản trong bundle (/Applications/Roost.app/Contents/MacOS/roost-hook) và 1 bản ở build/.
 # build/notch-hook: cùng binary (nối socket mới), giữ tạm cho settings Claude cũ còn trỏ tới đường dẫn này.
 cp .build/release/notch-hook "$APP/Contents/MacOS/roost-hook"

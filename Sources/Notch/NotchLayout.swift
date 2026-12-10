@@ -84,13 +84,21 @@ enum LayoutSlot: String { case left, right, toolbar, unused }
 struct NotchLayout: Codable, Equatable {
     static let maxOrbs = 3
 
-    var left: [NotchAction] = [.projects]
-    var right: [NotchAction] = [.focusTimer]
-    var toolbar: [NotchAction] = [.rai, .usage, .keepAwake, .chirp]
+    var left: [NotchAction] = []
+    var right: [NotchAction] = []
+    var toolbar: [NotchAction] = []
 
-    static let standard = NotchLayout()
+    /// Mặc định của bản cũ: người đã dùng trước đó giữ nguyên.
+    static let legacy = NotchLayout(left: [.projects], right: [.focusTimer], toolbar: [.rai, .usage, .keepAwake, .chirp])
+    /// Máy mới cài: chỉ nút mức dùng Claude, không nút tròn; thêm bớt trong Cài đặt › Giao diện.
+    static let lean = NotchLayout(left: [], right: [], toolbar: [.usage])
+    static var standard: NotchLayout { DefaultsProfile.lean ? lean : legacy }
 
-    init() {}
+    init(left: [NotchAction] = [], right: [NotchAction] = [], toolbar: [NotchAction] = []) {
+        self.left = left
+        self.right = right
+        self.toolbar = toolbar
+    }
 
     // Đọc lỏng: bỏ qua mục không còn tồn tại (vd. "settings" cũ), cắt cột quá 3 nút.
     private enum CodingKeys: String, CodingKey { case left, right, toolbar }
@@ -441,16 +449,17 @@ struct NotchLayoutEditor: View {
                 .buttonStyle(SButtonStyle(.link))
                 .disabled(store.layout == .standard)
             }
-            HStack(spacing: 8) {
+            // Chip tự xuống dòng, giữ đủ tên (máy mới cài có nhiều mục ở đây).
+            ChipFlow(spacing: 8) {
                 ForEach(unused) { action in
-                    chip(action, dark: false, small: false, labeled: true)
+                    chip(action, dark: false, small: false, labeled: true).fixedSize()
                 }
-                if unused.isEmpty {
-                    Text(L("Mọi mục đều đang ở trên notch.", "Everything is on the notch."))
-                        .font(.system(size: 11.5)).foregroundStyle(.tertiary)
-                        .frame(height: 28)
-                }
-                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if unused.isEmpty {
+                Text(L("Mọi mục đều đang ở trên notch.", "Everything is on the notch."))
+                    .font(.system(size: 11.5)).foregroundStyle(.tertiary)
+                    .frame(height: 28)
             }
         }
         .padding(12)
@@ -510,5 +519,46 @@ struct NotchLayoutEditor: View {
         defer { dragging.wrappedValue = nil; target.wrappedValue = nil }
         guard let action = dragging.wrappedValue, action != before else { return false }
         return store.move(action, to: slot, before: before)
+    }
+}
+
+/// Xếp chip theo hàng, hết chỗ thì xuống dòng.
+struct ChipFlow: Layout {
+    var spacing: CGFloat = 8
+
+    private func rows(_ subviews: Subviews, width: CGFloat) -> [[(Int, CGSize)]] {
+        var rows: [[(Int, CGSize)]] = [[]]
+        var x: CGFloat = 0
+        for (i, view) in subviews.enumerated() {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                rows.append([])
+                x = 0
+            }
+            rows[rows.count - 1].append((i, size))
+            x += size.width + spacing
+        }
+        return rows
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let rows = rows(subviews, width: width)
+        let height = rows.map { $0.map(\.1.height).max() ?? 0 }.reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
+        let used = rows.map { r in r.map(\.1.width).reduce(0, +) + spacing * CGFloat(max(r.count - 1, 0)) }.max() ?? 0
+        return CGSize(width: proposal.width ?? used, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(subviews, width: bounds.width) {
+            var x = bounds.minX
+            let h = row.map(\.1.height).max() ?? 0
+            for (i, size) in row {
+                subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += h + spacing
+        }
     }
 }

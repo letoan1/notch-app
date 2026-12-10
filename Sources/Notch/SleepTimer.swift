@@ -274,9 +274,14 @@ struct SleepTimerButton: View {
     @ObservedObject var timer = SleepTimer.shared
     /// Phím vuông nhỏ cho cột phím của Cassette.
     var key = false
+    /// Nền chip giống nút lời bài hát, để hai nút đứng cạnh nhau cùng kiểu (trình phát Mặc định / Pixel).
+    var chip = false
     private var hover = State(initialValue: false)
 
-    init(key: Bool = false) { self.key = key }
+    init(key: Bool = false, chip: Bool = false) {
+        self.key = key
+        self.chip = chip
+    }
 
     var body: some View {
         RoostMenuButton(key: "sleep", items: SleepTimerMenu.items) { face.contentShape(Rectangle()) }
@@ -321,7 +326,15 @@ struct SleepTimerButton: View {
             }
             .foregroundStyle(Theme.isBeret ? Beret.accent : timer.active ? KeepAwakeButton.activeColor
                              : KeepAwakeButton.idleColor.opacity(hover.wrappedValue ? 1 : 0.8))
-            .frame(minWidth: 22, minHeight: 22)
+            .frame(minWidth: chip ? 24 : 22, minHeight: 22)
+            .padding(.horizontal, chip && timer.endsAt != nil && !timer.endOfTrack ? 6 : 0)
+            .background {
+                if chip && Theme.isPixel {
+                    Rectangle().strokeBorder(PixelPalette.dim, lineWidth: 2)
+                } else if chip {
+                    Capsule().fill(.white.opacity(hover.wrappedValue ? 0.14 : 0.08))
+                }
+            }
         }
     }
 }

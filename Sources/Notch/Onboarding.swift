@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import AVKit
 import EventKit
 import FaceUnlockKit
 import SwiftUI
@@ -120,6 +121,7 @@ private struct OnboardingView: View {
                 permissions
                 claude
                 appearance
+                customize
                 faceUnlock
             }
             .padding(.horizontal, 28)
@@ -263,6 +265,29 @@ private struct OnboardingView: View {
         }
     }
 
+    /// Notch mới cài để gọn (Nhạc, Khay, Gương; chỉ nút mức dùng Claude). Video ngắn chỉ cách thêm nút
+    /// thay cho công tắc: bật hết thì hàng tab dài ra, lọt vào phần tai thỏ che mất.
+    private var customize: some View {
+        SSection(L("Tuỳ biến notch", "Make the notch yours"),
+                 note: L("Phần giữa notch bị tai thỏ của MacBook che, nên chỉ thêm vài nút hay dùng. Nút tròn hai bên notch thì không bao giờ bị che.",
+                         "The middle of the notch hides under the MacBook's camera housing, so add just the few buttons you use. Round buttons beside the notch never get covered.")) {
+            SBlock(divider: false) {
+                VStack(spacing: 12) {
+                    GuideVideo(name: Lang.isVietnamese ? "notch-guide-vi" : "notch-guide-en")
+                        .frame(height: 300)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
+                    HStack {
+                        Text(L("Cài đặt › Giao diện › Bố cục notch", "Settings › Appearance › Notch layout"))
+                            .font(.system(size: 12)).foregroundStyle(.secondary)
+                        Spacer()
+                        Button(L("Mở Bố cục notch…", "Open notch layout…")) { SettingsWindowController.shared.show(pane: "appearance") }
+                    }
+                }
+            }
+        }
+    }
+
     private var faceUnlock: some View {
         SSection(L("Mở khoá bằng khuôn mặt (Thử nghiệm)", "Face unlock (Experimental)"),
                  note: L("Đây là tiện ích, không phải lớp bảo mật: camera MacBook chỉ thấy ảnh 2D. Tính năng tắt sẵn, chỉ chạy khi bạn đã đăng nhập.",
@@ -385,5 +410,39 @@ private struct OnboardingView: View {
             if status == OSStatus(errAEEventNotPermitted) { any = .denied }
         }
         return any
+    }
+}
+
+/// Video hướng dẫn tự lặp, không tiếng, không thanh điều khiển. Dừng hẳn khi view bị huỷ (đóng cửa sổ).
+private struct GuideVideo: NSViewRepresentable {
+    let name: String
+
+    final class Coordinator {
+        var looper: AVPlayerLooper?
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> AVPlayerView {
+        let view = AVPlayerView()
+        view.controlsStyle = .none
+        view.videoGravity = .resizeAspect
+        guard let url = Bundle.main.url(forResource: name, withExtension: "mp4") else { return view }
+        let player = AVQueuePlayer()
+        player.isMuted = true
+        player.preventsDisplaySleepDuringVideoPlayback = false
+        context.coordinator.looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
+        view.player = player
+        player.play()
+        return view
+    }
+
+    func updateNSView(_ view: AVPlayerView, context: Context) {}
+
+    static func dismantleNSView(_ view: AVPlayerView, coordinator: Coordinator) {
+        view.player?.pause()
+        coordinator.looper?.disableLooping()
+        coordinator.looper = nil
+        view.player = nil
     }
 }

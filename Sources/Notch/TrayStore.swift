@@ -54,7 +54,7 @@ final class TrayStore: ObservableObject {
         var title: String {
             switch self {
             case .all: return L("Tất cả", "All")
-            case .images: return L("Ảnh", "Images")
+            case .images: return L("Ảnh và video", "Media")
             case .documents: return L("Tài liệu", "Docs")
             case .other: return L("Khác", "Other")
             }

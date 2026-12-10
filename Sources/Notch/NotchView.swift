@@ -573,7 +573,8 @@ struct ExpandedView: View {
                     }
                     .overlay(alignment: Theme.isCassette ? .bottomLeading : .topTrailing) {
                         // Lời bài hát: chỉ với Spotify, Apple Music và YouTube Music.
-                        if !lyrics.showInNotch, LyricsStore.supports(lyrics.track) {
+                        // Trình phát Mặc định / Pixel tự đặt nút này cạnh nút hẹn giờ.
+                        if !lyrics.showInNotch, LyricsStore.supports(lyrics.track), !PlayerCornerButtons.inline(media) {
                             LyricsToggleButton().padding(Theme.isCassette ? 6 : 4)
                         }
                     }
@@ -775,6 +776,23 @@ struct TabPill: View {
     }
 }
 
+/// Cụm nút góc trên trình phát Mặc định / Pixel.
+struct PlayerCornerButtons: View {
+    @ObservedObject var lyrics = LyricsStore.shared
+
+    /// Khi nào `PlayerView` đang hiện (cùng điều kiện chọn trình phát trong `ExpandedView`).
+    @MainActor static func inline(_ media: NowPlaying) -> Bool {
+        !Theme.isBeret && !Theme.isCassette && !Theme.isVanGogh && media.track != nil
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if !lyrics.showInNotch, LyricsStore.supports(lyrics.track) { LyricsToggleButton() }
+            SleepTimerButton(chip: true)
+        }
+    }
+}
+
 struct PlayerView: View {
     @ObservedObject var media: NowPlaying
     let track: Track
@@ -813,8 +831,8 @@ struct PlayerView: View {
                     .contentShape(Rectangle())
                     .onTapGesture { media.openPlayer() }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    // Hẹn giờ tắt nhạc.
-                    SleepTimerButton().padding(.top, -2)
+                    // Lời bài hát + hẹn giờ tắt nhạc: một cụm chip cùng kiểu ở góc.
+                    PlayerCornerButtons()
                 }
 
                 ProgressRow(track: track, accent: media.accent, seek: media.seek)

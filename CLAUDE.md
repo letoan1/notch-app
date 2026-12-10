@@ -47,6 +47,6 @@ Roost: app notch cho macOS (SwiftUI + AppKit), build không cần Xcode. Đọc 
 ## Khi kiểm tra
 
 - Tìm chỗ giật: thoát Roost, chạy `ROOST_WATCHDOG=1 /Applications/Roost.app/Contents/MacOS/Roost`, xem `/usr/bin/log stream --predicate 'category == "watchdog"'` (ghi mỗi lần main thread bận quá 50 ms).
-- Không chụp màn hình được từ shell: `scripts/snapshots.sh` chụp notch thu gọn và từng tab mở (trừ Gương) của mọi giao diện ra PNG (chế độ `ROOST_SNAPSHOT_DIR`, đổi giao diện tạm, không ghi cài đặt). `CALayer.render` bỏ qua mask / filter / Metal: nền Van Gogh lộ vùng đen dưới notch, hiệu ứng mờ không lên ảnh (không phải lỗi giao diện); màn khác thì render bằng hook debug tạm (gỡ sau) hoặc nhờ người dùng chụp.
+- Không chụp màn hình được từ shell: `scripts/snapshots.sh` chụp notch thu gọn và từng tab mở (trừ Gương) của mọi giao diện ra PNG (chế độ `ROOST_SNAPSHOT_DIR`, đổi giao diện tạm, không ghi cài đặt). `CALayer.render` bỏ qua mask / filter / Metal: nền Van Gogh lộ vùng đen dưới notch, hiệu ứng mờ không lên ảnh, vài SF Symbol (vd. `repeat`, `quote.bubble` ở Pixel) mất icon dù vẫn chiếm chỗ, trên màn hình thật vẫn hiện (không phải lỗi giao diện); màn khác thì render bằng hook debug tạm (gỡ sau) hoặc nhờ người dùng chụp.
 - Trước khi đổi cài đặt để thử: `defaults export io.github.letoan1.roost <file>`; xong phải trả lại đúng như cũ.
 - Hỏi trước khi commit / push. Không tự sửa file cài đặt Claude Code của người dùng.

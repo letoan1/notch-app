@@ -31,8 +31,10 @@ struct TrayView: View {
                 // Bấm chỗ trống: bỏ chọn.
                 .background(Color.black.opacity(0.001).onTapGesture { tray.selection = [] })
             }
+            // Có file thì ô thả thu gọn, chỉ nở ra khi đang kéo file vào notch.
             DropZone(targeted: targeted, wide: tray.files.isEmpty)
-                .frame(width: tray.files.isEmpty ? nil : 150)
+                .frame(width: tray.files.isEmpty ? nil : targeted ? 150 : 76)
+                .help(L("Thả file vào khay", "Drop files into the tray"))
                 .trayDropMenu(tray: tray)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -80,8 +82,10 @@ private struct DropZone: View {
                     Image(systemName: "arrow.down.to.line")
                         .font(.ui(22, weight: .semibold))
                         .foregroundStyle(Theme.isPixel ? Color(red: 1, green: 0.9, blue: 0.43) : Color.white)
-                    Text(targeted || !wide ? L("Thả vào khay", "Drop here") : L("Kéo file lên notch để cất tạm", "Drag files onto the notch to keep them here"))
-                        .font(.ui(12, weight: .bold))
+                    if wide || targeted {
+                        Text(targeted ? L("Thả vào khay", "Drop here") : L("Kéo file lên notch để cất tạm", "Drag files onto the notch to keep them here"))
+                            .font(.ui(12, weight: .bold))
+                    }
                 }
                 .foregroundStyle(.white.opacity(targeted ? 1 : 0.85))
             )

@@ -225,8 +225,8 @@ final class SettingsStore: ObservableObject {
         showCalendar = d.object(forKey: "tab.calendar") as? Bool ?? true
         showTray = d.object(forKey: "tab.tray") as? Bool ?? true
         showMirror = d.object(forKey: "tab.mirror") as? Bool ?? true
-        showSound = d.object(forKey: "tab.sound") as? Bool ?? true
-        showSystem = d.object(forKey: "tab.system") as? Bool ?? true
+        showSound = d.object(forKey: "tab.sound") as? Bool ?? !DefaultsProfile.lean
+        showSystem = d.object(forKey: "tab.system") as? Bool ?? !DefaultsProfile.lean
         showAI = d.object(forKey: "tab.ai") as? Bool ?? true
         trayExpiryDays = d.object(forKey: "trayExpiryDays") as? Int ?? 0
         screenshotsToTray = d.object(forKey: "screenshotsToTray") as? Bool ?? true
@@ -286,6 +286,21 @@ final class SettingsStore: ObservableObject {
     private func save(_ value: Any, _ key: String) {
         UserDefaults.standard.set(value, forKey: key)
     }
+}
+
+/// Bộ mặc định theo lần cài: máy mới cài thì notch gọn (Nhạc, Khay, Gương; chỉ nút mức dùng Claude),
+/// người đã dùng bản cũ giữ mặc định cũ. Chốt một lần ở lần mở đầu tiên rồi lưu, không đổi về sau.
+enum DefaultsProfile {
+    private static let key = "defaults.profile"
+
+    static let lean: Bool = {
+        let d = UserDefaults.standard
+        if let saved = d.string(forKey: key) { return saved == "lean" }
+        // Cùng cách nhận biết người mới như màn hướng dẫn: chưa qua hướng dẫn, chưa chọn giao diện / ngôn ngữ.
+        let fresh = !d.bool(forKey: "onboarded") && d.object(forKey: "theme") == nil && d.object(forKey: "language") == nil
+        d.set(fresh ? "lean" : "legacy", forKey: key)
+        return fresh
+    }()
 }
 
 /// Ngôn ngữ đang dùng, đọc thẳng UserDefaults (gọi được từ mọi actor / thread).

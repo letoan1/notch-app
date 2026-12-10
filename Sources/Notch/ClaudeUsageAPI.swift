@@ -461,7 +461,9 @@ struct ClaudeUsagePanel: View {
         let sub: String = l.map { Self.until($0.resetsAt, now: now) } ?? (empty ?? "--")
         let size: CGFloat = tall ? 46 : 36
         let dial = ZStack {
-            Circle().stroke(empty == nil ? fill.opacity(0.18) : s.track.opacity(0.5), lineWidth: 3)
+            // Nền vòng: màu trung tính của giao diện + chút màu mức dùng, đủ sáng để thấy vòng đầy là bao nhiêu.
+            Circle().stroke(s.track, lineWidth: 3)
+            if empty == nil { Circle().stroke(fill.opacity(0.22), lineWidth: 3) }
             if l != nil {
                 Circle().trim(from: 0, to: max(0.005, frac))
                     .stroke(fill, style: StrokeStyle(lineWidth: 3, lineCap: Theme.isPixel ? .butt : .round))

@@ -41,21 +41,16 @@ final class ScreenshotWatcher {
             observers.append(ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
                 let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
                 guard app?.bundleIdentifier == Self.captureBundle else { return }
-                MainActor.assumeIsolated { self?.captureSeenAt = Date() }
+                MainActor.assumeIsolated { self?.captureSeen() }
             })
         }
         // KVO bắt cả app nền (thông báo launch/terminate có thể bỏ sót app không có Dock icon).
         appsObservation = NSWorkspace.shared.observe(\.runningApplications, options: [.old, .new]) { [weak self] _, change in
             let apps = (change.newValue ?? []) + (change.oldValue ?? [])
             guard apps.contains(where: { $0.bundleIdentifier == Self.captureBundle }) else { return }
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.captureSeenAt = Date() } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.captureSeen() } }
         }
-        // changeCount là số nguyên, đọc rẻ; 2 lần/giây.
-        let timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.checkClipboard() }
-        }
-        timer.tolerance = 0.2
-        clipboardTimer = timer
+        scheduleClipboard(fast: false)
         let since = Date() as NSDate
         let query = NSMetadataQuery()
         self.query = query
@@ -74,6 +69,7 @@ final class ScreenshotWatcher {
         running = false
         clipboardTimer?.invalidate()
         clipboardTimer = nil
+        clipboardFast = false
         appsObservation = nil
         query?.stop()
         query = nil
@@ -95,6 +91,38 @@ final class ScreenshotWatcher {
             else { continue }
             let url = URL(fileURLWithPath: path)
             onNew?(url, Self.thumbnail(url))
+        }
+    }
+
+    /// Đọc clipboard 2 lần/giây chỉ quanh lúc UI chụp màn hình chạy; còn lại 2 giây/lần làm lưới an toàn
+    /// (`screencapture` dòng lệnh không báo qua NSWorkspace). Rảnh thì app thức 0,5 lần/giây thay vì 2.
+    private var clipboardFast = false
+    private static let fastWindow: TimeInterval = 8
+
+    private func scheduleClipboard(fast: Bool) {
+        guard clipboardTimer == nil || fast != clipboardFast else { return }
+        clipboardTimer?.invalidate()
+        clipboardFast = fast
+        let timer = Timer.scheduledTimer(withTimeInterval: fast ? 0.5 : 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.clipboardTick() }
+        }
+        timer.tolerance = fast ? 0.2 : 1
+        clipboardTimer = timer
+    }
+
+    private func captureSeen() {
+        captureSeenAt = Date()
+        guard running else { return }
+        scheduleClipboard(fast: true)
+    }
+
+    private func clipboardTick() {
+        checkClipboard()
+        guard clipboardFast, Date().timeIntervalSince(captureSeenAt) > Self.fastWindow else { return }
+        if NSRunningApplication.runningApplications(withBundleIdentifier: Self.captureBundle).isEmpty {
+            scheduleClipboard(fast: false)
+        } else {
+            captureSeenAt = Date()
         }
     }
 
@@ -121,7 +149,7 @@ final class ScreenshotWatcher {
         onNew?(url, Self.thumbnail(url))
     }
 
-    /// UI chụp màn hình đang chạy, hoặc vừa mở / tắt trong vài giây (đọc clipboard 2 lần/giây nên
+    /// UI chụp màn hình đang chạy, hoặc vừa mở / tắt trong vài giây (clipboard đọc theo nhịp nên
     /// lúc kiểm tra nó có thể đã thoát). Tiến trình `screencapture` (dòng lệnh, ⌃⌘⇧3) không có trong
     /// NSWorkspace → quét tên tiến trình, chỉ khi clipboard vừa đổi sang ảnh.
     private func screenCaptureActive() -> Bool {

@@ -160,7 +160,9 @@ struct ScopeLine: View {
                 Text(L("Claude không gợi ý luật nào cho yêu cầu này nên không có nút Luôn cho phép.", "Claude suggested no rule for this request, so there is no Always allow button."))
                     .font(paper ? .typewriter(10.5) : .ui(10))
                     .foregroundStyle(ClaudeInk.secondary(paper).opacity(0.8))
-                    .lineLimit(1)
+                    // Pixel chữ in hoa to, một dòng bị cắt: cho xuống 2 dòng.
+                    .lineLimit(Theme.isPixel ? 2 : 1)
+                    .fixedSize(horizontal: false, vertical: Theme.isPixel)
             }
         }
     }
