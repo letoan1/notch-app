@@ -1,7 +1,7 @@
 import AppKit
 
-/// Canh PR của người dùng trong một org GitHub: PR mở vào nhánh nền khác nhánh quy định (mặc định
-/// AntBuddy-Jsc → saas-k8s) thì báo một lần trên notch, kèm nút đổi base. Dùng `gh` đã đăng nhập trên máy,
+/// Canh PR của người dùng trong một org GitHub: PR mở vào nhánh nền khác nhánh quy định thì báo một lần
+/// trên notch, kèm nút đổi base. Dùng `gh` đã đăng nhập trên máy,
 /// không lưu token. Kiểm tra theo lịch của hệ thống (NSBackgroundActivityScheduler, ~5 phút) và lúc máy thức dậy.
 @MainActor
 final class PRBaseWatch: ObservableObject {
@@ -37,9 +37,9 @@ final class PRBaseWatch: ObservableObject {
 
     private init() {
         let d = UserDefaults.standard
-        enabled = d.object(forKey: "prBase.enabled") as? Bool ?? true
-        org = d.string(forKey: "prBase.org") ?? "AntBuddy-Jsc"
-        base = d.string(forKey: "prBase.base") ?? "saas-k8s"
+        enabled = d.object(forKey: "prBase.enabled") as? Bool ?? false
+        org = d.string(forKey: "prBase.org") ?? ""
+        base = d.string(forKey: "prBase.base") ?? "main"
         warned = Set(d.stringArray(forKey: "prBase.warned") ?? [])
     }
 

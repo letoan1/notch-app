@@ -68,7 +68,9 @@ final class LiveActivityCenter: ObservableObject {
     static let defaultLinger: TimeInterval = 8
 
     /// Thứ tự bắt đầu: phần tử cuối là hoạt động mới nhất, hiện trên cánh.
-    @Published private(set) var activities: [LiveActivity] = []
+    @Published private(set) var activities: [LiveActivity] = [] {
+        didSet { if activities != oldValue { save() } }
+    }
     /// Bảng danh sách trong notch mở (bấm chip trên hàng tab).
     @Published var panelOpen = false
 
@@ -77,9 +79,20 @@ final class LiveActivityCenter: ObservableObject {
     /// Hoạt động do chính app tạo (vd. Claude chờ ở terminal): bấm vào chạy hành động này thay vì mở URL.
     private var actions: [String: () -> Void] = [:]
 
+    private init() {
+        activities = Self.load()
+        reschedule()
+    }
+
     /// Hoạt động đang hiện trên cánh: mới bắt đầu nhất, ưu tiên cái chưa kết thúc.
     var primary: LiveActivity? {
         activities.last(where: { !$0.ended }) ?? activities.last
+    }
+
+    /// Cánh có chữ (giá trị, ETA, tiến độ, thời gian chạy hoặc "+N"); không thì chỉ còn icon.
+    var primaryHasText: Bool {
+        guard let a = primary else { return false }
+        return activities.count > 1 || !a.compact(now: Date()).isEmpty
     }
 
     // MARK: - Nhận lệnh
@@ -180,9 +193,61 @@ final class LiveActivityCenter: ObservableObject {
             pushID: "live:" + a.id, progress: a.progress))
     }
 
+    // MARK: - Lưu (mở lại app vẫn còn)
+
+    private static let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Roost/live.json")
+    private static let io = DispatchQueue(label: "roost.live.save", qos: .utility)
+
+    /// Bỏ hoạt động do chính app tạo (có hành động riêng, app tự tạo lại khi cần).
+    private func save() {
+        let keep = activities.filter { actions[$0.id] == nil }.map(Stored.init)
+        let data = try? JSONEncoder().encode(keep)
+        Self.io.async {
+            guard let data else { return }
+            try? FileManager.default.createDirectory(at: Self.file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? data.write(to: Self.file, options: .atomic)
+        }
+    }
+
+    /// Chỉ nạp cái còn hạn; cái đã xong thì bỏ (thẻ "xong" chỉ đáng xem lúc vừa xong).
+    private static func load() -> [LiveActivity] {
+        guard let data = try? Data(contentsOf: file),
+              let stored = try? JSONDecoder().decode([Stored].self, from: data) else { return [] }
+        let now = Date()
+        return stored.map(\.activity).filter { !$0.ended && $0.staleAt > now }
+    }
+
+    private struct Stored: Codable {
+        var id, title, state, symbol, tone: String
+        var value, app, url: String?
+        var progress: Double?
+        var eta, since: Date?
+        var started, updated, staleAt: Date
+        var ended: Bool
+
+        init(_ a: LiveActivity) {
+            id = a.id; title = a.title; state = a.state; symbol = a.symbol
+            tone = switch a.tone { case .red: "red"; case .green: "green"; case .yellow: "yellow"; default: "blue" }
+            value = a.value; app = a.app; url = a.url?.absoluteString
+            progress = a.progress; eta = a.eta; since = a.since
+            started = a.started; updated = a.updated; staleAt = a.staleAt; ended = a.ended
+        }
+
+        var activity: LiveActivity {
+            var a = LiveActivity(id: id, title: title)
+            a.state = state; a.symbol = symbol
+            a.tone = switch tone { case "red": .red; case "green": .green; case "yellow": .yellow; default: .blue }
+            a.value = value; a.app = app; a.url = url.flatMap(URL.init(string:))
+            a.progress = progress; a.eta = eta; a.since = since
+            a.started = started; a.updated = updated; a.staleAt = staleAt; a.ended = ended
+            return a
+        }
+    }
+
     // MARK: - Gỡ
 
-    func setAction(_ id: String, _ action: @escaping () -> Void) { actions[id] = action }
+    func setAction(_ id: String, _ action: @escaping () -> Void) { actions[id] = action; save() }
     func hasAction(_ id: String) -> Bool { actions[id] != nil }
 
     func remove(_ id: String) {

@@ -33,7 +33,7 @@ TXT của dịch vụ Bonjour gồm `id`, `port`, `ip` (IPv4 của Mac, cách nh
 
 Hiệu ứng bắt đầu ngay khi Mac nhận header, nên video lớn vẫn có cảm giác tức thì; thanh dưới thẻ chạy theo tiến độ.
 
-Bản này chạy HTTP thường trong mạng cục bộ: token không lộ ra Internet nhưng ai bắt gói được trong cùng mạng Wi-Fi thì đọc được. App RoostPortal sẽ chuyển sang TLS với khoá chia sẻ trước (token làm PSK); Phím tắt vẫn dùng HTTP.
+Bản này chạy HTTP thường trong mạng cục bộ: token không lộ ra Internet nhưng ai bắt gói được trong cùng mạng Wi-Fi thì đọc được. App RoostPortal sẽ chuyển sang TLS với khoá chia sẻ trước (token làm PSK); Phím tắt vẫn dùng HTTP. Vì vậy chỉ bật Portal ở mạng mình tin (nhà, văn phòng), không bật ở Wi-Fi công cộng; lộ token thì xoá thiết bị đó trong Cài đặt › Portal rồi ghép lại.
 
 ## Thử trên chính máy Mac
 

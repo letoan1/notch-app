@@ -67,8 +67,14 @@ struct WingLayout: Equatable {
             if left == nil, right != nil { left = .focusTimer(session) } else { right = .focusTimer(session) }
         }
         // Live Activity (roost live): bên trái trống thì chia đôi kiểu Dynamic Island, không thì gói vào bên phải.
-        if AlertSettings.shared.live, LiveActivityCenter.shared.primary != nil {
-            if left == nil { left = .liveIcon; right = .liveValue } else { right = .liveBoth }
+        // Không có chữ (không step, tiến độ, giờ): chỉ icon, cánh hẹp lại cho khỏi lệch.
+        let live = LiveActivityCenter.shared
+        if AlertSettings.shared.live, live.primary != nil {
+            if live.primaryHasText {
+                if left == nil { left = .liveIcon; right = .liveValue } else { right = .liveBoth }
+            } else {
+                if left == nil { left = .liveIcon } else { right = .liveIcon }
+            }
         }
         let width = [left, right].compactMap { $0?.width(height: height) }.max() ?? 0
         return WingLayout(left: left, right: right, width: width)
@@ -85,9 +91,12 @@ struct CollapsedWings: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            side(layout.left).frame(width: layout.width, height: height)
+            // Mỗi món giữ bề rộng riêng, bám mép ngoài khi bên kia rộng hơn (không trôi vào giữa khe).
+            side(layout.left).frame(width: layout.left?.width(height: height) ?? 0)
+                .frame(width: layout.width, height: height, alignment: .leading)
             Spacer(minLength: 0)
-            side(layout.right).frame(width: layout.width, height: height)
+            side(layout.right).frame(width: layout.right?.width(height: height) ?? 0)
+                .frame(width: layout.width, height: height, alignment: .trailing)
         }
     }
 

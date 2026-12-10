@@ -956,16 +956,16 @@ private struct PRBaseSection: View {
         SSection(L("PR GitHub vào nhầm nhánh", "GitHub PRs on the wrong base"),
                  note: L("Roost hỏi GitHub bằng lệnh gh đã đăng nhập trên máy, khoảng 5 phút một lần và khi máy thức dậy. Mỗi PR chỉ báo một lần; bấm thẻ để mở PR, bấm nút bên phải để đổi base.",
                          "Roost asks GitHub through the gh command signed in on this Mac, about every 5 minutes and on wake. Each PR is flagged once; click the card to open the PR, or the button on the right to change its base."),
-                 reset: { watch.org = "AntBuddy-Jsc"; watch.base = "saas-k8s"; watch.enabled = true }) {
+                 reset: { watch.org = ""; watch.base = "main"; watch.enabled = false }) {
             SToggleRow(icon: "arrow.triangle.branch", title: L("Báo PR vào nhầm nhánh", "Flag PRs on the wrong base"),
                        detail: L("Chỉ xét PR đang mở do bạn tạo trong org bên dưới.", "Only open PRs you created in the organization below."),
                        divider: false, isOn: $watch.enabled)
             if watch.enabled {
                 SRow("building.2", L("Org GitHub", "GitHub organization")) {
-                    STextField("AntBuddy-Jsc", text: $watch.org, width: 180)
+                    STextField(L("tên-org", "org-name"), text: $watch.org, width: 180)
                 }
                 SRow("arrow.triangle.merge", L("Nhánh nền đúng", "Expected base branch")) {
-                    STextField("saas-k8s", text: $watch.base, width: 180)
+                    STextField("main", text: $watch.base, width: 180)
                 }
                 SBlock {
                     VStack(alignment: .leading, spacing: 10) {

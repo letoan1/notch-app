@@ -44,6 +44,14 @@ Rái nhớ những điều bạn dặn để dùng lại sau, kể cả khi đã
 - `RaiLookup` (Sources/Notch/RaiLookup.swift): luôn dùng Haiku 5.5, không stream, gửi kèm tên app làm gợi ý lĩnh vực; chỉ gửi 600 ký tự đầu. Thẻ là `NotchAlert` loại `.lookup` (cao 112), chữ đọc thẳng từ `RaiLookup` nên đổi nội dung mà thẻ không thả lại; có nghĩa xong thì đăng lại cùng khoá để đếm lại thời gian. Phím tắt `HotKey(id: 5)`.
 - Notch đang mở thì thẻ chờ tới khi notch thu lại (như mọi thẻ thông báo).
 
+## Tìm trên mạng
+
+- Bật mặc định (Cài đặt › Trợ lý Rái › Tìm trên mạng, khoá `rai.webSearch`). Mỗi request gửi thêm hai công cụ phía máy chủ Anthropic: `web_search` (tối đa 5 lần mỗi lượt) và `web_fetch` (tối đa 3 trang, 20.000 token mỗi trang). Opus/Sonnet 5.5 dùng bản `_20260209` (lọc động), Haiku 5.5 dùng bản cơ bản `web_search_20250305` / `web_fetch_20250910`.
+- Không gửi `user_location`: web search không nhận mã quốc gia VN (lỗi 400 "Country code VN is not supported"). System prompt có ngày hôm nay để Rái biết khi nào nên tìm.
+- Trên notch: dòng "Đang tìm: …" khi máy chủ đang tìm, các tên miền được dẫn hiện thành nút "Nguồn" dưới câu trả lời (lấy từ `citations_delta`).
+- `stop_reason: pause_turn`: gửi lại khối đã nhận làm lượt assistant để máy chủ chạy tiếp (tối đa 4 vòng). Lịch sử giữ nguyên `server_tool_use` / `web_search_tool_result` để hỏi tiếp hợp lệ.
+- Chi phí: khoảng 10 USD mỗi 1.000 lần tìm cộng token đọc kết quả. Tổ chức tắt web search trong Console thì API báo lỗi, Rái hiện nguyên thông báo đó.
+
 ## Rái làm thú cưng (kiểu Tamagotchi)
 
 - Bật: Cài đặt › Thú cưng, bấm thẻ "Rái" (dùng được với mọi theme), hoặc nút "Bật" ở Cài đặt › Trợ lý Rái khi đã có key.
