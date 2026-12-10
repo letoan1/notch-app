@@ -1,0 +1,98 @@
+name: windows
+
+# Bản Windows (thư mục windows/). Sửa code Swift không kích hoạt workflow này.
+on:
+  push:
+    branches: [main, "feat/windows-*"]
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+    tags: ["windows-v*"]
+  pull_request:
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    # Lõi không phụ thuộc Windows: test nhanh trên Linux.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - run: dotnet test windows/tests/Roost.Tests/Roost.Tests.csproj -c Release
+
+  app:
+    needs: core
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            platform: x64
+          - os: windows-11-arm
+            rid: win-arm64
+            platform: ARM64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish
+        shell: pwsh
+        run: >
+          dotnet publish windows/src/Roost/Roost.csproj -c Release
+          -r ${{ matrix.rid }} -p:Platform=${{ matrix.platform }}
+          -o out/Roost-${{ matrix.rid }}
+
+      - name: Package versions
+        # In bản NuGet thật đã dùng, để khoá cứng thay cho dạng 1.6.* trong Roost.csproj.
+        shell: pwsh
+        run: dotnet list windows/src/Roost/Roost.csproj package --include-transitive | Select-String -Pattern "WindowsAppSDK|Win2D|WinUIEx|SDK.BuildTools|Drawing.Common"
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path out/Roost-${{ matrix.rid }}/* -DestinationPath out/Roost-${{ matrix.rid }}.zip
+
+      - name: Snapshots
+        # Runner có màn hình ảo; nếu không chụp được thì không chặn bản build.
+        continue-on-error: true
+        shell: pwsh
+        run: windows/scripts/snapshots.ps1 -Exe out/Roost-${{ matrix.rid }}/Roost.exe -Out out/snapshots-${{ matrix.rid }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Roost-${{ matrix.rid }}
+          path: out/Roost-${{ matrix.rid }}.zip
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: snapshots-${{ matrix.rid }}
+          path: out/snapshots-${{ matrix.rid }}
+          if-no-files-found: ignore
+
+  prerelease:
+    # Đẩy tag windows-vX.Y.Z thì tạo pre-release cho người thử tải về.
+    if: startsWith(github.ref, 'refs/tags/windows-v')
+    needs: app
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Roost-*
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" Roost-win-x64.zip Roost-win-arm64.zip
+          --repo "$GITHUB_REPOSITORY" --prerelease
+          --title "Roost cho Windows $GITHUB_REF_NAME (bản thử)"
+          --notes "Bản thử cho người dùng Windows. Máy Intel/AMD tải Roost-win-x64.zip, máy ARM (Snapdragon) tải Roost-win-arm64.zip. Giải nén rồi chạy Roost.exe. Gặp lỗi: bấm Gửi báo lỗi trong notch rồi đính file zip vào issue."

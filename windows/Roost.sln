@@ -1,0 +1,48 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Roost.Core", "src\Roost.Core\Roost.Core.csproj", "{33D17E37-EACB-4E8C-B35C-D23AEAC5457A}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Roost", "src\Roost\Roost.csproj", "{453DDF80-6253-42CE-B411-A229C0355B71}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Roost.Tests", "tests\Roost.Tests\Roost.Tests.csproj", "{FEE295DF-750D-4809-B4D4-FAC1DE7662DA}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Debug|ARM64 = Debug|ARM64
+		Release|x64 = Release|x64
+		Release|ARM64 = Release|ARM64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{33D17E37-EACB-4E8C-B35C-D23AEAC5457A}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{33D17E37-EACB-4E8C-B35C-D23AEAC5457A}.Debug|x64.Build.0 = Debug|Any CPU
+		{33D17E37-EACB-4E8C-B35C-D23AEAC5457A}.Debug|ARM64.ActiveCfg = Debug|Any CPU
+		{33D17E37-EACB-4E8C-B35C-D23AEAC5457A}.Debug|ARM64.Build.0 = Debug|Any CPU
+		{33D17E37-EACB-4E8C-B35C-D23AEAC5457A}.Release|x64.ActiveCfg = Release|Any CPU
+		{33D17E37-EACB-4E8C-B35C-D23AEAC5457A}.Release|x64.Build.0 = Release|Any CPU
+		{33D17E37-EACB-4E8C-B35C-D23AEAC5457A}.Release|ARM64.ActiveCfg = Release|Any CPU
+		{33D17E37-EACB-4E8C-B35C-D23AEAC5457A}.Release|ARM64.Build.0 = Release|Any CPU
+		{453DDF80-6253-42CE-B411-A229C0355B71}.Debug|x64.ActiveCfg = Debug|x64
+		{453DDF80-6253-42CE-B411-A229C0355B71}.Debug|x64.Build.0 = Debug|x64
+		{453DDF80-6253-42CE-B411-A229C0355B71}.Debug|ARM64.ActiveCfg = Debug|ARM64
+		{453DDF80-6253-42CE-B411-A229C0355B71}.Debug|ARM64.Build.0 = Debug|ARM64
+		{453DDF80-6253-42CE-B411-A229C0355B71}.Release|x64.ActiveCfg = Release|x64
+		{453DDF80-6253-42CE-B411-A229C0355B71}.Release|x64.Build.0 = Release|x64
+		{453DDF80-6253-42CE-B411-A229C0355B71}.Release|ARM64.ActiveCfg = Release|ARM64
+		{453DDF80-6253-42CE-B411-A229C0355B71}.Release|ARM64.Build.0 = Release|ARM64
+		{FEE295DF-750D-4809-B4D4-FAC1DE7662DA}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{FEE295DF-750D-4809-B4D4-FAC1DE7662DA}.Debug|x64.Build.0 = Debug|Any CPU
+		{FEE295DF-750D-4809-B4D4-FAC1DE7662DA}.Debug|ARM64.ActiveCfg = Debug|Any CPU
+		{FEE295DF-750D-4809-B4D4-FAC1DE7662DA}.Debug|ARM64.Build.0 = Debug|Any CPU
+		{FEE295DF-750D-4809-B4D4-FAC1DE7662DA}.Release|x64.ActiveCfg = Release|Any CPU
+		{FEE295DF-750D-4809-B4D4-FAC1DE7662DA}.Release|x64.Build.0 = Release|Any CPU
+		{FEE295DF-750D-4809-B4D4-FAC1DE7662DA}.Release|ARM64.ActiveCfg = Release|Any CPU
+		{FEE295DF-750D-4809-B4D4-FAC1DE7662DA}.Release|ARM64.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
