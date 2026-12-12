@@ -98,7 +98,7 @@ struct CassetteTrayView: View {
             if !tray.files.isEmpty {
                 VStack(spacing: 0) {
                     TrayFilterBar(tray: tray)
-                    ScrollView(.horizontal, showsIndicators: false) {
+                    TrayFileScrollView {
                         HStack(spacing: 10) {
                             ForEach(tray.visibleFiles, id: \.self) { url in
                                 MiniTapeTile(url: url, tray: tray, selected: tray.selection.contains(url),

@@ -16,7 +16,7 @@ struct TrayView: View {
             if !tray.files.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
                     TrayFilterBar(tray: tray)
-                    ScrollView(.horizontal, showsIndicators: false) {
+                    TrayFileScrollView {
                         HStack(spacing: 14) {
                             ForEach(tray.visibleFiles, id: \.self) { url in
                                 TrayTile(url: url, tray: tray, selected: tray.selection.contains(url),

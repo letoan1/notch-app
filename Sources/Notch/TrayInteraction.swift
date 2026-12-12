@@ -2,6 +2,55 @@ import AppKit
 import Quartz
 import SwiftUI
 
+struct TrayFileScrollView<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            content.background(TrayWheelReader())
+        }
+    }
+}
+
+private struct TrayWheelReader: NSViewRepresentable {
+    final class WheelView: NSView {
+        var monitor: Any?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        func scrollHorizontally(_ event: NSEvent) -> Bool {
+            guard let window, event.window === window, !isHiddenOrHasHiddenAncestor,
+                  event.scrollingDeltaX == 0, event.scrollingDeltaY != 0,
+                  let scroll = enclosingScrollView else { return false }
+            let clip = scroll.contentView
+            guard clip.bounds.contains(clip.convert(event.locationInWindow, from: nil)),
+                  clip.documentRect.width > clip.bounds.width else { return false }
+
+            var bounds = clip.bounds
+            let step = event.hasPreciseScrollingDeltas ? 1 : scroll.horizontalLineScroll
+            bounds.origin.x -= event.scrollingDeltaY * step
+            clip.scroll(to: clip.constrainBoundsRect(bounds).origin)
+            scroll.reflectScrolledClipView(clip)
+            return true
+        }
+    }
+
+    func makeNSView(context: Context) -> WheelView {
+        let view = WheelView()
+        view.monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak view] event in
+            let handled = MainActor.assumeIsolated { view?.scrollHorizontally(event) == true }
+            return handled ? nil : event
+        }
+        return view
+    }
+
+    func updateNSView(_ view: WheelView, context: Context) {}
+
+    static func dismantleNSView(_ view: WheelView, coordinator: ()) {
+        if let monitor = view.monitor { NSEvent.removeMonitor(monitor) }
+    }
+}
+
 // MARK: - Chọn / kéo nhiều file
 
 /// Lớp AppKit phủ lên 1 ô trong khay: click chọn, ⌘-click thêm/bớt, double-click mở,
