@@ -66,7 +66,7 @@ struct NotchAlert: Equatable, Identifiable {
         case battery(Double)
         case symbol(String)
     }
-    enum Action: Equatable { case none, batterySettings, networkSettings, extendAwake, unlockKeyboard, grantPermission, automationSettings, open(URL), claudeSession(String), openRai, openTeam, teamMessage(String?), reveal(URL), raiLookupMore, raiSettings, openRaiHome, openNotch, retargetPR(repo: String, number: Int, base: String), installClaudeHook, claudeSettings }
+    enum Action: Equatable { case none, batterySettings, networkSettings, extendAwake, startFocusBreak, unlockKeyboard, grantPermission, automationSettings, open(URL), claudeSession(String), openRai, openTeam, teamMessage(String?), reveal(URL), raiLookupMore, raiSettings, openRaiHome, openNotch, retargetPR(repo: String, number: Int, base: String), installClaudeHook, claudeSettings }
 
     /// Cập nhật thẻ đang hiện (cùng `key`) thì giữ id cũ để SwiftUI chỉ đổi nội dung, không thả lại.
     var id = UUID()
@@ -162,6 +162,8 @@ final class AlertCenter {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Network-Settings.extension")!)
         case .extendAwake:
             KeepAwake.shared.extend(minutes: 15)
+        case .startFocusBreak:
+            FocusTimer.shared.begin(.rest, minutes: 5)
         case .unlockKeyboard:
             KeyboardCleaner.shared.unlock()
         case .grantPermission:

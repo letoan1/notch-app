@@ -102,7 +102,18 @@ final class TeamLink: ObservableObject {
     var input: String {
         get { drafts[target] ?? "" }
         set {
+            guard input != newValue else { return }
             drafts[target] = newValue.isEmpty ? nil : newValue
+            draftSave?.cancel()
+            if newValue.isEmpty {
+                saveHistory()
+            } else {
+                draftSave = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(500))
+                    guard !Task.isCancelled else { return }
+                    saveHistory()
+                }
+            }
             raiErrors[target] = nil
             if raiQuestion == nil { raiContext = nil }
         }
@@ -270,6 +281,7 @@ final class TeamLink: ObservableObject {
     }
 
     private var identity: TeamIdentity?
+    private var draftSave: Task<Void, Never>?
     private var history: TeamHistory?
     private var pendingHistoryShares: [String: Int64] = [:]
     private var historyBatches: [String: String] = [:]
@@ -363,6 +375,7 @@ final class TeamLink: ObservableObject {
         resetRaiOptions()
         raiErrors = [:]
         mutedUntil = [:]; UserDefaults.standard.removeObject(forKey: "team.mutedUntil")
+        flushDrafts()
         history = nil; historyError = nil; pendingHistoryShares = [:]; shareHistoryWithNewMembers = false
         teamID = ""; root = ""
         joining = false; inviteSecret = nil; pendingCreate = false; pendingInvite = nil
@@ -1162,6 +1175,7 @@ final class TeamLink: ObservableObject {
         do {
             let snapshot = try store.load()
             history = store
+            drafts.merge(snapshot.drafts ?? [:]) { current, _ in current }
             historyError = nil
             if members.isEmpty {
                 members = TeamCrypto.verifiedMembers(snapshot.members, team: teamID, root: root, revoked: revoked)
@@ -1181,10 +1195,16 @@ final class TeamLink: ObservableObject {
         }
     }
 
+    func flushDrafts() {
+        if draftSave != nil { saveHistory() }
+    }
+
     private func saveHistory() {
+        draftSave?.cancel()
+        draftSave = nil
         guard let history else { return }
         do {
-            try history.save(.init(messages: messages, members: members, pendingShares: pendingHistoryShares))
+            try history.save(.init(messages: messages, members: members, pendingShares: pendingHistoryShares, drafts: drafts))
             if historyError != nil { historyError = nil }
         } catch {
             historyError = L("Không lưu được lịch sử chat trên máy này.", "Couldn't save chat history on this Mac.")

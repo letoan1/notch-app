@@ -313,7 +313,7 @@ final class NotchController {
             }
         }
         screenshots.keep = { [weak self] in
-            MainActor.assumeIsolated { self?.tray.files ?? [] }
+            MainActor.assumeIsolated { self?.tray.retainedURLs ?? [] }
         }
         settings.$screenshotsToTray.combineLatest(settings.$showTray).receive(on: DispatchQueue.main).sink { [weak self] on, tray in
             MainActor.assumeIsolated { self?.screenshots.setEnabled(on && tray) }
@@ -798,7 +798,11 @@ final class NotchController {
 
         // Thẻ thông báo đang hiện: rê chuột lên thì giữ thẻ, bấm thì chạy hành động (không mở notch).
         if let alert = model.alert, !model.expanded {
-            if alert.action != .none { AlertClickShield.shared.show(hot) } else { AlertClickShield.shared.hide() }
+            if alert.action != .none || alert.button != nil {
+                AlertClickShield.shared.show(hot)
+            } else {
+                AlertClickShield.shared.hide()
+            }
             let inside = hot.contains(mouse)
             AlertCenter.shared.setHovering(inside)
             if inside { lastInside = Date() }

@@ -267,6 +267,15 @@ extension View {
                 }
             }
         }
+        .overlay(alignment: .bottom) {
+            if tray.canUndoRemoval {
+                Button(L("Hoàn tác", "Undo"), action: tray.undoRemoval)
+                    .font(.ui(11, weight: .semibold))
+                    .buttonStyle(.borderedProminent)
+                    .padding(.bottom, 4)
+                    .help(L("Khôi phục lần gỡ khỏi khay vừa rồi", "Restore the last removal from the tray"))
+            }
+        }
     }
 }
 

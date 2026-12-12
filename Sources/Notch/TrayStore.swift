@@ -170,35 +170,71 @@ final class TrayStore: ObservableObject {
     static let removalDuration: TimeInterval = 0.42
     private static var animatesRemoval: Bool { Theme.isPixel || Theme.isCassette || Theme.isVanGogh }
 
-    func remove(_ url: URL) { remove([url]) }
+    private struct RemovedItem {
+        let index: Int
+        let item: Item
+    }
 
-    func remove(_ urls: [URL]) {
-        let targets = urls.filter { files.contains($0) && !removing.contains($0) }
+    private var lastRemoval: [RemovedItem] = []
+    @Published private(set) var canUndoRemoval = false
+    private var undoExpiry: Task<Void, Never>?
+
+    var retainedURLs: [URL] {
+        files + lastRemoval.map { URL(fileURLWithPath: $0.item.path) }
+    }
+
+    func remove(_ url: URL) { remove([url], allowUndo: true) }
+
+    func clear() { remove(files, allowUndo: true) }
+
+    private func remove(_ urls: [URL], allowUndo: Bool) {
+        let targets = Set(urls).intersection(files).subtracting(removing)
         guard !targets.isEmpty else { return }
-        guard Self.animatesRemoval else { targets.forEach(removeNow); return }
+
+        func finishRemoval() {
+            let indices = files.indices.filter { targets.contains(files[$0]) }
+            guard !indices.isEmpty else { return }
+            if allowUndo {
+                lastRemoval = indices.map { RemovedItem(index: $0, item: items[$0]) }
+                canUndoRemoval = true
+                undoExpiry?.cancel()
+                undoExpiry = Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .seconds(8))
+                    guard !Task.isCancelled else { return }
+                    self?.discardUndo()
+                }
+            }
+            items = zip(files, items).compactMap { url, item in targets.contains(url) ? nil : item }
+            files.removeAll(where: targets.contains)
+            save()
+        }
+
+        guard Self.animatesRemoval else { finishRemoval(); return }
         removing.formUnion(targets)
         selection.subtract(targets)
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.removalDuration + 0.05) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.removing.subtract(targets)
-                targets.forEach(self.removeNow)
-            }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.removalDuration + 0.05) {
+            self.removing.subtract(targets)
+            finishRemoval()
         }
     }
 
-    private func removeNow(_ url: URL) {
-        guard let index = files.firstIndex(of: url) else { return }
-        files.remove(at: index)
-        items.remove(at: index)
+    func undoRemoval() {
+        for removed in lastRemoval {
+            var item = removed.item
+            guard case .ok(let url) = Self.resolve(&item), !files.contains(url) else { continue }
+            let index = min(removed.index, items.count)
+            items.insert(item, at: index)
+            files.insert(url, at: index)
+        }
+        discardUndo()
         save()
     }
 
-    func clear() {
-        if Self.animatesRemoval { remove(files); return }
-        items.removeAll()
-        files.removeAll()
-        save()
+    private func discardUndo() {
+        undoExpiry?.cancel()
+        undoExpiry = nil
+        lastRemoval = []
+        canUndoRemoval = false
     }
 
     /// Resolve lại bookmark (cập nhật đường dẫn mới), bỏ file đã xoá / quá hạn.
@@ -247,8 +283,8 @@ final class TrayStore: ObservableObject {
         items = keptItems
         if files != keptURLs { files = keptURLs }
         save()
-        if !dropped.isEmpty { remove(dropped) }
-        DropSaver.cleanup(keeping: Set(keptURLs.map(\.path)))
+        if !dropped.isEmpty { remove(dropped, allowUndo: false) }
+        DropSaver.cleanup(keeping: Set(retainedURLs.map(\.path)))
     }
 
     // MARK: - Lưu trữ

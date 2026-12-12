@@ -31,7 +31,7 @@ final class SleepTimer: ObservableObject {
     private var fadeFrom: (volume: Float, device: AudioDeviceID, start: Date, end: Date)?
     private var lastSet: Float?
     /// Bài lúc chọn "hết bài này".
-    private var armedTitle: String?
+    private var armedTrack: Track?
 
     func bind(_ media: NowPlaying) {
         guard self.media !== media else { return }
@@ -61,7 +61,7 @@ final class SleepTimer: ObservableObject {
         guard let track = media?.track else { return }
         cancel()
         endOfTrack = true
-        armedTitle = track.title
+        armedTrack = track
         trackChanged(track)
     }
 
@@ -78,7 +78,7 @@ final class SleepTimer: ObservableObject {
         stopFade(restore: true)
         endsAt = nil
         endOfTrack = false
-        armedTitle = nil
+        armedTrack = nil
     }
 
     // MARK: - Lịch
@@ -104,9 +104,9 @@ final class SleepTimer: ObservableObject {
 
     private func trackChanged(_ track: Track?) {
         guard endOfTrack else { return }
-        guard let track else { return }
+        guard let track, let armedTrack else { return }
         // Sang bài khác: bài hẹn đã hết (hoặc người nghe tự chuyển) thì dừng ngay.
-        if track.title != armedTitle {
+        if !track.isSameRecording(as: armedTrack) {
             finish()
             return
         }
@@ -168,7 +168,7 @@ final class SleepTimer: ObservableObject {
             timer = nil
             endsAt = nil
             endOfTrack = false
-            armedTitle = nil
+            armedTrack = nil
             return
         }
         let total = f.end.timeIntervalSince(f.start)
@@ -186,7 +186,7 @@ final class SleepTimer: ObservableObject {
         if let media, media.isPlaying { media.playPause() }
         endsAt = nil
         endOfTrack = false
-        armedTitle = nil
+        armedTrack = nil
         // Trả âm lượng sau khi trình phát đã dừng hẳn, để không bật to lại đoạn cuối.
         let had = fadeFrom != nil
         fadeTimer?.invalidate()

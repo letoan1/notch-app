@@ -63,11 +63,14 @@ struct Track: Equatable {
         return min(max(p, 0), duration)
     }
 
+    func isSameRecording(as other: Track) -> Bool {
+        bundleID == other.bundleID && title == other.title && artist == other.artist && album == other.album
+    }
+
     /// Bỏ qua lệch vị trí nhỏ để không re-render vô ích mỗi lần đọc.
     func sameMoment(as other: Track) -> Bool {
         let now = Date()
-        return bundleID == other.bundleID && title == other.title && artist == other.artist
-            && album == other.album && isPlaying == other.isPlaying && duration == other.duration
+        return isSameRecording(as: other) && isPlaying == other.isPlaying && duration == other.duration
             && abs(position(at: now) - other.position(at: now)) < 1.5
     }
 }

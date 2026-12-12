@@ -119,7 +119,9 @@ final class FocusTimer: ObservableObject {
             title: phase == .focus ? L("Hết giờ tập trung", "Focus session complete") : L("Hết giờ nghỉ", "Break complete"),
             highlight: nil,
             subtitle: phase == .focus ? L("Đến lúc nghỉ một chút.", "Time for a short break.") : L("Sẵn sàng tập trung tiếp?", "Ready to get back to it?"),
-            icon: .symbol(phase.symbol), tone: .green, priority: 2, duration: 6, action: .none))
+            icon: .symbol(phase.symbol), tone: .green, priority: 2, duration: 6, action: .none,
+            button: phase == .focus ? L("Nghỉ 5 phút", "Take a 5-minute break") : nil,
+            buttonAction: phase == .focus ? .startFocusBreak : .none))
     }
 }
 

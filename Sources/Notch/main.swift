@@ -36,6 +36,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { MainActor.assumeIsolated { if TeamLink.shared.enabled { TeamLink.shared.sync() } } }
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated { TeamLink.shared.flushDrafts() }
+    }
+
     private static func editMenu() -> NSMenu {
         let main = NSMenu()
         let appItem = NSMenuItem()

@@ -11,6 +11,8 @@ struct TeamHistory {
         var messages: [TeamMessage] = []
         var members: [TeamMember] = []
         var pendingShares: [String: Int64] = [:]
+        // Optional so archives written before draft persistence still decode.
+        var drafts: [String?: String]? = nil
     }
 
     struct Share: Codable { let history: [SharedMessage] }
