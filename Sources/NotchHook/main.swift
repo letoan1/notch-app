@@ -75,8 +75,12 @@ Ví dụ:
 let push = args.first == "push"
 let live = args.first == "live"
 if args.first.map({ ["help", "--help", "-h"].contains($0) }) == true
-    || (args.isEmpty && isatty(STDIN_FILENO) == 1) || (push && args.count == 1) {
+    || (args.isEmpty && isatty(STDIN_FILENO) == 1) {
     FileHandle.standardOutput.write(Data((pushUsage + "\n" + liveUsage).utf8))
+    exit(0)
+}
+if push && (args.count == 1 || args == ["push", "--help"] || args == ["push", "-h"]) {
+    FileHandle.standardOutput.write(Data(pushUsage.utf8))
     exit(0)
 }
 if live && (args.count == 1 || ["help", "--help", "-h"].contains(args[1])) {
@@ -117,7 +121,7 @@ func parsePush(_ list: [String]) -> [String: Any] {
             }
             out[name] = value!
         default:
-            fail("không biết tuỳ chọn --\(name). Xem roost --help")
+            fail("không biết tuỳ chọn --\(name). Xem roost push --help")
         }
     }
     for key in ["progress", "duration"] {
