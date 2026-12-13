@@ -1231,8 +1231,8 @@ private struct AboutPane: View {
                      detail: L("Cấp quyền và nối với Claude Code.", "Permissions and the Claude Code hook."), divider: false) {
                     Button(L("Mở", "Open")) { OnboardingWindowController.shared.show() }.controlSize(.small)
                 }
-                SRow("chevron.left.forwardslash.chevron.right", L("Mã nguồn", "Source code")) {
-                    Link(L("GitHub", "GitHub"), destination: URL(string: "https://github.com/letoan1/notch-app")!)
+                SRow("globe", L("Trang web", "Website")) {
+                    Link("getroost.site", destination: URL(string: "https://getroost.site")!)
                 }
             }
             SSection(L("Giấy phép", "License"),
