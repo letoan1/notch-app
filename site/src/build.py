@@ -29,10 +29,8 @@ def releases(lang):
         v = p.stem
         items = "".join(f"<li>{html.escape(x)}</li>" for x in json.loads(p.read_text())[lang])
         latest = f"<small>{'Mới nhất' if lang == 'vi' else 'Latest'}</small>" if i == 0 else ""
-        more = "Ghi chú đầy đủ" if lang == "vi" else "Full notes"
         out.append(
-            f'<article class="rv"><div class="v">{latest}{v}</div><div><ul>{items}</ul>'
-            f'<a class="more" href="https://github.com/letoan1/notch-app/releases/tag/v{v}">{more} →</a></div></article>'
+            f'<article class="rv"><div class="v">{latest}{v}</div><div><ul>{items}</ul></div></article>'
         )
     return "\n".join(out)
 
