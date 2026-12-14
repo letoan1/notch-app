@@ -16,10 +16,10 @@ if [[ "${1:-}" == "--question" ]]; then
   PAYLOAD=$(cat <<JSON
 {"session_id":"$SESSION","transcript_path":"","cwd":"$CWD","permission_mode":"default",
  "hook_event_name":"PermissionRequest","tool_name":"AskUserQuestion",
- "tool_input":{"questions":[{"question":"Bạn muốn notch trông thế nào?","header":"Giao diện","multiSelect":false,
-   "options":[{"label":"Tối giản","description":"Chỉ những gì cần thiết"},
-              {"label":"Dynamic Island","description":"Bo tròn, nảy nhẹ"},
-              {"label":"Kính mờ","description":"Nền blur trong suốt"},
+ "tool_input":{"questions":[{"question":"How should the notch look?","header":"Style","multiSelect":false,
+   "options":[{"label":"Minimal","description":"Only what you need"},
+              {"label":"Dynamic Island","description":"Rounded, with a soft bounce"},
+              {"label":"Frosted glass","description":"Translucent blurred background"},
               {"label":"Retro","description":"Pixel 8-bit"}]}]}}
 JSON
 )
@@ -27,7 +27,7 @@ else
   PAYLOAD=$(cat <<JSON
 {"session_id":"$SESSION","transcript_path":"","cwd":"$CWD","permission_mode":"default",
  "hook_event_name":"PermissionRequest","tool_name":"Bash",
- "tool_input":{"command":"npm run build && npm test","description":"Build rồi chạy test"},
+ "tool_input":{"command":"npm run build && npm test","description":"Build, then run the tests"},
  "permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"npm test:*"}],
                             "behavior":"allow","destination":"session"}]}
 JSON

@@ -4,7 +4,7 @@
 set -euo pipefail
 ROOST=$(command -v roost || echo /Applications/Roost.app/Contents/MacOS/roost-hook)
 for p in 0 20 40 60 80; do
-  "$ROOST" push "Đang deploy" --body "Bước $((p / 20 + 1))/5" --progress "$p" --id demo-deploy
+  "$ROOST" push "Deploying" --body "Step $((p / 20 + 1)) of 5" --progress "$p" --id demo-deploy
   sleep 1
 done
-"$ROOST" push "Deploy xong" --body "Thẻ cập nhật tại chỗ, không tạo thẻ mới." --progress 100 --id demo-deploy
+"$ROOST" push "Deploy finished" --body "The card updates in place, no new card." --progress 100 --id demo-deploy

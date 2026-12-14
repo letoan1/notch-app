@@ -35,6 +35,7 @@ function load() {
   return cfg;
 }
 const cfg = load();
+const displayName = process.env.DEMO_NAME || who;   // tên hiện trên notch, mặc định là tên máy thử
 const save = () => fs.writeFileSync(file, JSON.stringify(cfg), { mode: 0o600 });
 const signPriv = crypto.createPrivateKey({ key: cfg.sign, format: "jwk" });
 const agreePriv = crypto.createPrivateKey({ key: cfg.agree, format: "jwk" });
@@ -226,21 +227,21 @@ switch (cmd) {
   case "create": {
     const team = rest[0];
     if (!/^[a-z0-9-]{3,64}$/.test(team ?? "")) usage();
-    Object.assign(cfg, { server, team, root: device, name: who }); save();
-    run({ hello: { create: record(team, { device, name: who, sign: signPub, agree: agreePub }) },
+    Object.assign(cfg, { server, team, root: device, name: displayName }); save();
+    run({ hello: { create: record(team, { device, name: displayName, sign: signPub, agree: agreePub }) },
           onWelcome: () => console.log(`đã tạo team ${team}, mã máy ${device}`), approve: rest.includes("--approve") });
     break;
   }
   case "join": {
     const raw = (rest[0] ?? "").replace(/^roost-team:/, "");
     const inv = JSON.parse(fromUrl(raw).toString());
-    Object.assign(cfg, { server: inv.s, team: inv.t, root: inv.r, name: who, invite: inv.k, joining: true }); save();
-    run({ hello: { invite: inv.k, join: { name: who, agree: agreePub } },
+    Object.assign(cfg, { server: inv.s, team: inv.t, root: inv.r, name: displayName, invite: inv.k, joining: true }); save();
+    run({ hello: { invite: inv.k, join: { name: displayName, agree: agreePub } },
           onWelcome: () => console.log(`đã vào team ${inv.t}`) });
     break;
   }
   case "listen":
-    run({ hello: cfg.joining ? { join: { name: who, agree: agreePub } } : {}, approve: rest.includes("--approve") });
+    run({ hello: cfg.joining ? { join: { name: displayName, agree: agreePub } } : {}, approve: rest.includes("--approve") });
     break;
   case "invite":
     run({ onWelcome: (send) => inviteFrom(send, true) });
