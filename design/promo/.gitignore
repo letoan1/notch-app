@@ -1,0 +1,4 @@
+node_modules
+out
+# Media (bản quay gốc, nhạc, ảnh bìa, khung hình) chỉ giữ trên máy
+public/

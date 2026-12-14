@@ -1,0 +1,19 @@
+{
+  "name": "roost-promo",
+  "private": true,
+  "description": "Video quảng bá Roost (tiếng Anh) dựng bằng Remotion: khung 9:16 và 4:5.",
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "remotion render Promo916 out/roost-promo-9x16.mp4 && remotion render Promo45 out/roost-promo-4x5.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.2",
+    "typescript": "5.9.3"
+  }
+}

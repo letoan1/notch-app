@@ -1,2 +1,7 @@
 frames-*/
 node_modules/
+# Bản render thử và bản cũ chỉ giữ trên máy; bản chính thức mở bằng ngoại lệ
+*.mp4
+*-thumb.jpg
+!roost-product-v10-16x9-*.mp4
+!roost-product-v10-16x9-*-thumb.jpg
