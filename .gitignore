@@ -15,3 +15,9 @@ dist/
 # App iPhone (Xcode): giữ project, bỏ dữ liệu cá nhân của Xcode
 !ios/RoostPortal.xcodeproj/
 xcuserdata/
+
+# Claude Code: cài đặt cá nhân và worktree tạm chỉ giữ trên máy
+.claude/settings.local.json
+.claude/worktrees/
+# Ghi chú cho agent có số liệu thống kê, không công khai
+AGENTS.md
