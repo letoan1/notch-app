@@ -77,27 +77,21 @@ final class SettingsWindowController {
             }
         }
 
+        /// Màu ô icon trên thanh bên: màu hệ thống của Apple như Cài đặt macOS (xem IconTileArt.swift).
         var tint: Color {
             switch self {
-            case .general: return Color(red: 0.55, green: 0.57, blue: 0.62)
-            case .appearance: return Color(red: 0.2, green: 0.52, blue: 0.98)
-            case .music: return Color(red: 0.98, green: 0.27, blue: 0.4)
-            case .sound: return Color(red: 0.95, green: 0.45, blue: 0.2)
-            case .calendar: return Color(red: 0.95, green: 0.3, blue: 0.27)
-            case .tray: return Color(red: 0.2, green: 0.74, blue: 0.4)
-            case .portal: return Color(red: 0.15, green: 0.62, blue: 0.95)
-            case .team: return Color(red: 0.3, green: 0.55, blue: 0.95)
-            case .mirror: return Color(red: 0.16, green: 0.68, blue: 0.78)
-            case .claude: return Color(red: 0.85, green: 0.47, blue: 0.34)
-            case .usage: return Color(red: 0.6, green: 0.42, blue: 0.95)
-            case .alerts: return Color(red: 1, green: 0.62, blue: 0.1)
-            case .awake: return Color(red: 0.62, green: 0.43, blue: 0.3)
-            case .pet: return Color(red: 0.36, green: 0.42, blue: 0.95)
-            case .face: return Color(red: 0.14, green: 0.6, blue: 0.95)
-            case .bank: return Color(red: 0.2, green: 0.7, blue: 0.45)
+            case .general, .about: return TileColor.gray
+            case .appearance, .mirror: return TileColor.cyan
+            case .music: return TileColor.pink
+            case .sound: return TileColor.orange
+            case .calendar, .alerts: return TileColor.red
+            case .tray, .face, .bank: return TileColor.green
+            case .portal, .team: return TileColor.blue
+            case .claude: return TileColor.claude
+            case .usage: return TileColor.purple
+            case .awake, .rai: return TileColor.brown
+            case .pet: return TileColor.indigo
             case .chirp: return Color(red: 0.13, green: 0.42, blue: 0.31)
-            case .rai: return Color(red: 0.66, green: 0.46, blue: 0.31)
-            case .about: return Color(red: 0.55, green: 0.57, blue: 0.62)
             }
         }
 

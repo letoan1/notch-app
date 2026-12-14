@@ -442,16 +442,20 @@ struct SWallpaper: View {
 
 // MARK: - Thanh bên
 
-/// Icon thanh bên: ký hiệu trắng trên ô vuông bo tròn có màu.
+/// Icon thanh bên: ký hiệu trắng trên ô màu kiểu macOS (IconTileArt), hoặc icon app thật nếu có (vd. app Claude).
 struct SIconTile: View {
     let symbol: String
     let color: Color
     var size: CGFloat = 24
+    var appIcon: NSImage? = nil
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-            .fill(LinearGradient(colors: [color.opacity(0.92), color], startPoint: .top, endPoint: .bottom))
-            .frame(width: size, height: size)
-            .overlay(AppSymbol(name: symbol, dot: ChirpMark.yellow).font(.system(size: size * 0.52, weight: .semibold)).foregroundStyle(.white))
+        if let appIcon {
+            AppIconTile(image: appIcon, size: size)
+        } else {
+            IconTileArt(color: color, size: size) {
+                AppSymbol(name: symbol, dot: ChirpMark.yellow).font(.system(size: size * 0.52, weight: .semibold))
+            }
+        }
     }
 }
 
@@ -463,7 +467,7 @@ struct SSidebarItem: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 11) {
-                SIconTile(symbol: pane.symbol, color: pane.tint)
+                SIconTile(symbol: pane.symbol, color: pane.tint, appIcon: pane == .claude ? AIBrandIcon.image(.claude) : nil)
                 Text(pane.title)
                     .font(.system(size: 13.5, weight: selected ? .medium : .regular))
                     .foregroundStyle(selected ? Color.white : Color.primary)
