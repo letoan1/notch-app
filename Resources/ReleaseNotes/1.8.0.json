@@ -1,0 +1,16 @@
+{
+  "vi": [
+    "Chọn F1 trong Cài đặt › Giao diện, rồi chọn tay đua yêu thích. Xe chạy một vòng đường đua theo tiến độ bài hát và trở về gara khi trình phát trống.",
+    "Trong giao diện F1, bạn có thể xếp tối đa 6 phiên tập trung dài 15, 30 hoặc 60 phút. Roost tự nghỉ 5 phút giữa các phiên và lưu các phiên đã hoàn thành trong ngày.",
+    "Bảng hạn mức AI của F1 cho biết Claude hay Codex sắp đặt lại hạn mức 5 giờ hoặc 7 ngày, kèm đồng hồ đếm ngược.",
+    "Theo dõi tiến độ hoạt động trực tiếp qua ba chặng, rê chuột lên từng chỉ số hệ thống để xem bộ phận tương ứng trên xe hoặc kéo núm xoay để chỉnh âm lượng.",
+    "Khay tệp hỗ trợ cuộn ngang bằng con lăn chuột và hoàn tác khi gỡ tệp. TeamLink lưu tin nhắn nháp theo từng cuộc trò chuyện khi bạn đóng Roost."
+  ],
+  "en": [
+    "Choose F1 in Settings › Appearance and pick your favorite driver. The car laps the circuit as your song plays and returns to the garage when the player is empty.",
+    "In F1, plan up to six focus sessions of 15, 30 or 60 minutes. Roost adds five-minute pit stops between sessions and keeps a record of the stints you finish each day.",
+    "The F1 timing tower shows whether Claude or Codex resets next, which limit is due (5H or 7D) and how much time is left.",
+    "Track live activity progress across three sectors, hover over system readings to highlight parts of the car, or drag the volume dial to adjust the sound.",
+    "Scroll the file tray horizontally with your mouse wheel and undo file removals. TeamLink saves drafts for each conversation when you quit Roost."
+  ]
+}
