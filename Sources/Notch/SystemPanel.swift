@@ -1,16 +1,74 @@
 import SwiftUI
+import Combine
+
+/// SwiftUI có thể giữ nguyên cây view khi AppKit gọi orderOut.
+struct StatsVisibility: NSViewRepresentable {
+    let scope: SystemStats.Scope?
+
+    final class Anchor: NSView {
+        private var visibility: AnyCancellable?
+        private var held: SystemStats.Scope?
+        var scope: SystemStats.Scope? { didSet { sync() } }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            visibility = window?.publisher(for: \.isVisible, options: [.new])
+                .receive(on: DispatchQueue.main).sink { [weak self] _ in self?.sync() }
+            sync()
+        }
+        override func viewDidHide() { super.viewDidHide(); sync() }
+        override func viewDidUnhide() { super.viewDidUnhide(); sync() }
+
+        private func sync() {
+            let next = window?.isVisible == true && !isHiddenOrHasHiddenAncestor ? scope : nil
+            guard next != held else { return }
+            if let next { SystemStats.shared.retain(next) }
+            if let held { SystemStats.shared.release(held) }
+            held = next
+        }
+    }
+    func makeNSView(context: Context) -> Anchor { Anchor() }
+    func updateNSView(_ view: Anchor, context: Context) { view.scope = scope }
+    static func dismantleNSView(_ view: Anchor, coordinator: ()) { view.scope = nil }
+}
+
 
 /// Tab Hệ thống: lưới 3×2 (CPU, bộ nhớ, pin, mạng, ổ đĩa, nhiệt).
-/// Chỉ đo khi view đang hiện: `onAppear` giữ, `onDisappear` thả `SystemStats`.
+/// Chỉ yêu cầu những chỉ số đang hiển thị.
 struct SystemPanel: View {
     @ObservedObject var stats = SystemStats.shared
+    private var page = State(initialValue:0)
+    @ObservedObject private var wall = PitWall.shared
     private var highlighted = State<TelemetryCar.Part?>(initialValue: nil)
+
+    private var scope: SystemStats.Scope? {
+        guard Theme.isF1, page.wrappedValue != 2 else { return .details }
+        return page.wrappedValue == 1 && wall.schedule ? nil : .telemetry
+    }
 
     var body: some View {
         let s = stats.snapshot
         let p = SystemPalette.current
         Group {
-            if Theme.isF1 {
+            if Theme.isF1 && page.wrappedValue != 2 {
+                VStack(spacing:6) {
+                    HStack(spacing:10) {
+                        Button("PIT WALL") { page.wrappedValue = 0 }
+                            .foregroundStyle(page.wrappedValue == 0 ? Racing.accent : Racing.silver)
+                        if wall.schedule {
+                            Button("GRAND PRIX") { page.wrappedValue = 1 }
+                                .foregroundStyle(page.wrappedValue == 1 ? Racing.accent : Racing.silver)
+                        }
+                        Spacer()
+                        Button { page.wrappedValue = 2 } label: {
+                            Label(L("Chi tiết","Details"),systemImage:"car.side.fill")
+                        }.foregroundStyle(Racing.silver)
+                    }.font(.system(size:10,weight:.heavy).italic()).buttonStyle(.plain)
+                    if page.wrappedValue == 1 && wall.schedule {
+                        GrandPrixBoard().foregroundStyle(.white).task { await GrandPrixFeed.shared.refresh() }
+                    } else { PitTelemetry(stats:s) }
+                }
+            } else if Theme.isF1 {
                 HStack(spacing: 0) {
                     VStack(spacing: 3) {
                         cpu(s, p).modifier(TelemetryHover(part: .cpu, highlighted: highlighted.projectedValue))
@@ -18,6 +76,11 @@ struct SystemPanel: View {
                         disk(s, p).modifier(TelemetryHover(part: .disk, highlighted: highlighted.projectedValue))
                     }
                     TelemetryCar(snapshot: s, highlighted: highlighted.wrappedValue).frame(width: 144)
+                        .overlay(alignment:.topLeading) {
+                            Button { page.wrappedValue = 0 } label: {
+                                Image(systemName:"chevron.left.circle.fill").font(.system(size:15)).foregroundStyle(Racing.accent)
+                            }.buttonStyle(.plain).help("Pit Wall")
+                        }
                     VStack(spacing: 3) {
                         battery(s, p).modifier(TelemetryHover(part: .battery, highlighted: highlighted.projectedValue))
                         network(s, p).modifier(TelemetryHover(part: .network, highlighted: highlighted.projectedValue))
@@ -45,8 +108,7 @@ struct SystemPanel: View {
         .padding(.top, 2)
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear { stats.retain() }
-        .onDisappear { stats.release() }
+        .background { StatsVisibility(scope:scope).allowsHitTesting(false) }
     }
 
     private func divider(_ p: SystemPalette, vertical: Bool) -> some View {

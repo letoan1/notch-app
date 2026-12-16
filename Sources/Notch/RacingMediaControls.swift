@@ -6,69 +6,21 @@ struct RacingShiftControls: View {
     let playPause: () -> Void
     let next: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private var tilt = State(initialValue: 0.0)
-    private var stroke = State(initialValue: 0)
-
     var body: some View {
-        HStack(spacing: 0) {
-            paddle(forward: false, title: L("Bài trước", "Previous track"), action: previous)
-            let title = playing ? L("Tạm dừng", "Pause") : L("Phát", "Play")
-            Button(action: playPause) {
-                ZStack {
-                    Circle().fill(playing ? Racing.accent : Color(white: 0.15))
-                    Image(systemName: playing ? "pause.fill" : "play.fill")
-                        .font(.system(size: 10, weight: .heavy))
-                        .foregroundStyle(playing ? Racing.ink : Racing.accent)
-                }
-                .frame(width: 26, height: 26)
-                .frame(width: 30, height: 31)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(RacingCockpitButtonStyle())
-            .help(title)
-            .accessibilityLabel(title)
-            paddle(forward: true, title: L("Bài tiếp theo", "Next track"), action: next)
-        }
-        .background {
-            GeometryReader { geometry in
-                let w = geometry.size.width
-                Path { path in
-                    path.addLines([CGPoint(x: 0, y: 11), CGPoint(x: 6, y: 5), CGPoint(x: w - 6, y: 5),
-                                   CGPoint(x: w, y: 11), CGPoint(x: w, y: 20), CGPoint(x: w - 6, y: 26),
-                                   CGPoint(x: 6, y: 26), CGPoint(x: 0, y: 20)])
-                    path.closeSubpath()
-                }
-                .fill(Racing.graphite)
-                .rotationEffect(.degrees(tilt.wrappedValue))
-            }
-            .allowsHitTesting(false)
-        }
-        .task(id: stroke.wrappedValue) {
-            guard tilt.wrappedValue != 0 else { return }
-            try? await Task.sleep(for: .milliseconds(80))
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.18)) { tilt.wrappedValue = 0 }
+        HStack(spacing: 2) {
+            key("backward.fill", L("Bài trước", "Previous track"), action: previous)
+            key(playing ? "pause.fill" : "play.fill", playing ? L("Tạm dừng", "Pause") : L("Phát", "Play"),
+                primary: true, action: playPause)
+            key("forward.fill", L("Bài tiếp theo", "Next track"), action: next)
         }
     }
 
-    private func paddle(forward: Bool, title: String, action: @escaping () -> Void) -> some View {
-        Button {
-            if !reduceMotion {
-                withAnimation(.easeOut(duration: 0.07)) { tilt.wrappedValue = forward ? 5 : -5 }
-                stroke.wrappedValue += 1
-            }
-            action()
-        } label: {
-            Image(systemName: forward ? "forward.end.fill" : "backward.end.fill")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.9))
-                .frame(width: 26, height: 31)
+    private func key(_ symbol: String, _ title: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: primary ? 16 : 12, weight: .semibold))
+                .foregroundStyle(Racing.primary).frame(width: primary ? 32 : 26, height: 31)
                 .contentShape(Rectangle())
-        }
-        .buttonStyle(RacingCockpitButtonStyle())
-        .help(title)
-        .accessibilityLabel(title)
+        }.buttonStyle(.plain).help(title).accessibilityLabel(title)
     }
 }
 
@@ -136,8 +88,10 @@ struct RacingSleepKey: View {
 
     var body: some View {
         RoostMenuButton(key: "f1.sleep", items: SleepTimerMenu.items) {
-            if timer.active {
-                TimelineView(.periodic(from: .now, by: 1)) { tick in face(now: tick.date) }
+            if timer.active, let end = timer.endsAt {
+                TimelineView(RaceCountdownTicks(end: end)) { tick in face(now: tick.date) }
+            } else if timer.endOfTrack && track.isPlaying {
+                TimelineView(SecondTicks(track: track, countingDown: true)) { tick in face(now: tick.date) }
             } else {
                 face(now: .now)
             }

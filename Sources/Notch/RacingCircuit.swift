@@ -126,12 +126,11 @@ final class RacingCircuitSelection: ObservableObject {
     private var remaining: [RacingCircuit] = []
 
     func observe(_ track: Track?) {
-        guard let track, recording?.isSameRecording(as: track) != true else { return }
-        if track.duration.isFinite && track.duration > 0 {
-            recording = track
+        let changed = track.map { recording?.isSameRecording(as: $0) != true } ?? (recording != nil)
+        let wasTimed = recording.map { $0.duration.isFinite && $0.duration > 0 } ?? false
+        recording = track
+        if let track, track.duration.isFinite, track.duration > 0, changed || !wasTimed {
             randomize()
-        } else {
-            recording = nil
         }
     }
 

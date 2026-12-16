@@ -14,7 +14,9 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
         case .team: return "TeamLink"
         case .projects: return L("Bàn làm việc theo dự án", "Project workspaces")
         case .keepAwake: return L("Giữ máy thức", "Keep awake")
-        case .focusTimer: return L("Đồng hồ tập trung", "Focus timer")
+        case .focusTimer: return Theme.isF1
+            ? L("Tập trung · ⌥ bấm để bắt đầu 30 phút", "Focus · ⌥ click to start 30 min")
+            : L("Đồng hồ tập trung", "Focus timer")
         case .usage: return L("Mức dùng Claude", "Claude usage")
         case .vietQR: return L("Mã QR nhận tiền", "Bank QR")
         case .chirp: return L("Ôn từ Chirp", "Chirp review")
@@ -60,7 +62,10 @@ enum NotchAction: String, CaseIterable, Codable, Identifiable {
         case .team: TeamLink.shared.toggle()
         case .projects: ProjectWorkspaces.shared.toggleInNotch?()
         case .keepAwake: KeepAwakeMenu.pop()
-        case .focusTimer: FocusTimerMenu.pop()
+        case .focusTimer:
+            if Theme.isF1, FocusTimer.shared.session == nil, NSEvent.modifierFlags.contains(.option) {
+                FocusTimer.shared.begin(.medium)
+            } else { FocusTimerMenu.pop() }
         case .usage:
             if ClaudeUsageAPI.shared.enabled || ClaudeUsage.shared.hasData {
                 withAnimation(.easeOut(duration: 0.18)) { ClaudeUsageAPI.shared.panelOpen.toggle() }

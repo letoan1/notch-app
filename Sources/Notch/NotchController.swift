@@ -247,7 +247,11 @@ final class NotchController {
         permissions.start()
         battery.onPlugIn = { [weak self] status in
             MainActor.assumeIsolated {
-                self?.showPeek(.charge(.init(percent: status.percent, charging: status.charging)))
+                if RaceEngineer.on && AlertSettings.shared.battery && status.charging {
+                    RaceEngineer.shared.send(.charging, title: "ERS  \(status.percent)%", id: "ers")
+                } else {
+                    self?.showPeek(.charge(.init(percent: status.percent, charging: status.charging)))
+                }
             }
         }
         battery.start()
@@ -330,7 +334,12 @@ final class NotchController {
         FaceUnlockController.shared.start()
         // Claude: phiên chờ bạn / hạn mức đặt lại → thông báo nhanh; nhạc trên màn hình khoá.
         permissions.onNotice = { [weak self] notice in self?.showPeek(.claude(notice)) }
-        ClaudeUsage.shared.onReset = { [weak self] w in self?.showPeek(.claude(.reset(w))) }
+        ClaudeUsage.shared.onReset = { [weak self] w in
+            if RaceEngineer.on {
+                RaceEngineer.shared.send(.quota("Claude " + w.short.uppercased(), percent: nil), title: "GREEN FLAG", id: "claude." + w.short)
+            } else { self?.showPeek(.claude(.reset(w))) }
+        }
+        RaceEngineer.shared.listen(calendar: calendar)
         // Rái chủ động nhắc (tóm tắt đầu ngày, sắp họp mà Claude Code còn chờ, mức dùng sắp chạm trần).
         AlertCenter.shared.openNotch = { [weak self] in
             guard let self, !self.model.expanded else { return }
@@ -723,7 +732,7 @@ final class NotchController {
         activateSlotUnderMouse()
         let mouse = NSEvent.mouseLocation
         // Cánh tính tối đa một lần mỗi tick, dùng chung cho thú cưng và vùng bắt.
-        var wing: WingLayout? = settings.showPet && !model.expanded ? wingLayout() : nil
+        var wing: WingLayout? = settings.showPet && !model.card ? wingLayout() : nil
         updatePetLook(mouse, wing: wing ?? .none)  // notch mở thì vị trí thú cưng không phụ thuộc cánh
         updatePetMood()
         let questions = permissions.current?.questions ?? []
@@ -750,7 +759,7 @@ final class NotchController {
         if permissions.current != nil {
             lastInside = Date()
             if !model.expanded { setExpanded(true) }
-            scheduleHover(Self.fastPoll)
+            scheduleHover(Self.slowPoll)
             return
         }
         // Menu chuột phải hoặc Quick Look đang mở: giữ notch mở (chuột rời notch để xem Quick Look là bình thường).
@@ -779,7 +788,7 @@ final class NotchController {
             layout()
             wing = nil  // slot đang hoạt động có thể đã đổi
         }
-        let wl = wing ?? wingLayout()
+        let wl: WingLayout = model.card ? .none : (wing ?? wingLayout())
         let size = model.shapeSize(wings: wl)
         let f = screen.frame
         // Đang kéo file thì nới vùng bắt rộng hơn cho dễ "ném" vào notch.
@@ -815,10 +824,11 @@ final class NotchController {
                 // Nút phụ nằm ở mép phải thẻ (đệm 26 + bề rộng nút).
                 AlertCenter.shared.activate(onButton: alert.button != nil && mouse.x > hot.maxX - 26 - AlertButtonZone.width)
             }
-            scheduleHover(Self.fastPoll)
+            scheduleHover(leftDown ? Self.fastPoll : Self.slowPoll)
             return
         }
-        if hot.contains(mouse) {
+        let inside = hot.contains(mouse)
+        if inside {
             lastInside = Date()
             pinned = false
             if !model.expanded, !model.minimal || fileDragActive {
@@ -839,6 +849,8 @@ final class NotchController {
         } else {
             hoverStart = nil
             let now = Date()
+            // Nhịp dự phòng có thể dài hơn closeGrace. Tính độ trễ từ lúc thấy chuột rời notch.
+            if hoverInterval == Self.slowPoll { lastInside = now }
             if model.expanded, !pinned, !leftDown, now.timeIntervalSince(lastInside) > Self.closeGrace,
                now >= (model.racingDriverAnnouncement?.expiresAt ?? .distantPast) {
                 // Không thu lại khi chuột còn giữ: đang kéo file ra khỏi khay.
@@ -846,10 +858,14 @@ final class NotchController {
             }
         }
 
-        // Chuột ở xa notch thì poll thưa để CPU được ngủ; lại gần / đang kéo thì 60Hz.
-        // Timer chỉ khi đang bận (notch mở / giữ chuột / chờ độ trễ hover); còn lại sống bằng sự kiện chuột.
-        let busy = model.expanded || leftDown || hoverStart != nil
-        scheduleHover(busy ? Self.fastPoll : nil)
+        // Monitor nhận di chuyển và click ngay. Khi mở ổn định, timer chỉ dự phòng mất sự kiện.
+        if leftDown || fileDragActive || (!model.expanded && hoverStart != nil) {
+            scheduleHover(Self.fastPoll)
+        } else if model.expanded {
+            scheduleHover(inside || pinned ? Self.slowPoll : Self.fastPoll)
+        } else {
+            scheduleHover(nil)
+        }
     }
 
     // MARK: - Bàn phím
@@ -1302,7 +1318,7 @@ final class NotchController {
         return nil
     }
 
-    /// Nhịp kiểm chuột khi notch đang mở / đang kéo: 30 Hz là đủ (hover thông minh dùng sự kiện chuột).
+    /// Đang kéo hoặc chờ mở / đóng notch.
     private static let fastPoll: TimeInterval = 1.0 / 30
     /// Rời notch bao lâu thì đóng: đủ ngắn để thấy đóng ngay, đủ dài để rê sát mép không chớp.
     private static let closeGrace: TimeInterval = 0.08
@@ -1438,6 +1454,7 @@ final class NotchController {
     }
 
     private func setExpanded(_ value: Bool) {
+        hoverStart = nil
         if value, !model.expanded {
             Stats.shared.bump(.notchOpen)
             if TeamLink.shared.parked {

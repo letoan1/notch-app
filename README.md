@@ -63,6 +63,8 @@ Chọn Mặc định, Pixel 8-bit, Cassette, Béret hoặc F1 trong **Cài đặ
 <br>
 <p align="center"><img src="site/assets/shots/f1-media.webp" alt="Xe trong gara và chiến thuật ba phiên tập trung" width="100%"></p>
 
+F1 dùng **Broadcast Minimal** mặc định. Bạn có thể bật **Hiệu ứng mở rộng** trong **Cài đặt › Giao diện › F1 / Trình phát**. Mở **Xem thử hiệu ứng** để thử Pit Wall, Team Radio và các cảnh đua. [Hướng dẫn các tính năng F1](docs/F1.md).
+
 Chọn tay đua yêu thích và xem xe chạy một vòng theo tiến độ bài hát. Bạn có thể xếp tối đa sáu phiên tập trung, mỗi phiên dài 15, 30 hoặc 60 phút, nghỉ 5 phút giữa các phiên.
 
 <p align="center"><img src="site/assets/shots/f1-ai.webp" alt="Bảng Timing Tower hiển thị lần đặt lại hạn mức sắp tới của Codex 5H" width="100%"></p>
@@ -273,6 +275,8 @@ Toàn bộ tuỳ chọn, giao thức socket cho app khác và ví dụ (giao hà
 
 Roost không có tài khoản, không theo dõi bạn. Ngoài thống kê ẩn danh bên dưới, app chỉ kết nối Internet khi bạn dùng tính năng tương ứng:
 
+- **Lịch Grand Prix** lấy dữ liệu theo năm từ [Jolpica](https://api.jolpi.ca/docs/). Tắt cập nhật lịch trong cài đặt F1. Race Engineer AI dùng mô hình trên máy khi khả dụng.
+- **Thời tiết F1** mặc định theo giờ máy. Nếu chọn thời tiết thật, Roost gửi tên thành phố và tọa độ thành phố tới [Open-Meteo](https://open-meteo.com/). Không dùng GPS.
 - **Thống kê ẩn danh** (bật sẵn, tắt ở Cài đặt › Chung): mỗi ngày một lần gửi tới `roost-stats.toan-le.workers.dev` mã cài đặt ngẫu nhiên, phiên bản, macOS, chip, ngôn ngữ, giao diện, tên các tính năng đang bật, số lần dùng và số lần crash. Nếu đã gửi trong ngày, khi mở bản mới Roost chỉ gửi thêm mã cài đặt và phiên bản mới. Không có nội dung, tên file, tên người hay địa chỉ IP. Nút **Dữ liệu sẽ gửi** hiện nguyên văn. Chi tiết ở [docs/ANALYTICS.md](docs/ANALYTICS.md).
 
 - **Lời bài hát**: tải từ `lrclib.net` khi bạn mở lời, lưu đệm trên máy.

@@ -248,14 +248,16 @@ private struct RacingWeekCourse: View {
                 let busy = calendar.busyDays.contains(day)
                 Button { calendar.selectedDay = day } label: {
                     VStack(spacing: 2) {
-                        Text(cal.veryShortWeekdaySymbols[cal.component(.weekday, from: day) - 1])
+                        let today = cal.isDateInToday(day)
+                        let weekday = cal.veryShortWeekdaySymbols[cal.component(.weekday, from: day) - 1]
+                        Text(weekday)
                             .font(.system(size: 8, weight: .semibold, design: .monospaced))
                             .foregroundStyle(selected ? Racing.accent : Racing.silver.opacity(0.7))
                         Text(String(cal.component(.day, from: day)))
                             .font(.system(size: 13, weight: .heavy).italic().monospacedDigit())
-                            .foregroundStyle(selected ? Racing.ink : .white.opacity(cal.isDateInToday(day) ? 1 : 0.78))
+                            .foregroundStyle(today ? Racing.ink : selected ? Racing.accent : Racing.primary.opacity(0.85))
                             .frame(width: 24, height: 19)
-                            .background(PitPlate(rake: 3).fill(selected ? Racing.accent : .clear))
+                            .background(PitPlate(rake: 3).fill(today ? Racing.accent : .clear))
                         Circle()
                             .fill(selected || busy ? Racing.accent : Racing.graphite)
                             .overlay(Circle().strokeBorder(selected || busy ? Racing.accent : Racing.silver.opacity(0.55)))
@@ -284,7 +286,7 @@ private struct RacingWeekCourse: View {
                     }
                 }
                 context.stroke(trace, with: .color(Racing.silver.opacity(0.35)),
-                               style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                               style: StrokeStyle(lineWidth: 0.8, lineCap: .round))
             }
             .frame(height: 8)
             .allowsHitTesting(false)
@@ -340,7 +342,7 @@ struct RacingAgenda: View {
         return Button(action: openCalendar) {
             HStack(spacing: 6) {
                 Text(label)
-                    .font(.system(size: item.allDay || live ? 8 : 12, weight: .heavy, design: .monospaced))
+                    .font(.system(size: item.allDay || live ? 8 : 11, weight: .semibold).monospacedDigit())
                     .foregroundStyle(Racing.accent)
                     .frame(width: 47, height: 32)
                     .background(.black.opacity(0.45))

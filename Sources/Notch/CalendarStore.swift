@@ -50,7 +50,7 @@ final class CalendarStore: ObservableObject {
     @Published private(set) var windowEvents: [Item] = []
     @Published private var meetingsToday: [DateInterval] = []
     /// Dùng cho radio F1, độc lập với tuần đang xem trong notch.
-    @Published private var upcomingCalls: [Item] = []
+    @Published private(set) var upcomingCalls: [Item] = []
 
     var meetingRadio: Item? { MeetingRadioWindow.pick(from: upcomingCalls, now: Date()) }
     var currentMeetingEnd: Date? {

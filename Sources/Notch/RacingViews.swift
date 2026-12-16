@@ -98,24 +98,30 @@ struct RacingLyricsBackdrop: View {
 struct RacingIdle: View {
     var body: some View {
         let driver = Racing.driver
-        RacingGarage()
-            .frame(maxWidth: 340)
-            .overlay { RacingSweep(tint: .white).opacity(0.14) }
-            .overlay(alignment: .bottomLeading) {
-                HStack(spacing: 8) {
-                    Text("\(driver.id)").font(.system(size: 24, weight: .black).italic())
-                        .foregroundStyle(Racing.ink).frame(width: 42, height: 30)
-                        .background(Racing.accent, in: RoundedRectangle(cornerRadius: 3))
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(driver.team.uppercased()).font(.ui(12, weight: .heavy))
-                        Label(L("Chưa phát nhạc", "Nothing playing"), systemImage: "music.note")
-                            .font(.system(size: 10, weight: .medium))
-                    }.foregroundStyle(.white)
-                }.padding(8)
+        RacingCar(number: driver.id)
+            .overlay {
+                LinearGradient(stops: [
+                    .init(color: .black, location: 0),
+                    .init(color: .black.opacity(0.78), location: 0.22),
+                    .init(color: .clear, location: 0.68)
+                ], startPoint: .leading, endPoint: .trailing)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .padding(.horizontal, 15).padding(.top, 4).padding(.bottom, 14)
-            .help(driver.name)
+            .overlay(alignment: .leading) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(String(driver.id))
+                        .font(.system(size: 64, weight: .black).italic())
+                        .tracking(-4).foregroundStyle(Racing.accent.opacity(0.42))
+                        .frame(height: 58)
+                    Text(driver.name.uppercased()).font(.ui(13, weight: .heavy))
+                        .foregroundStyle(Racing.primary).lineLimit(1).minimumScaleFactor(0.75)
+                    Text(driver.team).font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Racing.accent)
+                }.padding(.leading, 10)
+            }
+            .mask(LinearGradient(colors: [.clear, .black, .black, .black, .clear],
+                                 startPoint: .top, endPoint: .bottom))
+            .accessibilityElement(children: .combine)
+            .help(driver.name + " · " + driver.team)
     }
 }
 
@@ -175,64 +181,33 @@ struct RacingCountdownFace: View {
 }
 
 /// Xe chạy theo vị trí phát. Khi giảm chuyển động hoặc tiết kiệm pin, cập nhật mỗi giây.
-struct RacingMiniCarWing: View {
-    let track: Track
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ObservedObject private var system = SystemMonitor.shared
-
+struct DriverPlate: View {
+    let height: CGFloat
     var body: some View {
-        if reduceMotion || system.lowPower || !track.isPlaying {
-            TimelineView(SecondTicks(track: track)) { tick in
-                car(at: tick.date)
-            }
-        } else {
-            TimelineView(.animation(minimumInterval: 0.1)) { tick in
-                car(at: tick.date)
-            }
-        }
-    }
-
-    private func car(at date: Date) -> some View {
-        RacingMiniCarFace(progress: track.position(at: date) / track.duration, playing: track.isPlaying)
+        Text(String(Racing.driver.id))
+            .font(.system(size: min(17, height * 0.52), weight: .black).italic())
+            .foregroundStyle(Racing.ink)
+            .frame(width: 31, height: min(21, height * 0.72))
+            .background(Racing.accent, in: PitPlate(rake: 3))
+            .accessibilityLabel(Racing.driver.name)
     }
 }
 
+/// Đèn báo phát / tạm dừng. Thanh thời gian riêng do Core Animation điều khiển.
 struct RacingMiniCarFace: View {
-    let progress: Double
     let playing: Bool
-
-    private var position: Double { progress.isFinite ? min(max(progress, 0), 1) : 0 }
-
+    let minimal: Bool
     var body: some View {
-        let accent = Racing.accent
-        GeometryReader { geometry in
-            let carWidth: CGFloat = min(23, geometry.size.width * 0.48)
-            let roadWidth = max(0, geometry.size.width - carWidth)
-            ZStack(alignment: .bottomLeading) {
-                HStack(spacing: 2) {
-                    ForEach(0..<3, id: \.self) { sector in
-                        let completed = min(max(position * 3 - Double(sector), 0), 1)
-                        PitPlate(rake: 1)
-                            .fill(accent.opacity(0.27))
-                            .overlay(alignment: .leading) {
-                                PitPlate(rake: 1).fill(accent)
-                                    .scaleEffect(x: completed, y: 1, anchor: .leading)
-                            }
-                    }
+        VStack(spacing: 2) {
+            LapCar(braking: !playing)
+                .frame(width: 40, height: 13)
+                .overlay(alignment: .leading) {
+                    Circle().fill(Racing.red).frame(width: 2.5, height: 2.5)
+                        .opacity(playing ? 0.7 : 1).offset(y: 1)
                 }
-                .frame(width: roadWidth, height: 3)
-                .offset(x: carWidth / 2)
-
-                LapCar(braking: !playing)
-                    .frame(width: carWidth, height: 10)
-                    .offset(x: position * roadWidth, y: -4)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
-        .frame(height: 16)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(playing ? L("Đang phát", "Playing") : L("Tạm dừng", "Paused"))
-        .accessibilityValue(Text(position, format: .percent.precision(.fractionLength(0))))
+        .padding(.top, minimal ? 0 : 3)
+        .accessibilityLabel(playing ? L("Đang phát", "Playing") : L("Xe đang đỗ", "Parked"))
     }
 }
 
@@ -331,6 +306,11 @@ struct PitBox: View {
             : AnyLayout(VStackLayout(spacing: 6))
         layout {
             PitLaneEntrance(targeted: targeted, large: wide, tint: tint)
+                .overlay(alignment:.top) {
+                    if targeted && RaceOptions.active.transitions && RaceOptions.motion {
+                        GearShift()
+                    }
+                }
             VStack(alignment: wide ? .leading : .center, spacing: 3) {
                 Text("PIT LANE")
                     .font(.ui(wide ? 20 : 12, weight: .heavy))
@@ -526,7 +506,7 @@ struct RacingDriverAnnouncement: View {
     private var settled = State(initialValue: false)
 
     var body: some View {
-        if reduceMotion || settled.wrappedValue {
+        if reduceMotion || !RaceOptions.motion || !RaceOptions.active.transitions || settled.wrappedValue {
             RacingDriverAnnouncementFace(driver: driver, progress: 1)
         } else {
             TimelineView(.animation(minimumInterval: 1.0 / 40)) { timeline in

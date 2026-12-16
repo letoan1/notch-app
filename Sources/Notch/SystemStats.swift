@@ -26,59 +26,63 @@ final class SystemStats: ObservableObject {
     @Published private(set) var snapshot = Snapshot()
 
     static let interval: TimeInterval = 1.5
-    private var demand = 0
+    enum Scope: Int, Comparable {
+        case telemetry, details
+        static func < (lhs: Scope, rhs: Scope) -> Bool { lhs.rawValue < rhs.rawValue }
+    }
+    private var viewers: [Scope: Int] = [:]
     private var timer: Timer?
-    private var tick = 0
+    private var lastDiskRead = -TimeInterval.infinity
     private var lastCPU: (busy: UInt64, total: UInt64)?
     private var lastNet: (down: [String: UInt32], up: [String: UInt32], at: TimeInterval)?
 
-    func retain() {
-        demand += 1
-        guard demand == 1 else { return }
-        tick = 0
-        lastCPU = nil
-        lastNet = nil
-        sample()
-        // Lần đo đầu chưa có chênh lệch CPU / mạng: đo lại sớm để số hiện nhanh.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.demand > 0 else { return }
-                self.sample()
-                self.startTimer()
-            }
-        }
+    func retain(_ scope: Scope = .details) {
+        let previous = viewers.keys.max()
+        viewers[scope, default: 0] += 1
+        if previous != viewers.keys.max() { reschedule() }
     }
 
-    func release() {
-        demand = max(0, demand - 1)
-        if demand == 0 { timer?.invalidate(); timer = nil }
+    func release(_ scope: Scope = .details) {
+        guard let count = viewers[scope] else { return }
+        let previous = viewers.keys.max()
+        viewers[scope] = count > 1 ? count - 1 : nil
+        if previous != viewers.keys.max() { reschedule() }
     }
 
-    private func startTimer() {
-        guard timer == nil else { return }
-        let t = Timer(timeInterval: Self.interval, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.sample() }
+    /// Một timer duy nhất, kể cả lần đo đầu. Thu notch sẽ huỷ luôn lần đo đang chờ.
+    private func reschedule() {
+        timer?.invalidate()
+        timer = nil
+        guard let scope = viewers.keys.max() else { return }
+        _ = readCPU()
+        _ = readNetwork()
+        let t = Timer(fire: Date().addingTimeInterval(0.35), interval: Self.interval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sample(scope) }
         }
-        t.tolerance = 0.3
-        RunLoop.main.add(t, forMode: .common)
+        t.tolerance = 0.15
         timer = t
+        RunLoop.main.add(t, forMode: .common)
     }
 
-    private func sample() {
+    private func sample(_ scope: Scope) {
         var s = snapshot
         s.cpu = readCPU()
         if let m = Self.readMemory() { s.memUsed = m }
         let battery = BatteryMonitor.read()
         s.batteryPercent = battery?.percent
         s.batteryOnAC = battery?.onAC ?? false
-        s.batteryWatts = battery == nil ? nil : Self.readBatteryWatts()
         let net = readNetwork()
         s.down = net?.down
         s.up = net?.up
-        // Dung lượng ổ đĩa đổi chậm: đọc lần đầu rồi mỗi ~15 giây.
-        if tick % 10 == 0, let d = Self.readDisk() { s.diskFree = d.free; s.diskTotal = d.total }
         s.thermal = ProcessInfo.processInfo.thermalState
-        tick += 1
+        if scope == .details {
+            s.batteryWatts = battery == nil ? nil : Self.readBatteryWatts()
+            let now = ProcessInfo.processInfo.systemUptime
+            if now - lastDiskRead >= 15 {
+                lastDiskRead = now
+                if let d = Self.readDisk() { s.diskFree = d.free; s.diskTotal = d.total }
+            }
+        }
         if s != snapshot { snapshot = s }
     }
 
@@ -170,6 +174,47 @@ final class SystemStats: ObservableObject {
         return (free, Int64(total))
     }
 }
+
+#if DEBUG
+import AppKit
+
+extension SystemStats {
+    /// --system-stats-selftest chạy riêng để không phụ thuộc số đo CPU/RAM có thay đổi hay không.
+    static func selfTest() {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let stats = SystemStats.shared
+        for _ in 0..<6 {
+            stats.retain(.details)
+            let pending = stats.timer
+            stats.release(.details)
+            precondition(pending?.isValid == false && stats.timer == nil)
+        }
+
+        let panel = NSPanel(contentRect: NSRect(x: -5000, y: -5000, width: 10, height: 10),
+                            styleMask: .borderless, backing: .buffered, defer: false)
+        let anchor = StatsVisibility.Anchor()
+        anchor.scope = .telemetry
+        panel.contentView = anchor
+        func flush() { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+        panel.orderFrontRegardless()
+        flush()
+        precondition(stats.timer?.timeInterval == interval)
+        stats.retain(.details)
+        panel.orderOut(nil)
+        flush()
+        precondition(stats.timer?.timeInterval == interval)
+        stats.release(.details)
+        precondition(stats.timer == nil)
+        panel.orderFrontRegardless()
+        flush()
+        precondition(stats.timer?.isValid == true)
+        panel.contentView = nil
+        flush()
+        precondition(stats.timer == nil && stats.viewers.isEmpty)
+        print("SystemStats visibility and sampling OK")
+    }
+}
+#endif
 
 // MARK: - Định dạng
 

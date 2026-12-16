@@ -179,6 +179,7 @@ final class ClaudeUsage: ObservableObject {
         let switched = account != nil && account?.uuid != new.uuid
         account = new
         if switched {
+            RaceStrategy.shared.clear("Claude")
             fiveHour = nil; sevenDay = nil; scoped = []; updatedAt = nil
             for t in timers.values { t.invalidate() }
             timers = [:]
@@ -229,6 +230,7 @@ final class ClaudeUsage: ObservableObject {
         // Statusline chạy sau mỗi tin nhắn: chỉ phát thay đổi khi số liệu đổi (hoặc mỗi phút cho "cập nhật lúc").
         let changed = (five != nil && five != fiveHour) || (seven != nil && seven != sevenDay)
         guard changed || Date().timeIntervalSince(updatedAt ?? .distantPast) > 60 else { return }
+        RaceStrategy.shared.observe("Claude", five:five, week:seven, at:Date())
         if let five, five != fiveHour { fiveHour = five }
         if let seven, seven != sevenDay { sevenDay = seven }
         updatedAt = Date()
@@ -240,6 +242,7 @@ final class ClaudeUsage: ObservableObject {
     func ingestAPI(fiveHour five: Limit?, sevenDay seven: Limit?, scoped extra: [Scoped]) {
         guard five != nil || seven != nil else { return }
         let changed = five != fiveHour || seven != sevenDay
+        RaceStrategy.shared.observe("Claude", five:five, week:seven, at:Date())
         if let five { fiveHour = five }
         if let seven { sevenDay = seven }
         if extra != scoped { scoped = extra }

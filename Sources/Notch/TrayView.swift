@@ -438,9 +438,12 @@ struct TrayRemovalEffect: ViewModifier {
             } else if Theme.isVanGogh {
                 content.modifier(PaintSmear(amount: p))
             } else if Theme.isF1 {
-                content.rotationEffect(.degrees(95 * Double(p)))
-                    .offset(x: 108 * p)
-                    .opacity(1 - Double(p))
+                if RaceOptions.active.transitions && RaceOptions.motion {
+                    content.rotationEffect(.degrees(95 * Double(p)))
+                        .overlay { CrewPickup(progress:p) }
+                        .offset(x:108*p)
+                        .opacity(1-Double(p))
+                } else { content.opacity(1-Double(p)) }
             } else {
                 content
             }

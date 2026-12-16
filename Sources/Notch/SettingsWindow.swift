@@ -384,6 +384,7 @@ private struct AppearancePane: View {
                     .frame(width: 210)
                 }
             }
+            if settings.theme == .f1 { RaceExperienceSettings() }
             SSection(L("Màu", "Color"),
                      note: L("Màu nhấn dùng cho thanh tiến độ, sóng nhạc và quầng sáng. Theo ảnh bìa thì màu đổi theo từng bài.",
                              "The accent colors the progress bar, the music bars and the glow. From album art changes it with every song."),
@@ -557,7 +558,7 @@ private struct WingPreview: View {
                     .frame(width: 18, height: 18)
             case .equalizer:
                 if miniCar {
-                    RacingMiniCarFace(progress: 0.48, playing: true)
+                    RacingMiniCarFace(playing: true, minimal: RaceOptions.shared.minimal)
                         .padding(.horizontal, 4)
                 } else if Theme.isF1 {
                     RacingCountdownFace(remaining: 72, progress: 0.55, playing: true)

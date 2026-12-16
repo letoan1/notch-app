@@ -7,6 +7,7 @@ struct RacingCircuitPlayer<Cover: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let track: Track
     let cover: Cover
+    private var shiftID = State<Int>(initialValue: 0)
     private var lastShift = State<(direction: Int, date: Date)?>(initialValue: nil)
     private var scrub = State<CircuitScrub?>(initialValue: nil)
 
@@ -16,12 +17,14 @@ struct RacingCircuitPlayer<Cover: View>: View {
 
     var body: some View {
         let cue = showLyrics ? RacingLyricCue(store: lyrics, track: track) : nil
-        VStack(spacing: 5) {
+        let compact = timed && !showLyrics && selection.current != nil
+        VStack(spacing: compact ? 3 : 5) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 5) {
                     recording
-                    readout(cue)
-                        .frame(maxHeight: .infinity, alignment: .leading)
+                    if !compact {
+                        readout(cue).frame(maxHeight: .infinity, alignment: .leading)
+                    }
                 }
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 if timed, let circuit = selection.current {
@@ -29,15 +32,29 @@ struct RacingCircuitPlayer<Cover: View>: View {
                                scrub: scrub.projectedValue)
                         .id(circuit.id)
                         // Tận dụng khe giữa các hàng, vẫn chừa 13 pt trong Canvas cho xe xoay.
-                        .padding(-5)
+                        .padding(.top, -6).padding(.bottom, -8)
+                        .padding(.horizontal, -5)
                         .frame(minWidth: 0, maxWidth: .infinity)
+                        .frame(width: showLyrics ? nil : 124)
                 } else if !timed {
                     RacingCar()
                         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: 82)
                 }
             }
-            .frame(height: 90)
+            .frame(height: compact ? 76 : 90)
+            if compact {
+                ProgressRow(track: track, accent: Racing.accent, seek: media.seek)
+            }
             controls(cue)
+        }
+        .overlay(alignment: .top) {
+            if shiftID.wrappedValue > 0 && RaceOptions.motion && RaceOptions.active.transitions {
+                GearShift().id(shiftID.wrappedValue).padding(.horizontal, 4)
+            }
+        }
+        .onChange(of: [track.bundleID, track.title, track.artist]) { _, _ in
+            scrub.wrappedValue = nil
+            shiftID.wrappedValue += 1
         }
         .onAppear { selection.observe(track) }
         .background {
@@ -58,14 +75,15 @@ struct RacingCircuitPlayer<Cover: View>: View {
     private var recording: some View {
         let identity = [track.bundleID, track.title, track.artist, track.album]
         let artist = track.artist.isEmpty ? track.appName : track.artist
-        let coverSide: CGFloat = showLyrics ? 40 : 50
+        let coverSide: CGFloat = showLyrics ? 40 : 46
         return HStack(spacing: 8) {
             cover.frame(width: coverSide, height: coverSide)
             VStack(alignment: .leading, spacing: 2) {
                 Text(track.title)
-                    .font(.ui(14, weight: .heavy))
+                    .font(.ui(showLyrics ? 14 : 15, weight: .heavy))
                     .minimumScaleFactor(0.9)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Racing.primary)
+                    .lineLimit(showLyrics ? 1 : 2)
                     .id(identity)
                     .transition(.asymmetric(insertion: .offset(x: slide).combined(with: .opacity), removal: .opacity))
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: identity)
@@ -74,7 +92,7 @@ struct RacingCircuitPlayer<Cover: View>: View {
                         RacingPlaybackTime(position: track.position(at: tick.date), duration: track.duration, compact: true)
                     }
                 } else {
-                    Text(artist).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Racing.silver)
+                    Text(artist).font(.system(size: 11, weight: .medium)).foregroundStyle(Racing.silver)
                 }
             }
             .lineLimit(1)
@@ -161,6 +179,7 @@ struct RacingCircuitPlayer<Cover: View>: View {
 }
 
 struct RacingPlaybackTime: View {
+    @ObservedObject private var options = RaceOptions.shared
     let position: Double
     let duration: Double
     var compact = false
@@ -178,7 +197,7 @@ struct RacingPlaybackTime: View {
             Text("/ " + RacingCountdownFace.timeLabel(duration))
                 .font(.system(size: compact ? 9 : 11, weight: .medium).monospacedDigit())
                 .foregroundStyle(Racing.silver.opacity(0.78))
-            if !compact, !preview, position.isFinite, duration > 0 {
+            if !options.minimal, !compact, !preview, position.isFinite, duration > 0 {
                 Text("S\(min(3, Int(position / duration * 3) + 1))")
                     .font(.system(size: 10, weight: .heavy).italic())
                     .foregroundStyle(Racing.accent)
@@ -213,6 +232,7 @@ private struct CircuitMap: View {
         GeometryReader { geometry in
             let projection = circuit.route.projection(in: geometry.size, inset: 13)
             map(projection: projection)
+                .background { if !RaceOptions.shared.minimal { TrackSky(running: track.isPlaying) } }
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { value in
@@ -244,7 +264,9 @@ private struct CircuitMap: View {
     }
 
     @ViewBuilder private func map(projection: CGAffineTransform) -> some View {
-        if track.isPlaying, !reduceMotion, !system.lowPower {
+        if !track.isPlaying {
+            trace(at: .now, using: projection)
+        } else if !reduceMotion, !system.lowPower, RaceOptions.motion {
             TimelineView(.animation(minimumInterval: 1.0 / 24)) { tick in trace(at: tick.date, using: projection) }
         } else {
             TimelineView(SecondTicks(track: track)) { tick in trace(at: tick.date, using: projection) }
@@ -292,8 +314,13 @@ struct CircuitTrace: View {
     let lyricGate: Double?
     let nextGate: Double?
     let stop: Double?
+    var skyOverride: RaceSky? = nil
+    @ObservedObject private var weather = CircuitWeather.shared
+    @ObservedObject private var options = RaceOptions.shared
 
     var body: some View {
+        let clean = options.minimal && skyOverride == nil
+        let sky = clean ? nil : (skyOverride ?? weather.resolve(options.value))
         Canvas { context, size in
             let accent = Racing.accent
             let track = route.outline(using: projection)
@@ -302,8 +329,11 @@ struct CircuitTrace: View {
                 context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
             }
 
-            stroke(track, width: 3, color: Racing.silver.opacity(0.38))
-            stroke(lap.path, width: 3, color: accent)
+            if let sky, sky.wet || sky == .night {
+                stroke(track, width: 8, color: sky.tint.opacity(0.18))
+            }
+            stroke(track, width: clean ? 1.8 : 3, color: Racing.silver.opacity(0.53))
+            stroke(lap.path, width: clean ? 1.8 : 3, color: accent)
             if let target, target != progress {
                 let interval = track.trimmedPath(from: min(progress, target), to: max(progress, target))
                 context.stroke(interval, with: .color(Racing.silver.opacity(0.83)),
@@ -331,7 +361,24 @@ struct CircuitTrace: View {
                     drawGate(at: gate, tint: gate == nextGate ? Racing.silver : accent, filled: gate != nextGate, in: context)
                 }
             }
-            RacingMapCar.draw(in: context, center: marker, heading: route.heading(at: progress), tint: accent)
+            let heading = route.heading(at: progress)
+            var tail = context
+            tail.translateBy(x: marker.x, y: marker.y)
+            tail.rotate(by: heading)
+            if sky?.wet == true {
+                for i in 0..<12 {
+                    let dx = Double(i)*1.45
+                    let dy = (i.isMultiple(of:2) ? 1.0 : -1.0)*(4+dx*0.3)
+                    let r = 1+dx*0.18
+                    tail.fill(Path(ellipseIn:CGRect(x:-12-dx,y:dy-r,width:r*1.8,height:r*1.8)),
+                              with:.color(.white.opacity(0.45-dx*0.022)))
+                }
+            }
+            if sky == .night || sky?.wet == true {
+                tail.fill(Path(ellipseIn:CGRect(x:-15,y:-2,width:5,height:4)),with:.color(.red))
+            }
+            RacingMapCar.draw(in: context, center: marker, heading: heading, tint: accent, scale: clean ? 0.72 : 1)
+            guard !clean else { return }
             let badge = badgeRect(near: marker, size: size, avoiding: occupied)
             drawBadge(String(driver), tint: accent, rect: badge, in: context)
         }

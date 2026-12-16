@@ -23,7 +23,7 @@ struct RacingMeetingCountdown: View {
 
     var body: some View {
         if start > Date() {
-            TimelineView(.periodic(from: .now, by: 1)) { tick in
+            TimelineView(RaceCountdownTicks(end: start)) { tick in
                 countdown(at: tick.date)
             }
         } else {

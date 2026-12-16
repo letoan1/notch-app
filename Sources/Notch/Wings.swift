@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Nội dung một bên cánh notch lúc thu gọn, đã quyết theo Cài đặt + trạng thái hiện tại.
 enum WingContent: Equatable {
-    case artwork, equalizer, racingCountdown, racingMiniCar, battery, clock, coffee, claudeUsage, chirp
+    case driverNumber, artwork, equalizer, racingCountdown, racingMiniCar, battery, clock, coffee, claudeUsage, chirp
     case meeting(start: Date, end: Date, video: Bool)
     case meetingRadio(start: Date), meetingProvider(String)
     case focusTimer(FocusTimer.Session)
@@ -14,7 +14,7 @@ enum WingContent: Equatable {
         switch self {
         case .artwork, .equalizer: return height
         case .racingCountdown: return max(height, 62)
-        case .racingMiniCar: return max(height, 56)
+        case .driverNumber, .racingMiniCar: return max(height, 52)
         case .clock: return 46
         case .claudeUsage: return 52
         case .chirp: return 64
@@ -42,7 +42,7 @@ struct WingLayout: Equatable {
     /// Lệch tâm khi hai bên khác nhau: dời khung sang phải để mép notch vẫn khớp camera.
     var skew: CGFloat { (rightWidth - leftWidth) / 2 }
     var balancesF1Music: Bool {
-        Theme.isF1 && left == .artwork && (right == .racingMiniCar || right == .racingCountdown || right == .equalizer)
+        Theme.isF1 && (left == .artwork || left == .driverNumber) && (right == .racingMiniCar || right == .racingCountdown || right == .equalizer)
     }
     var balancesMeetingRadio: Bool {
         guard case .meetingRadio? = right else { return false }
@@ -86,7 +86,7 @@ struct WingLayout: Equatable {
                 return .meeting(start: e.start, end: e.end, video: e.meeting != nil)
             }
         }
-        let rightAuto: WingContent = musicIndicator == .racingCountdown ? .racingMiniCar : musicIndicator
+        let rightAuto: WingContent = Theme.isF1 ? .racingMiniCar : musicIndicator
         var left = content(settings.leftWing, auto: .artwork)
         var right = content(settings.rightWing, auto: rightAuto)
         // Đang giữ máy thức: ly cà phê nhỏ ở bên còn trống (hết chỗ thì thay bên phải).
@@ -125,6 +125,12 @@ struct WingLayout: Equatable {
                 right = .racingFocus(session, focus.compound, .clock)
             }
         }
+        // Các hoạt động, lịch và tuỳ chỉnh cánh luôn ưu tiên hơn xe đang đỗ.
+        if Theme.isF1, !hasTrack, left == nil, right == nil,
+           settings.leftWing == .auto, settings.rightWing == .auto {
+            left = .driverNumber
+            right = .racingMiniCar
+        }
         var layout = WingLayout(left: left, right: right,
                                 leftWidth: left?.width(height: height) ?? 0, rightWidth: right?.width(height: height) ?? 0)
         if layout.balancesF1Music || layout.balancesMeetingRadio {
@@ -136,10 +142,39 @@ struct WingLayout: Equatable {
     }
 }
 
+/// Chỉ sáng khi đổi bài hoặc kết thúc tác vụ.
+struct RacingLights: View {
+    var success: Bool? = nil
+    var phase: Double = 0
+
+    var body: some View {
+        HStack(spacing: 0) {
+            strip.scaleEffect(x: -1, y: 1)
+            Spacer(minLength: 0)
+            strip
+        }
+        .padding(.horizontal, 9).padding(.top, 2)
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+
+    private var strip: some View {
+        HStack(spacing: 1.5) {
+            ForEach(0..<9, id: \.self) { i in
+                let base = i < 4 ? Racing.accent : i < 7 ? Racing.red : Color.cyan
+                let color = success.map { $0 ? Color.green : Racing.red } ?? base
+                Capsule().fill(color).frame(width: 2.5, height: 2.5)
+                    .opacity(success != false ? ease(phase, Double(i)/16, Double(i)/16+0.12) : 1)
+            }
+        }.opacity(1-ease(phase, 0.72, 1))
+    }
+}
+
 /// Vẽ hai cánh theo kích thước mà WingLayout đã tính.
 struct CollapsedWings: View {
+    @ObservedObject private var racing = RaceOptions.shared
     @ObservedObject var media: NowPlaying
     @ObservedObject var system = SystemMonitor.shared
+    private var shift = State(initialValue: 0)
     let layout: WingLayout
     let height: CGFloat
     let ns: Namespace.ID
@@ -151,13 +186,28 @@ struct CollapsedWings: View {
             Spacer(minLength: 0)
             side(layout.right).frame(width: layout.rightWidth, height: height)
         }
+        .overlay(alignment: .top) {
+            if layout.balancesF1Music && shift.wrappedValue > 0 && racing.value.transitions {
+                RaceFrames(duration: 0.24, allowMinimal: true) { t in
+                    RacingLights(phase: t)
+                }.id(shift.wrappedValue)
+            }
+        }
+        .onChange(of: media.track) { old, new in
+            guard layout.balancesF1Music, let old, let new, !new.isSameRecording(as: old) else { return }
+            shift.wrappedValue += 1
+        }
     }
 
     @ViewBuilder private func side(_ content: WingContent?) -> some View {
         switch content {
+        case .driverNumber?:
+            DriverPlate(height: height)
         case .artwork?:
             Group {
-                if Theme.isCassette {
+                if Theme.isF1 && media.artwork == nil {
+                    DriverPlate(height: height)
+                } else if Theme.isCassette {
                     MiniTape(band: CassettePalette.band, name: "")
                         .frame(width: height - 8, height: (height - 8) * 0.66)
                 } else if Theme.isVanGogh {
@@ -169,7 +219,7 @@ struct CollapsedWings: View {
                 } else {
                     Artwork(image: media.artwork, corner: Theme.isF1 ? 3 : 6)
                         .overlay(alignment: .bottom) {
-                            if Theme.isF1 { Rectangle().fill(Racing.accent).frame(height: 2) }
+                            if Theme.isF1 && !racing.minimal { Rectangle().fill(Racing.accent).frame(height: 2) }
                         }
                         .frame(width: height - 12, height: height - 12)
                         .matchedGeometryEffect(id: "artwork", in: ns)
@@ -199,10 +249,8 @@ struct CollapsedWings: View {
                     .padding(.horizontal, 4)
             }
         case .racingMiniCar?:
-            if let track = media.track {
-                RacingMiniCarWing(track: track)
-                    .padding(.horizontal, 4)
-            }
+            RacingMiniCarFace(playing: media.isPlaying, minimal: racing.minimal)
+                .padding(.horizontal, 4)
         case .clock?:
             // Cập nhật mỗi phút, không có timer theo giây.
             TimelineView(.everyMinute) { ctx in

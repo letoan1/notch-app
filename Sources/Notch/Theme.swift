@@ -47,7 +47,7 @@ extension Font {
     /// Font giao diện: SF ở theme mặc định, VT323 (pixel, đủ dấu tiếng Việt) ở theme Pixel.
     static func ui(_ size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
         switch Theme.current {
-        case .f1 where design == .default && (weight == .bold || weight == .heavy):
+        case .f1 where design == .default && weight == .heavy:
             return .system(size: size, weight: weight).italic().monospacedDigit()
         case .beret where design != .monospaced: return Beret.font(size, weight: weight)
         case .pixel: return .custom("VT323", size: size * 1.4)
@@ -100,11 +100,18 @@ struct PixelKey: View {
 
 /// Nền tab ở hàng trên cùng.
 struct TabBackground: View {
+    @ObservedObject private var options = RaceOptions.shared
     let selected: Bool
 
     var body: some View {
         if Theme.isF1 {
-            PitPlate().fill(selected ? Racing.accent.opacity(0.36) : Color.clear)
+            if options.minimal {
+                Color.clear.overlay(alignment: .bottom) {
+                    if selected { Capsule().fill(Racing.accent).frame(width: 14, height: 2) }
+                }
+            } else {
+                PitPlate().fill(selected ? Racing.accent.opacity(0.36) : Color.clear)
+            }
         } else if Theme.isBeret {
             Capsule().fill(selected ? Beret.accent.opacity(0.18) : .clear)
         } else if Theme.isCassette {

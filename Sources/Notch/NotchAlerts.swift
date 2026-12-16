@@ -90,6 +90,14 @@ struct NotchAlert: Equatable, Identifiable {
     var liveEnded = false
     var pitTyre: FocusTimer.Compound? = nil
     var nextStint = false
+    var podium = false
+    var strategyComplete = false
+    var radio: RaceCall? = nil
+    var radioExpiry: Date? = nil
+    var demo: RaceDemo.Scene? = nil
+    var purple: [Int] = []
+    var lightsAt: Date? = nil
+    var broadcastAt: Date? = nil
     /// Nút phụ ở mép phải thẻ (ví dụ "Đổi sang main"); bấm vào nút chạy `buttonAction` thay cho `action`.
     var button: String? = nil
     var buttonAction: Action = .none
@@ -105,7 +113,11 @@ struct NotchAlert: Equatable, Identifiable {
 
     static let cardHeight: CGFloat = 62
     /// Thẻ thiết bị chỉ có một dòng tên + vòng pin nhỏ: thấp hơn. Có thanh tiến độ: cao hơn chút.
-    var height: CGFloat { kind == .device ? 46 : kind == .lookup ? 112 : progress != nil ? 70 : Self.cardHeight }
+    var height: CGFloat {
+        if let demo { return demo.cardHeight }
+        if broadcastAt != nil { return progress != nil ? 91 : 83 }
+        return kind == .device ? 46 : kind == .lookup ? 112 : progress != nil ? 70 : Self.cardHeight
+    }
     static let cardWidth: CGFloat = 420
 }
 
@@ -125,10 +137,17 @@ final class AlertCenter {
 
     func post(_ alert: NotchAlert) {
         var alert = alert
+        if RaceEngineer.on && alert.demo == nil { alert.radio = RaceCall.forAlert(alert) }
+        if Theme.isF1 && !RaceOptions.shared.minimal && alert.demo == nil && [.push,.focusEnded,.lowBattery,.batteryFull,.networkLost,.networkBack,.engineOn].contains(alert.kind) &&
+            (PitWall.shared.broadcast || alert.lightsAt != nil || !alert.purple.isEmpty) {
+            alert.broadcastAt = .now
+        }
         queue.removeAll { $0.key == alert.key }
         if let c = current {
             if c.key == alert.key || alert.priority > c.priority {
-                if c.key == alert.key { alert.id = c.id } else { queue.insert(c, at: 0) }
+                if c.key == alert.key {
+                    if alert.demo == nil && alert.radio == nil { alert.id = c.id }
+                } else { queue.insert(c, at: 0) }
                 show(alert)
             } else {
                 queue.append(alert)
@@ -223,12 +242,15 @@ final class AlertCenter {
     }
 
     private func show(_ alert: NotchAlert) {
+        var alert = alert
+        if alert.broadcastAt != nil { alert.broadcastAt = .now }
         current = alert
         guard apply?(alert) == true else {
             current = nil
             queue.insert(alert, at: 0)
             return
         }
+        RaceEngineer.shared.play(alert)
         schedule(alert.duration)
     }
 
@@ -255,7 +277,11 @@ final class AlertCenter {
 
     private func next() {
         guard current == nil, !queue.isEmpty else { return }
-        show(queue.removeFirst())
+        queue.removeAll { item in
+            if let expiry = item.radioExpiry { return !RaceEngineer.on || expiry <= Date() }
+            return item.demo != nil && !Theme.isF1
+        }
+        if !queue.isEmpty { show(queue.removeFirst()) }
     }
 }
 
@@ -267,7 +293,35 @@ struct AlertCard: View {
     let notchHeight: CGFloat
 
     var body: some View {
-        if alert.kind == .device {
+        if let start = alert.broadcastAt, Theme.isF1 {
+            content.padding(.top,16).padding(.bottom,5)
+                .overlay {
+                    RaceBroadcast(start:start,duration:alert.duration,flag:alert.radio?.flag ?? RaceControlFlag.forAlert(alert),
+                                  lights:alert.lightsAt,sectors:alert.purple)
+                        .padding(.horizontal,22).padding(.top,notchHeight+1).padding(.bottom,4)
+                }
+        } else { content }
+    }
+
+    @ViewBuilder private var content: some View {
+        if let scene = alert.demo, Theme.isF1 {
+            RaceShowcase(scene: scene, sampleCall: alert.radio, sampleTitle: alert.title)
+                .id(alert.id)
+                .padding(.horizontal, 27)
+                .padding(.top, notchHeight + 2)
+                .padding(.bottom, 10)
+        } else if let call = alert.radio, RaceEngineer.on {
+            let title = alert.pitTyre.map { "PIT  5:00  /  " + $0.rawValue } ?? alert.title
+            let meta = [title, alert.highlight, alert.liveEnded && alert.highlight == nil ? alert.subtitle : nil]
+                .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ")
+            HStack(spacing:4) {
+                RaceRadioCard(call: call, detail: meta, tyre: alert.pitTyre)
+                if let button = alert.button { AlertButton(title:button,tone:alert.tone,ink:ink) }
+                else if alert.action != .none { Image(systemName:"chevron.right").font(.caption).foregroundStyle(Racing.silver) }
+            }
+                .padding(.horizontal, 22).padding(.top, notchHeight).padding(.bottom, 5)
+                .id(alert.id)
+        } else if alert.kind == .device {
             deviceBody
         } else if alert.kind == .lookup {
             LookupCardBody(notchHeight: notchHeight, ink: ink, titleFont: titleFont, bodyFont: subtitleFont)
@@ -315,7 +369,8 @@ struct AlertCard: View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
                 if Theme.isF1, let tyre = alert.pitTyre {
-                    RacingTyreChange(compound: tyre)
+                    if RaceOptions.active.pit { PitService(compound:tyre).frame(width:96,height:48) }
+                    else { RacingTyreChange(compound:tyre) }
                 } else {
                     AlertIcon(icon: alert.icon, tone: alert.tone,
                               flag: Theme.isF1 ? RaceControlFlag.forAlert(alert) : nil)

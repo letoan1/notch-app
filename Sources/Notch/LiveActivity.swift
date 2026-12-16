@@ -27,6 +27,7 @@ struct LiveActivity: Identifiable, Equatable {
     /// Không cập nhật quá hạn này thì tự kết thúc (script chết giữa chừng).
     var staleAt = Date().addingTimeInterval(LiveActivityCenter.defaultStale)
     /// Đã kết thúc: còn hiện tới `removeAt` rồi gỡ.
+    var lap: RaceLap?
     var ended = false
     var removeAt: Date?
 
@@ -108,6 +109,7 @@ final class LiveActivityCenter: ObservableObject {
         case "end":
             guard let i = activities.firstIndex(where: { $0.id == id }) else { return }
             var a = activities[i]
+            let firstEnd = !a.ended
             apply(obj, to: &a)
             // `roost live run`: ghép dòng kết quả theo ngôn ngữ của app.
             if obj["state"] == nil, let code = obj["exit_code"] as? Int {
@@ -115,9 +117,24 @@ final class LiveActivityCenter: ObservableObject {
                 a.state = code == 0 ? L("Xong sau\(took)", "Done in\(took)") : L("Lỗi, mã \(code), sau\(took)", "Failed with code \(code) after\(took)")
                 a.value = code == 0 ? L("Xong", "Done") : L("Lỗi", "Failed")
             }
-            if obj["tone"] == nil { a.tone = .green }
+            if obj["tone"] == nil {
+                a.tone = (obj["exit_code"] as? Int ?? 0) == 0 ? .green : .red
+            }
             if obj["icon"] == nil { a.symbol = a.tone == .red ? "xmark.circle.fill" : "checkmark.circle.fill" }
             if obj["progress"] == nil, a.progress != nil, a.tone != .red { a.progress = 1 }
+            if firstEnd && Theme.isF1 && RaceOptions.active.ghost && a.tone == .green && (obj["exit_code"] as? Int ?? 0) == 0,
+               let start = a.lap?.start {
+                a.lap?.finish(seconds: (obj["elapsed"] as? Double) ?? a.updated.timeIntervalSince(start))
+            }
+            if firstEnd && Theme.isF1 && !quiet && a.tone == .green && (obj["exit_code"] as? Int ?? 0) == 0 {
+                FocusTimer.shared.sectorEvent(1)
+                if PitWall.shared.career {
+                    Career.shared.record { day in
+                        if obj["exit_code"] != nil { day.builds += 1 } else { day.tasks += 1 }
+                    }
+                }
+            }
+            if firstEnd && Theme.isF1 && !quiet && a.tone == .green && RaceOptions.active.pet { PetState.shared.react(.happy) }
             a.ended = true
             let linger = (obj["dismiss"] as? Double).map { min(max($0, 0), 3600) } ?? Self.defaultLinger
             a.removeAt = Date().addingTimeInterval(linger)
@@ -128,6 +145,10 @@ final class LiveActivityCenter: ObservableObject {
             if let i = activities.firstIndex(where: { $0.id == id }), action != "start" || !activities[i].ended {
                 var a = activities[i]
                 apply(obj, to: &a)
+                if Theme.isF1 && RaceOptions.active.ghost && !a.ended, obj["progress"] != nil {
+                    a.lap?.mark(a.progress, now: a.updated)
+                }
+                if a.ended { a.lap = nil }
                 a.ended = false
                 a.removeAt = nil
                 activities[i] = a
@@ -138,6 +159,10 @@ final class LiveActivityCenter: ObservableObject {
                 var a = LiveActivity(id: id, title: "")
                 apply(obj, to: &a)
                 guard !a.title.isEmpty else { return }
+                if Theme.isF1 && RaceOptions.active.ghost && action == "start" && a.eta == nil {
+                    a.lap = RaceLap(title:a.title, app:a.app, start:a.since ?? a.started)
+                    a.lap?.mark(a.progress, now:a.updated)
+                }
                 activities.append(a)
                 if activities.count > Self.maxActivities {
                     // Bỏ cái đã xong trước, rồi cái cũ nhất.
@@ -183,14 +208,16 @@ final class LiveActivityCenter: ObservableObject {
 
     /// Thẻ thả xuống lúc bắt đầu / kết thúc (dùng chung hàng đợi thông báo, cùng ID thì thay nhau).
     private func card(_ a: LiveActivity, duration: TimeInterval) {
-        let compact = a.compact(now: Date())
+        let compact = (Theme.isF1 && RaceOptions.active.ghost ? a.lap?.summary : nil) ?? a.compact(now: Date())
         AlertCenter.shared.post(NotchAlert(
             kind: .push, title: a.title,
             highlight: compact.isEmpty ? nil : compact,
             subtitle: a.state.isEmpty ? (a.app ?? "") : a.state,
             icon: .symbol(a.symbol), tone: a.tone, priority: 1,
             duration: duration, action: a.url.map { .open($0) } ?? .none,
-            pushID: "live:" + a.id, progress: a.progress, liveEnded: a.ended))
+            pushID: "live:" + a.id, progress: a.progress, liveEnded: a.ended,
+            radio: RaceEngineer.on && a.lap?.fastest == true ? .fastest : nil,
+            lightsAt: !a.ended && a.eta == nil && PitWall.shared.lights ? a.started : nil))
     }
 
     // MARK: - Lưu (mở lại app vẫn còn)
@@ -464,9 +491,12 @@ struct LivePanel: View {
                 if !a.state.isEmpty {
                     Text(a.state).font(.ui(11)).foregroundStyle(ink.opacity(0.62)).lineLimit(1)
                 }
+                if Theme.isF1, RaceOptions.active.ghost, let lap = a.lap, lap.previous != nil || lap.result != nil || !lap.marks.isEmpty {
+                    GhostDisplay(lap:lap,progress:a.progress)
+                }
             }
             Spacer(minLength: 6)
-            if Theme.isF1, let progress = a.progress {
+            if Theme.isF1, let progress = a.progress, a.lap?.marks.isEmpty != false || !RaceOptions.active.ghost {
                 RacingSectorStrip(progress: progress).fixedSize()
             }
             if Theme.isF1, let eta = a.eta, !a.ended, a.value == nil {

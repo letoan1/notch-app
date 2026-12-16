@@ -9,7 +9,7 @@ struct RacingSweep: View {
 
     var body: some View {
         GeometryReader { proxy in
-            if !reduce && !ProcessInfo.processInfo.isLowPowerModeEnabled {
+            if !reduce && RaceOptions.motion {
                 let width = proxy.size.width
                 Group {
                     if finish {
@@ -81,11 +81,10 @@ struct RacingQuotaRow: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            Text("0\(position)").font(.system(size: 13, weight: .black).italic())
+            Text("0\(position)").font(.system(size: 13, weight: .black).italic().monospacedDigit()).frame(width: 19)
                 .foregroundStyle(tint)
-            Rectangle().fill(tint).frame(width: 3, height: 25)
             VStack(alignment: .leading, spacing: 1) {
-                Text(quota.name.uppercased()).font(.system(size: 12, weight: .heavy).italic()).foregroundStyle(.white)
+                Text(quota.name.uppercased()).font(.system(size: 12, weight: .heavy).italic()).foregroundStyle(tint)
                 Text(detail).font(.ui(10)).foregroundStyle(Racing.silver).lineLimit(1)
             }.frame(width: 84, alignment: .leading).help(detail)
             if let refresh {
@@ -113,10 +112,29 @@ struct RacingQuotaRow: View {
                 Spacer(minLength: 1)
                 Text(level.map { "\(Int(($0 * 100).rounded()))%" } ?? "–").foregroundStyle(.white)
             }.font(.system(size: 11, weight: .bold, design: .monospaced))
-            RacingMeter(value: level ?? 0, count: 16, tint: tint).frame(height: 4)
+            GeometryReader { g in
+                Capsule().fill(.white.opacity(0.13))
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(tint).frame(width: g.size.width * min(1, max(0, level ?? 0)))
+                    }
+            }.frame(height: 3)
         }
         .frame(maxWidth: .infinity)
         .help(limit.map { ClaudeUsage.resetText($0.resetsAt, now: now) } ?? L("Không có dữ liệu", "No data"))
+    }
+}
+
+/// Không đánh thức view sau khi đồng hồ đã về 0.
+struct RaceCountdownTicks: TimelineSchedule {
+    let end: Date
+
+    func entries(from start: Date, mode: TimelineScheduleMode) -> AnyIterator<Date> {
+        var next = start
+        return AnyIterator {
+            guard next < self.end.addingTimeInterval(1) || next == start else { return nil }
+            defer { next = next.addingTimeInterval(1) }
+            return next
+        }
     }
 }
 
@@ -129,8 +147,8 @@ struct RacingResetClock: View {
     }
 
     var body: some View {
-        if windows.contains(where: { $0 > Date().addingTimeInterval(-1) }) {
-            TimelineView(.periodic(from: .now, by: 1)) { tick in
+        if let last = windows.max(), last > Date().addingTimeInterval(-1) {
+            TimelineView(RaceCountdownTicks(end: last.addingTimeInterval(1))) { tick in
                 header(now: tick.date)
             }
         } else {

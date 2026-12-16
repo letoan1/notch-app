@@ -55,8 +55,9 @@ enum Racing {
     }
 
     static let red = Color(red: 1, green: 0.16, blue: 0.13)
-    static let graphite = Color(red: 0.105, green: 0.115, blue: 0.14)
-    static let silver = Color(red: 0.74, green: 0.78, blue: 0.83)
+    static let primary = Color(red: 245/255, green: 245/255, blue: 247/255)
+    static let graphite = Color(red: 20/255, green: 20/255, blue: 22/255)
+    static let silver = Color(red: 137/255, green: 137/255, blue: 145/255)
 
     static var resources: URL? {
         if let url = Bundle.main.url(forResource: "Racing", withExtension: nil) { return url }
@@ -104,6 +105,20 @@ struct RacingCar: View {
 
 // Tay đua nhìn qua kính mũ bảo hiểm, dùng chung chuyển động và phản ứng của PetBase.
 final class RacingDriver: PetBase {
+    private let glove = CALayer()
+    private let bottle = CALayer()
+    private var routine = Racing.driver.id % 4
+    private let style = RacingDriverIntro(rawValue:Racing.driver.id) ?? .launch
+
+    private var rhythm: (tilt: Double, beat: Double, hops: Int) {
+        switch style {
+        case .slipstream, .redline, .limiter: return (0.23, 0.46, 3)
+        case .apex, .sparks, .startingLights: return (0.29, 0.6, 2)
+        case .hammer, .chicane, .undercut: return (0.17, 0.74, 2)
+        case .launch, .telemetry, .steering: return (0.12, 0.86, 1)
+        default: return (0.2, 0.52 + Double(Racing.driver.id % 7)*0.046, 2)
+        }
+    }
     private let pupils = CALayer()
     private let visor = CALayer()
     private var focusObserver: AnyCancellable?
@@ -135,6 +150,18 @@ final class RacingDriver: PetBase {
         visor.backgroundColor = NSColor(Racing.accent).withAlphaComponent(0.68).cgColor
         panel(CGRect(x: 3, y: 1, width: 12, height: 1), 0.5, .white, on: visor)
         actor.addSublayer(visor)
+        glove.frame = CGRect(x:17,y:14,width:6,height:7)
+        bottle.frame = CGRect(x:17,y:14,width:5,height:10)
+        for prop in [glove,bottle] {
+            prop.opacity = 0
+            actor.addSublayer(prop)
+        }
+        panel(CGRect(x:0,y:1,width:6,height:6),2,.white,on:glove)
+        panel(CGRect(x:1,y:-2,width:2,height:5),1,.white,on:glove)
+        panel(CGRect(x:1,y:5,width:5,height:2),1,NSColor(Racing.accent),on:glove)
+        panel(CGRect(x:0,y:0,width:5,height:9),1,.white,on:bottle)
+        panel(CGRect(x:0,y:2,width:5,height:4),1,NSColor(Racing.accent),on:bottle)
+        panel(CGRect(x:1,y:-2,width:3,height:2),1,.cyan,on:bottle)
         focusObserver = FocusTimer.shared.$session.map { $0?.phase == .focus && $0?.isPaused == false }
             .removeDuplicates().sink { [weak self] down in
                 guard let self else { return }
@@ -152,14 +179,24 @@ final class RacingDriver: PetBase {
         pupils.transform = CATransform3DMakeScale(1, eyes == .closed ? 0.2 : eyes == .wide ? 1.4 : 1, 1)
     }
 
-    override func clearParts() { pupils.removeAllAnimations() }
+    override func clearParts() {
+        pupils.removeAllAnimations()
+        glove.removeAllAnimations()
+        bottle.removeAllAnimations()
+    }
+
+    private var personality: Bool {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return false }
+        return RaceOptions.active.pet
+    }
 
     override func moodAnimations(_ mood: PetMood) {
+        guard personality else { return }
         switch mood {
         case .idle:
             pupils.add(loop("transform.scale.y", [1, 0.2, 1], times: [0, 0.92, 0.96], duration: 4), forKey: "blink")
         case .dance:
-            root.add(loop("transform.rotation", [-0.2, 0.2, -0.2], times: [0, 0.5, 1], duration: 0.65, smooth: true), forKey: "turn")
+            root.add(loop("transform.rotation", [-rhythm.tilt, rhythm.tilt, -rhythm.tilt], times: [0, 0.5, 1], duration: rhythm.beat, smooth: true), forKey: "turn")
         case .sleep:
             root.add(loop("transform.scale.y", [1, 0.9, 1], times: [0, 0.5, 1], duration: 3, smooth: true), forKey: "rest")
         case .alert:
@@ -168,7 +205,16 @@ final class RacingDriver: PetBase {
     }
 
     override func special() -> (CFTimeInterval, String?) {
-        actor.add(once("transform.translation.x", [0, -3, 4, 0], times: [0, 0.45, 0.65, 1], duration: 0.8), forKey: "launch")
-        return (1.2, "GO!")
+        guard personality else { return (0.5,nil) }
+        defer { routine = (routine+1)%4 }
+        let prop = routine == 1 ? bottle : glove
+        let duration = 1.3 + Double(Racing.driver.id % 7)*0.07
+        prop.add(once("opacity",[0,1,1,0],times:[0,0.12,0.87,1],duration:duration),forKey:"show")
+        let xs: [[Double]] = [[0,-12,0,-12,0],[0,-6,-6,-6,0],[0,-3,0,-3,0],[0,-5,-2,-5,0]]
+        let ys: [[Double]] = [[0,-7,-6,-7,0],[0,-3,-4,-3,0],[0,-9,-5,-9,0],[0,-1,-2,-1,0]]
+        prop.add(once("transform.translation.x",xs[routine],times:[0,0.28,0.5,0.76,1],duration:duration),forKey:"armX")
+        prop.add(once("transform.translation.y",ys[routine],times:[0,0.28,0.5,0.76,1],duration:duration),forKey:"armY")
+        if routine == 2 { hop(3,count:rhythm.hops,period:0.45) }
+        return (duration, [nil,"H₂O","P1!","READY"][routine])
     }
 }

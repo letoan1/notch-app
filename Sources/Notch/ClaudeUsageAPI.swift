@@ -374,22 +374,36 @@ struct ClaudeUsagePanel: View {
         .onDisappear { api.release(); codex.release() }
     }
 
+    private var towerHovered = State(initialValue: false)
+
     private func tower(now: Date, claude: RacingQuota, codexQuota: RacingQuota?) -> some View {
         let status = api.status == .loading ? L("Đang lấy…", "Loading…") :
             api.statusText ?? usage.updatedAt.map { Self.age($0, now: now) } ?? L("Chưa có dữ liệu", "No data")
+        let quotas = [claude, codexQuota].compactMap { $0 }
+        let board = RaceStrategy.standings(quotas, now: now)
+        let ranked = RaceOptions.active.strategy && board.count == 2 && board.first?.1 != board.last?.1
+        let rows = ranked && board.first?.0 == "Codex" ? Array(quotas.reversed()) : quotas
         return VStack(spacing: 4) {
-            RacingResetClock(quotas: [claude, codexQuota].compactMap { $0 })
-            RacingQuotaRow(quota: claude, position: 1, show: extras.usageShow,
-                           detail: status, now: now, refresh: api.enabled ? { api.refreshNow() } : nil)
-                .help(api.enabled ? (api.statusText ?? usage.account?.email ?? status) :
-                    L("Bật tự lấy số liệu trong Cài đặt › Claude Code.", "Enable automatic fetching in Settings › Claude Code."))
-            if let codexQuota {
-                RacingQuotaRow(quota: codexQuota, position: 2, show: extras.usageShow,
-                               detail: codex.updatedAt.map { Self.age($0, now: now) } ?? L("Chưa có dữ liệu", "No data"), now: now)
-                    .help(codex.hasData ? (codex.plan ?? "Codex") : L("Gửi một tin nhắn trong Codex.", "Send one message in Codex."))
+            RacingResetClock(quotas: quotas)
+            ForEach(rows, id: \.name) { q in
+                let position = q.name == rows.first?.name ? 1 : 2
+                if q.brand == .claude {
+                    RacingQuotaRow(quota: q, position: position, show: extras.usageShow,
+                                   detail: status, now: now, refresh: api.enabled ? { api.refreshNow() } : nil)
+                        .help(api.enabled ? (api.statusText ?? usage.account?.email ?? status) :
+                            L("Bật tự lấy số liệu trong Cài đặt › Claude Code.", "Enable automatic fetching in Settings › Claude Code."))
+                } else {
+                    RacingQuotaRow(quota: q, position: position, show: extras.usageShow,
+                                   detail: codex.updatedAt.map { Self.age($0, now: now) } ?? L("Chưa có dữ liệu", "No data"), now: now)
+                        .help(codex.hasData ? (codex.plan ?? "Codex") : L("Gửi một tin nhắn trong Codex.", "Send one message in Codex."))
+                }
             }
             HStack(spacing: 10) {
                 Text(extras.usageShow.title).foregroundStyle(Racing.silver)
+                if RaceOptions.active.strategy && towerHovered.wrappedValue {
+                    RaceStrategyStrip(quotas:[claude,codexQuota].compactMap { $0 },now:now)
+                        .minimumScaleFactor(0.8)
+                }
                 Spacer(minLength: 0)
                 ForEach(usage.scoped) { item in
                     let pct = ClaudeUsage.fraction(item.limit, show: extras.usageShow)
@@ -397,6 +411,9 @@ struct ClaudeUsagePanel: View {
                 }
             }.font(.ui(10)).lineLimit(1)
         }.fixedSize(horizontal: false, vertical: true)
+        .contentShape(Rectangle())
+        .onHover { towerHovered.wrappedValue = $0 }
+        .onDisappear { towerHovered.wrappedValue = false }
     }
 
     /// tall: ô dọc (vòng ở trên, chữ ở dưới, đủ chỗ cho chữ); false: ô ngang thấp hơn, dùng khi notch không đủ cao.

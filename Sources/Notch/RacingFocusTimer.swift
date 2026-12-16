@@ -10,7 +10,7 @@ extension FocusTimer.Compound {
     }
 }
 
-private struct RacingFocusTyre: View {
+struct RacingFocusTyre: View {
     let compound: FocusTimer.Compound
     let life: Double
     let side: CGFloat
@@ -120,6 +120,7 @@ struct RacingFocusPanel: View {
 
     @ObservedObject var timer: FocusTimer
     let close: () -> Void
+    private var results = State(initialValue:false)
     private var planning = State(initialValue: false)
     private var draft = State(initialValue: [FocusTimer.Compound]())
 
@@ -127,6 +128,11 @@ struct RacingFocusPanel: View {
         VStack(alignment: .leading, spacing: 9) {
             if let session = timer.session {
                 active(session)
+            } else if results.wrappedValue && RaceOptions.active.weekend {
+                Button { results.wrappedValue = false } label: {
+                    Label(L("Trở lại chiến thuật","Back to strategy"),systemImage:"chevron.left")
+                }.buttonStyle(.plain)
+                RaceResults(score:timer.score(goal:RaceOptions.active.goal))
             } else {
                 picker
                 history
@@ -223,7 +229,12 @@ struct RacingFocusPanel: View {
         if !today.isEmpty {
             let minutes = today.reduce(0) { $0 + $1.compound.minutes }
             HStack {
-                RacingLabel(text: L("Hôm nay", "Today"))
+                if RaceOptions.active.weekend {
+                    Button { results.wrappedValue = true } label: {
+                        Label(timer.score(goal:RaceOptions.active.goal).badge,systemImage:"trophy.fill")
+                            .font(.ui(10,weight:.bold)).foregroundStyle(Racing.accent)
+                    }.buttonStyle(.plain).help(L("Kết quả đua","Race results"))
+                } else { RacingLabel(text:L("Hôm nay","Today")) }
                 Spacer()
                 Text(L("\(today.count) phiên, \(minutes) phút", "\(today.count) stints, \(minutes) min"))
                     .font(.ui(11, weight: .bold)).foregroundStyle(.white)
@@ -255,7 +266,7 @@ struct RacingFocusPanel: View {
                     Text("\(plan.index + 1)/\(plan.stints.count)").font(.ui(11, weight: .bold)).foregroundStyle(tint)
                 }
                 Spacer()
-                if let start = timer.startedAt, !rest, !session.isPaused {
+                if let start = timer.startedAt, !rest, !session.isPaused, PitWall.shared.lights {
                     RacingStartLights(start: start).id(start)
                 }
             }
@@ -274,12 +285,24 @@ struct RacingFocusPanel: View {
                         if let compound {
                             RacingFocusTyre(compound: compound, life: compound.life(remaining: session.remaining(at: now)), side: 56)
                         } else if rest, let plan = timer.strategy, plan.stints.indices.contains(plan.index + 1) {
-                            RacingTyreChange(compound: plan.stints[plan.index + 1]).frame(width: 56)
+                            if RaceOptions.active.pit {
+                                PitService(compound:plan.stints[plan.index+1]).frame(width:80,height:42)
+                            } else { RacingTyreChange(compound: plan.stints[plan.index + 1]).frame(width: 56) }
+                        } else if rest && RaceOptions.active.pit {
+                            PitService(compound:.medium).frame(width:80,height:42)
                         } else {
                             PitIcon(kind: rest ? .garage : .stopwatch, side: 30)
                                 .frame(width: 56, height: 56)
                         }
                         VStack(alignment: .leading, spacing: 2) {
+                            if let compound {
+                                let life = compound.life(remaining: session.remaining(at: now))
+                                HStack(spacing:5) {
+                                    FocusSplitBar(life:life,records:timer.purple)
+                                    Text("\(Int(ceil(100*life)))%").font(.system(size:9,weight:.heavy,design:.monospaced))
+                                        .foregroundStyle(life < 0.15 ? Racing.red : Racing.silver)
+                                }
+                            }
                             Text(session.countdown(at: now))
                                 .font(.system(size: 30, weight: .heavy, design: .monospaced))
                                 .monospacedDigit()
@@ -340,7 +363,7 @@ private struct RacingFocusButtonStyle: ButtonStyle {
     }
 }
 
-private struct RacingStartLights: View {
+struct RacingStartLights: View {
     let start: Date
     @Environment(\.accessibilityReduceMotion) private var reduce
     private var lit = State(initialValue: 0)
@@ -354,7 +377,7 @@ private struct RacingStartLights: View {
         }
         .accessibilityHidden(true)
         .task {
-            guard !reduce, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+            guard PitWall.shared.lights, !reduce, !SystemMonitor.shared.lowPower, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
             for n in 1...6 {
                 let wait = start.addingTimeInterval(Double(n - 1) * 0.25).timeIntervalSinceNow
                 if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }

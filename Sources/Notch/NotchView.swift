@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct NotchRootView: View {
+    @ObservedObject private var racingStyle = RaceOptions.shared
     @ObservedObject var model: NotchModel
     @ObservedObject var media: NowPlaying
     @ObservedObject var permissions: PermissionCenter
@@ -42,7 +43,7 @@ struct NotchRootView: View {
         // thay vì layout lại chữ ở mỗi frame animation.
         ZStack(alignment: .top) {
             shape.fill(Theme.isBeret && model.expanded ? Beret.surface : Theme.isCassette ? CassettePalette.background : Color.black)
-            if Theme.isF1 && (open || model.alert != nil) {
+            if Theme.isF1 && !racingStyle.minimal && (open || model.alert != nil) {
                 RacingSurface().frame(width: size.width, height: size.height)
             }
             if Theme.isVanGogh && model.expanded {
@@ -62,13 +63,23 @@ struct NotchRootView: View {
                     .frame(width: NotchModel.expandedWidth - 28,
                            height: notch.height / NotchModel.scale + model.expandedBodyHeight)
                     .scaleEffect(NotchModel.scale, anchor: .top)
-                    .transition(.notchContent)
+                    .transition(Theme.isF1 && RaceOptions.active.transitions && RaceOptions.motion ?
+                        .asymmetric(insertion:.scale(scale:0.79,anchor:.top).combined(with:.opacity),
+                                    removal:.scale(scale:0.15,anchor:.topTrailing).combined(with:.opacity)) : .notchContent)
             } else if model.welcome {
                 WelcomeCard(notchHeight: notch.height) { model.onWelcomeStart?() }
                     .frame(width: size.width, height: size.height)
                     .transition(.welcomeContent)
             } else if let alert = model.alert {
                 AlertCard(alert: alert, notchHeight: notch.height)
+                    .overlay(alignment: .top) {
+                        if Theme.isF1, alert.liveEnded,
+                           alert.tone == .green || alert.tone == .red, racingStyle.value.transitions {
+                            RaceFrames(duration: 0.25, allowMinimal: true) { t in
+                                RacingLights(success: alert.tone == .green, phase: t)
+                            }.id(alert.id)
+                        }
+                    }
                     .frame(width: size.width, height: size.height)
                     .transition(.notchContent)
             } else if model.minimal || model.welcomePending {
@@ -104,6 +115,15 @@ struct NotchRootView: View {
             }
         }
         .frame(width: size.width, height: size.height, alignment: .top)
+        .overlay(alignment: .bottom) {
+            if Theme.isF1, !model.card, !model.minimal, model.peek == nil, !model.welcomePending,
+               wings.balancesF1Music, let track = media.track, track.duration.isFinite, track.duration > 0 {
+                LiveProgressBar(track: track, accent: Racing.accent, knob: false, override: nil)
+                    .frame(height: racingStyle.minimal ? 1.5 : 2)
+                    .padding(.horizontal, model.pill ? 17 : 13).padding(.bottom, 1)
+                    .allowsHitTesting(false)
+            }
+        }
         .clipShape(shape)
         // Van Gogh thu gọn: viền mảnh cobalt → vàng như một vệt sơn quanh notch.
         .overlay {
@@ -124,7 +144,7 @@ struct NotchRootView: View {
         }
         // Quầng sáng màu ảnh bìa: chỉ khi thu gọn, hiện dần sau khi co xong (không làm nhoè khung đang co).
         .background {
-            if settings.ambientGlow, media.isPlaying, media.artwork != nil, !model.expanded, !model.minimal, !system.lowPower {
+            if settings.ambientGlow, !(Theme.isF1 && racingStyle.minimal), media.isPlaying, media.artwork != nil, !model.expanded, !model.minimal, !system.lowPower {
                 // Van Gogh: quầng xanh cobalt pha vàng của tranh thay cho màu ảnh bìa.
                 shape.fill(Theme.isVanGogh
                            ? AnyShapeStyle(LinearGradient(colors: [VG.cobalt, VG.yellow, VG.cobalt], startPoint: .leading, endPoint: .trailing))
@@ -346,6 +366,7 @@ private struct BatteryGlyph: View {
 // MARK: - Expanded
 
 struct ExpandedView: View {
+    @ObservedObject private var racingStyle = RaceOptions.shared
     @ObservedObject var qr = VietQRStore.shared
     @ObservedObject var live = LiveActivityCenter.shared
     @ObservedObject var chirp = ChirpClient.shared
@@ -368,7 +389,7 @@ struct ExpandedView: View {
     @ObservedObject var usageAPI = ClaudeUsageAPI.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     // Hiệu ứng đổi tab chỉ 0,3 s mỗi lần bấm: giữ cả khi tiết kiệm pin.
-    private var racingMotion: Bool { Theme.isF1 && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled }
+    private var racingMotion: Bool { Theme.isF1 && !racingStyle.minimal && RaceOptions.active.transitions && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled }
     private var tabFX: Bool { (Theme.isPixel || Theme.isCassette || Theme.isVanGogh || racingMotion) && permissions.current == nil }
 
     var body: some View {
@@ -625,7 +646,7 @@ struct ExpandedView: View {
                 .padding(.horizontal, Theme.isF1 ? 10 : 0)
                 .padding(.bottom, Theme.isF1 ? 8 : 0)
                 .background {
-                    if Theme.isF1 {
+                    if Theme.isF1 && !racingStyle.minimal {
                         RoundedRectangle(cornerRadius: 9).fill(Color(white: 0.035))
                             .padding(.bottom, 8)
                     }
@@ -636,7 +657,7 @@ struct ExpandedView: View {
             .transition(Theme.isF1 && !racingMotion ? .identity : .themedTab)
             .overlay(alignment: .top) {
                 if racingMotion && permissions.current == nil {
-                    RacingSweep().frame(height: 3).id(model.tab)
+                    ShiftOverlay(tab:String(describing:model.tab))
                 }
             }
             }
@@ -698,8 +719,9 @@ struct ExpandedView: View {
     }
 
     private func selectDriver(_ driver: RacingEntry) {
+        guard settings.racingNumber != driver.id else { return }
         model.racingDriverAnnouncement = .init(driver: driver)
-        if settings.racingNumber != driver.id { settings.racingNumber = driver.id }
+        settings.racingNumber = driver.id
     }
 
     private func acceptDrop(_ providers: [NSItemProvider], intoTray: Bool) -> Bool {
@@ -800,6 +822,7 @@ struct QueueStrip: View {
 }
 
 struct TabPill: View {
+    @ObservedObject private var options = RaceOptions.shared
     let symbol: String
     let title: String
     let selected: Bool
@@ -812,7 +835,7 @@ struct TabPill: View {
             .font(.ui(11, weight: .semibold))
             .foregroundStyle(Theme.isCassette ? CassettePalette.ink
                              : Theme.isVanGogh ? (selected ? VG.ink : VG.cream)
-                             : Theme.isF1 ? (selected ? Racing.ink : Racing.silver)
+                             : Theme.isF1 ? (selected ? (options.minimal ? Racing.accent : Racing.ink) : Racing.silver)
                              : .white.opacity(selected ? 0.95 : 0.45))
             .padding(.horizontal, Theme.isF1 ? 6 : 9)
             .padding(.vertical, Theme.isF1 ? 3 : 4)
@@ -1003,7 +1026,7 @@ struct ProgressRow: View {
             }
             GeometryReader { geo in
                 bar(dragging: dragging, active: active)
-                    .frame(height: Theme.isVanGogh ? 11 : active && !Theme.isPixel ? 7 : 5)
+                    .frame(height: Theme.isVanGogh ? 11 : active && !Theme.isPixel ? 7 : Theme.isF1 ? 2.5 : 5)
                     .frame(maxHeight: .infinity)
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 0)
@@ -1056,6 +1079,7 @@ struct ProgressRow: View {
     }
 
     static func format(_ seconds: Double) -> String {
+        if Theme.isF1 { return RacingCountdownFace.timeLabel(seconds.rounded(.down)) }
         let s = Int(seconds.rounded(.down))
         return String(format: "%d:%02d", s / 60, s % 60)
     }
@@ -1076,7 +1100,7 @@ struct SecondTicks: TimelineSchedule {
         let fraction = remaining - floor(remaining)
         let delay = countingDown ? (fraction > 0 ? fraction : 1) : floor(position) + 1 - position
         var next = start.addingTimeInterval(delay + 0.01)
-        let end = countingDown ? start.addingTimeInterval(remaining + 0.02) : .distantFuture
+        let end = track.duration > 0 && track.duration.isFinite ? start.addingTimeInterval(remaining + 0.02) : .distantFuture
         return AnyIterator {
             if first { first = false; return start }
             guard next <= end else { return nil }

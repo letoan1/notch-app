@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Bản vẽ vector dùng chung trên màn hình Retina và ở kích thước notch thu gọn.
-private struct PitDrawing {
+struct PitDrawing {
     var ctx: GraphicsContext
     let team: Color
     let dark = Color(red: 0.035, green: 0.043, blue: 0.065)
@@ -566,60 +566,20 @@ struct LapCar: View {
     }
 }
 
-/// Sàn phản chiếu và dải đèn của gara, dùng cùng màu sơn với xe trên cánh.
-struct RacingGarage: View {
-    var body: some View {
-        let team = Racing.accent
-        return ZStack {
-            LinearGradient(colors: [Color(white: 0.22), Racing.graphite, .black],
-                           startPoint: .top, endPoint: .bottom)
-            Canvas { ctx, size in
-                let d = PitDrawing(ctx, size: size, width: 300, height: 128, team: team)
-                d.box(0,0,300,79,0,d.dark)
-                d.box(30,5,240,68,2,Color(white: 0.16))
-                for i in 0..<8 { d.box(31,CGFloat(i * 8 + 7),238,1,0,.black.opacity(0.44)) }
-                for x in [6,271] as [CGFloat] {
-                    d.box(x,8,23,69,1,Racing.graphite)
-                    d.box(x+2,13,19,3,1,team)
-                    for i in 0..<4 { d.box(x+3,CGFloat(i*9+36),17,6,1,.black.opacity(0.75)) }
-                }
-                for x in [46,127,208] as [CGFloat] {
-                    d.box(x,6,46,2.5,1,.white.opacity(0.94))
-                    d.fill(.white.opacity(0.055),[x,9,x+46,9,x+69,74,x-23,74])
-                }
-                d.box(0,76,300,2,0,team)
-                d.line(team.opacity(0.6),2,[45,80,5,126])
-                d.line(team.opacity(0.6),2,[255,80,295,126])
-            }
-            GeometryReader { proxy in
-                let height = min(proxy.size.height, proxy.size.width * 128 / 300)
-                let side = height * 0.46
-                VStack(spacing: 0) {
-                    LapCar().frame(height: side)
-                    LapCar().frame(height: side).scaleEffect(x: 1, y: -1)
-                        .mask(LinearGradient(colors: [.white.opacity(0.32), .clear, .clear],
-                                             startPoint: .top, endPoint: .bottom))
-                }
-                .position(x: proxy.size.width / 2, y: proxy.size.height / 2 + height * 0.115)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 /// Xe nhìn từ trên xuống để vẫn đọc được dáng xe khi xoay qua các góc cua.
 enum RacingMapCar {
-    static func draw(in context: GraphicsContext, center: CGPoint, heading: Angle, tint: Color) {
+    static func draw(in context: GraphicsContext, center: CGPoint, heading: Angle, tint: Color, wheels: Bool = true, scale: CGFloat = 1) {
         var rotated = context
         rotated.translateBy(x: center.x, y: center.y)
         rotated.rotate(by: heading)
+        rotated.scaleBy(x: scale, y: scale)
         rotated.translateBy(x: -12, y: -7)
         rotated.addFilter(.shadow(color: .black.opacity(0.85), radius: 1, x: 0, y: 0))
         let car = PitDrawing(rotated, size: CGSize(width: 24, height: 14), width: 24, height: 14, team: tint)
 
         for x in [3.5, 16.5] as [CGFloat] {
             car.box(x + 1.9, 2.5, 1.1, 9, 0.4, car.metal)
-            for y in [0.9, 9.2] as [CGFloat] {
+            for y in [0.9, 9.2] as [CGFloat] where wheels {
                 car.box(x, y, 4.8, 3.9, 1, car.metal.opacity(0.88))
                 car.box(x + 0.5, y + 0.5, 3.8, 2.9, 0.7, car.dark)
             }

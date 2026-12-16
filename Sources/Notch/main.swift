@@ -77,6 +77,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 // (kể cả màn chào: cờ "onboarded" phải có trước).
 // Roost --karaoke-selftest <file nhạc> <thư mục ra>: tự kiểm âm thanh karaoke rồi thoát (không mở giao diện).
 #if DEBUG
+if CommandLine.arguments.contains("--system-stats-selftest") {
+    MainActor.assumeIsolated { SystemStats.selfTest() }
+    exit(0)
+}
 if CommandLine.arguments.contains("--stats-selftest") {
     MainActor.assumeIsolated { Stats.selfTest() }
     exit(0)

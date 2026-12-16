@@ -96,12 +96,15 @@ final class FocusTimer: ObservableObject {
     struct Stint: Codable {
         let compound: Compound
         let end: Date
+        var pit: Bool? = nil
+        var sectors: FocusSectors? = nil
     }
 
     private struct TyreSession: Codable {
         let session: Session
         let compound: Compound?
         var strategy: Strategy?
+        var sectors: FocusSectors? = nil
     }
 
     private static let historyKey = "f1.focus.history"
@@ -113,6 +116,22 @@ final class FocusTimer: ObservableObject {
     private(set) var strategy: Strategy?
     private(set) var startedAt: Date?
     private var history: [Stint] = []
+    private(set) var sectors = FocusSectors()
+    var purple: [Int] {
+        guard let compound else { return [] }
+        return FocusSectors.records(sectors.marks,previous:history.filter { $0.compound == compound }.compactMap { $0.sectors?.marks })
+    }
+    func sectorEvent(_ value:Int) {
+        guard let compound, let session, !session.isPaused, session.phase == .focus else { return }
+        let life = compound.life(remaining:session.remaining(at:.now))
+        guard life > 0 else { return }
+        sectors.marks[FocusSectors.index(life)] += value
+        self.session = session
+    }
+
+    func score(goal: Int, now: Date = .now) -> WeekendScore {
+        WeekendScore.calculate(history, goal:goal, now:now)
+    }
 
     func stints(on date: Date) -> [Stint] {
         history.filter { Calendar.current.isDate($0.end, inSameDayAs: date) }
@@ -126,7 +145,7 @@ final class FocusTimer: ObservableObject {
             }
             let encoder = JSONEncoder()
             let data = if compound != nil || strategy != nil {
-                try? encoder.encode(TyreSession(session: session, compound: compound, strategy: strategy))
+                try? encoder.encode(TyreSession(session: session, compound: compound, strategy: strategy,sectors:sectors))
             } else {
                 try? encoder.encode(session)
             }
@@ -143,6 +162,7 @@ final class FocusTimer: ObservableObject {
             let decoder = JSONDecoder()
             if let stored = try? decoder.decode(TyreSession.self, from: data) {
                 if let plan = stored.strategy, plan.valid { strategy = plan }
+                sectors = stored.sectors ?? FocusSectors()
                 compound = stored.compound
                 session = stored.session
             } else {
@@ -177,6 +197,7 @@ final class FocusTimer: ObservableObject {
     private func begin(_ phase: Phase, minutes: Int, compound: Compound?) {
         guard session == nil else { return }
         startedAt = Date()
+        sectors = FocusSectors()
         self.compound = compound
         session = .running(phase, until: Date().addingTimeInterval(TimeInterval(minutes * 60)))
         scheduleAlarm()
@@ -186,6 +207,7 @@ final class FocusTimer: ObservableObject {
         guard case let .running(phase, until)? = session else { return }
         let remaining = until.timeIntervalSinceNow
         guard remaining > 0 else { finish(phase); return }
+        sectorEvent(-1)
         session = .paused(phase, remaining: remaining)
         scheduleAlarm()
     }
@@ -218,9 +240,22 @@ final class FocusTimer: ObservableObject {
 
     private func finish(_ phase: Phase) {
         guard case let .running(_, until) = session else { return }
+        let records = purple
+        var podium = false
+        let podiumTitle = L("Đạt mục tiêu tập trung hôm nay", "Daily focus goal reached")
         if let compound, phase == .focus {
-            history = stints(on: until)
-            history.append(Stint(compound: compound, end: until))
+            let keep = Calendar.current.date(byAdding:.day,value:-89,to:Calendar.current.startOfDay(for:until)) ?? until
+            history.removeAll { $0.end < keep }
+            let pit = strategy.map { $0.index + 1 < $0.stints.count } ?? false
+            history.append(Stint(compound: compound, end: until, pit: pit,sectors:sectors))
+            if Theme.isF1 && RaceOptions.active.weekend && Calendar.current.isDateInToday(until) {
+                let goal = RaceOptions.active.goal
+                podium = score(goal: goal, now: until).reachedGoal(adding: compound.minutes)
+            }
+            if defaults === UserDefaults.standard && Theme.isF1 && PitWall.shared.career {
+                Career.shared.record(on:until) { $0.minutes += compound.minutes; $0.purple += records.count }
+            }
+            sectors = FocusSectors()
             defaults.set(try? JSONEncoder().encode(history), forKey: Self.historyKey)
         }
         if var plan = strategy {
@@ -235,10 +270,10 @@ final class FocusTimer: ObservableObject {
                     let title = pit ? L("Nghỉ 5 phút", "5-minute break") : L("Đang tập trung", "Focusing")
                     let tyre = plan.stints[plan.index + (pit ? 1 : 0)]
                     AlertCenter.shared.post(NotchAlert(
-                        kind: .focusEnded, title: title, highlight: nil,
+                        kind: .focusEnded, title: podium ? podiumTitle : title, highlight: nil,
                         subtitle: L("\(tyre.rawValue), \(tyre.minutes) phút", "\(tyre.rawValue), \(tyre.minutes) min"),
                         icon: .symbol(pit ? "tray.full" : "timer"), tone: .green, priority: 2, duration: 4,
-                        action: .none, pitTyre: pit ? tyre : nil, nextStint: !pit))
+                        action: .none, pitTyre: pit ? tyre : nil, nextStint: !pit, podium: podium, purple:records))
                 }
                 // Giữ mốc tuyệt đối, bỏ qua thông báo cũ nếu Mac vừa thức dậy.
                 scheduleAlarm()
@@ -247,9 +282,9 @@ final class FocusTimer: ObservableObject {
             cancel()
             let count = plan.stints.count, minutes = plan.duration
             AlertCenter.shared.post(NotchAlert(
-                kind: .focusEnded, title: L("Đã hoàn thành chiến thuật", "Strategy complete"), highlight: nil,
+                kind: .focusEnded, title: podium ? podiumTitle : L("Đã hoàn thành chiến thuật", "Strategy complete"), highlight: nil,
                 subtitle: L("\(count) phiên, \(minutes) phút cả nghỉ", "\(count) stints, \(minutes) min including breaks"),
-                icon: .symbol("flag.checkered"), tone: .green, priority: 2, duration: 6, action: .none))
+                icon: .symbol("flag.checkered"), tone: .green, priority: 2, duration: 6, action: .none, podium: podium, strategyComplete: true, purple:records))
             return
         }
         cancel()
@@ -257,11 +292,12 @@ final class FocusTimer: ObservableObject {
         let pitStop = focusCompleted && Theme.isF1
         AlertCenter.shared.post(NotchAlert(
             kind: .focusEnded,
-            title: focusCompleted ? L("Hết giờ tập trung", "Focus session complete") : L("Hết giờ nghỉ", "Break complete"),
+            title: podium ? podiumTitle : focusCompleted ? L("Hết giờ tập trung", "Focus session complete") : L("Hết giờ nghỉ", "Break complete"),
             highlight: nil,
             subtitle: pitStop ? L("Nghỉ 5 phút", "5-minute break") :
                 focusCompleted ? L("Đến lúc nghỉ một chút.", "Time for a short break.") : L("Sẵn sàng tập trung tiếp?", "Ready to get back to it?"),
             icon: .symbol(pitStop ? "tray.full" : phase.symbol), tone: .green, priority: 2, duration: 6, action: .none,
+            podium: podium, purple:records,
             button: focusCompleted ? (pitStop ? L("Vào pit", "Box now") : L("Nghỉ 5 phút", "Take a 5-minute break")) : nil,
             buttonAction: focusCompleted ? .startFocusBreak : .none))
     }

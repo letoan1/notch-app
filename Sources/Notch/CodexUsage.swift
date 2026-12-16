@@ -57,6 +57,7 @@ final class CodexUsage: ObservableObject {
         let now = Date()
         // Mốc đặt lại đã qua: coi như về 0.
         func fresh(_ l: Limit?) -> Limit? { l.map { $0.resetsAt <= now ? Limit(usedPercent: 0, resetsAt: $0.resetsAt) : $0 } }
+        RaceStrategy.shared.observe("Codex", five:s.fiveHour, week:s.weekly, at:s.at ?? now)
         if fiveHour != fresh(s.fiveHour) { fiveHour = fresh(s.fiveHour) }
         if weekly != fresh(s.weekly) { weekly = fresh(s.weekly) }
         if plan != s.plan { plan = s.plan }
