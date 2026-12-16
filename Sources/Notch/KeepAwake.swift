@@ -73,6 +73,7 @@ final class KeepAwake: ObservableObject {
 
     func stop(reason: String? = nil) {
         guard active else { return }
+        AlertCenter.shared.dismiss(.engineOn)
         endTimer?.invalidate()
         warnTimer?.invalidate()
         mode = nil
@@ -106,9 +107,15 @@ final class KeepAwake: ObservableObject {
 
     private func begin(_ mode: Mode, until end: Date?) {
         if case let .app(pid, _) = mode, NSRunningApplication(processIdentifier: pid) == nil { return }
+        let starting = !active
         self.mode = mode
         endsAt = end
         acquire()
+        if starting && Theme.isF1 {
+            AlertCenter.shared.post(NotchAlert(kind: .engineOn, title: "ENGINE ON", highlight: nil,
+                                              subtitle: statusText, icon: .symbol("power"), tone: .green,
+                                              priority: 0, duration: 2.5, action: .none))
+        }
         syncClosedLid()
         endTimer?.invalidate()
         warnTimer?.invalidate()
@@ -268,7 +275,7 @@ struct KeepAwakeButton: View {
     var body: some View {
         RoostMenuButton(key: "awake", items: KeepAwakeMenu.items) {
             HStack(spacing: 3) {
-                Image(systemName: awake.active ? "cup.and.saucer.fill" : "cup.and.saucer")
+                RacingSymbol(symbol: awake.active ? "cup.and.saucer.fill" : "cup.and.saucer", side: 15)
                     .font(.system(size: 11, weight: .semibold))
                 if awake.active, awake.endsAt != nil {
                     TimelineView(.everyMinute) { ctx in
@@ -287,6 +294,7 @@ struct KeepAwakeButton: View {
     static var activeColor: Color {
         switch Theme.current {
         case .pixel: return PixelPalette.pink
+        case .f1: return Racing.silver
         case .beret: return Beret.sage
         case .cassette: return CassettePalette.band
         case .vangogh: return VG.yellow

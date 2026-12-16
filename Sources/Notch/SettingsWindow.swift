@@ -173,7 +173,7 @@ private struct SQuitButton: View {
     var body: some View {
         let red = Color(red: 0.92, green: 0.25, blue: 0.24)
         Button { NSApp.terminate(nil) } label: {
-            Image(systemName: "power")
+            RacingSymbol(symbol: "power", side: 17)
                 .font(.system(size: 13.5, weight: .bold))
                 .foregroundStyle(hover.wrappedValue ? Color.white : red)
                 .frame(width: 32, height: 32)
@@ -367,6 +367,18 @@ private struct AppearancePane: View {
                         }
                     }
                 }
+                if settings.theme == .f1 {
+                    SRow("flag.checkered", L("Tay đua và màu đội", "Driver and team colors")) {
+                        RacingCar(number: settings.racingNumber)
+                            .frame(width: 72, height: 40).clipShape(RoundedRectangle(cornerRadius: 5))
+                            .help("Liauzh · Wikimedia Commons · CC BY 4.0")
+                        Picker("", selection: $settings.racingNumber) {
+                            ForEach(RacingEntry.grid) { entry in
+                                Text("\(entry.team) · \(entry.id) \(entry.name)").tag(entry.id)
+                            }
+                        }.labelsHidden().frame(width: 244)
+                    }
+                }
                 SRow("arrow.up.left.and.arrow.down.right", L("Kích thước khi mở", "Expanded size")) {
                     SSegmented($settings.expandedSize, Array(SettingsStore.ExpandedSize.allCases), title: { $0.title })
                     .frame(width: 210)
@@ -465,7 +477,11 @@ private struct TabChip: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "line.3.horizontal").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
-            Image(systemName: tab.symbol).font(.system(size: 12, weight: .medium))
+            if Theme.isF1 {
+                RacingIconBadge(symbol: tab == .sound ? "headphones" : tab.symbol, side: 19)
+            } else {
+                Image(systemName: tab.symbol).font(.system(size: 12, weight: .medium))
+            }
             Text(tab.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
             Spacer(minLength: 4)
             Button { on.toggle() } label: {
@@ -533,14 +549,22 @@ private struct WingPreview: View {
     private func wing(_ item: SettingsStore.WingItem, leading: Bool) -> some View {
         let auto = leading ? SettingsStore.WingItem.artwork : .equalizer
         let shown = item == .auto ? auto : item
+        let miniCar = Theme.isF1 && item == .auto && !leading
         return Group {
             switch shown {
             case .artwork:
                 RoundedRectangle(cornerRadius: 4).fill(LinearGradient(colors: [.orange, .pink], startPoint: .top, endPoint: .bottom))
                     .frame(width: 18, height: 18)
             case .equalizer:
-                HStack(alignment: .bottom, spacing: 2) {
-                    ForEach([7, 12, 6, 10], id: \.self) { Capsule().fill(Color.orange).frame(width: 3, height: CGFloat($0)) }
+                if miniCar {
+                    RacingMiniCarFace(progress: 0.48, playing: true)
+                        .padding(.horizontal, 4)
+                } else if Theme.isF1 {
+                    RacingCountdownFace(remaining: 72, progress: 0.55, playing: true)
+                } else {
+                    HStack(alignment: .bottom, spacing: 2) {
+                        ForEach([7, 12, 6, 10], id: \.self) { Capsule().fill(Color.orange).frame(width: 3, height: CGFloat($0)) }
+                    }
                 }
             case .meeting: label("video.fill", "12p")
             case .battery: label("battery.75percent", "76%")
@@ -550,12 +574,12 @@ private struct WingPreview: View {
             case .none, .auto: Color.clear
             }
         }
-        .frame(width: 64)
+        .frame(width: Theme.isF1 && item == .auto ? 56 : 64)
     }
 
     private func label(_ symbol: String, _ text: String) -> some View {
         HStack(spacing: 3) {
-            Image(systemName: symbol).font(.system(size: 9, weight: .semibold))
+            RacingSymbol(symbol: symbol, side: 12).font(.system(size: 9, weight: .semibold))
             Text(text).font(.system(size: 10.5, weight: .semibold))
         }
         .foregroundStyle(.white)
@@ -568,6 +592,18 @@ struct ThemeSwatch: View {
 
     var body: some View {
         switch theme {
+        case .f1:
+            ZStack {
+                LinearGradient(colors: [Racing.graphite, .black, .black], startPoint: .top, endPoint: .bottom)
+                RacingCar().padding(.top, 12)
+                notch(fill: .black) {
+                    HStack {
+                        PitIcon(kind: .flag, side: 12)
+                        Spacer()
+                        bars(Racing.accent)
+                    }
+                }
+            }
         case .beret:
             ZStack {
                 Color(red: 0.78, green: 0.86, blue: 0.90)
@@ -1088,6 +1124,7 @@ private struct PetPane: View {
     /// Thú cưng riêng của giao diện đang dùng.
     private var themePet: (String, String) {
         switch settings.theme {
+        case .f1: return ("🏎️", L("Tay đua", "Racing driver"))
         case .beret: return ("🎨", "Béret")
         case .standard: return ("🦊", L("Cáo nhỏ", "Little fox"))
         case .pixel: return ("🦖", L("Khủng long pixel", "Pixel dino"))

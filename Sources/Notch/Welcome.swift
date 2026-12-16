@@ -147,6 +147,7 @@ struct WelcomeCard: View {
 
     private var colors: [NSColor] {
         switch Theme.current {
+        case .f1: return [NSColor(Racing.accent), .white, NSColor(Racing.accent)]
         case .cassette:
             return [NSColor(CassettePalette.band), NSColor(CassettePalette.note), NSColor(CassettePalette.band)]
         case .vangogh:
@@ -163,11 +164,11 @@ struct WelcomeCard: View {
     }
 
     private var buttonFill: Color {
-        Theme.isCassette ? CassettePalette.key : Theme.isVanGogh ? VG.yellow : Theme.isPixel ? PixelPalette.border : .white
+        Theme.isF1 ? Racing.accent : Theme.isCassette ? CassettePalette.key : Theme.isVanGogh ? VG.yellow : Theme.isPixel ? PixelPalette.border : .white
     }
 
     private var buttonInk: Color {
-        Theme.isCassette ? CassettePalette.ink : Theme.isVanGogh ? VG.ink : .black
+        Theme.isF1 ? Racing.ink : Theme.isCassette ? CassettePalette.ink : Theme.isVanGogh ? VG.ink : .black
     }
 
     var body: some View {

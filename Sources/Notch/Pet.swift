@@ -115,6 +115,7 @@ final class PetLayerView: NSView {
         self.lastToken = lastToken
         switch Theme.current {
         case _ where SettingsStore.shared.petCharacter == .rai: character = RaiPet()
+        case .f1: character = RacingDriver()
         case .beret: character = BeretPet()
         case .pixel: character = PixelDino()
         case .cassette: character = Walkman()
@@ -131,6 +132,7 @@ final class PetLayerView: NSView {
         layer?.addSublayer(holder)
 
         let font: NSFont = switch Theme.current {
+        case .f1: .monospacedSystemFont(ofSize: 9, weight: .heavy)
         case .beret: NSFont(name: "PatrickHandSC-Regular", size: 10) ?? .systemFont(ofSize: 10)
         case .pixel: NSFont(name: "VT323", size: 14) ?? .monospacedSystemFont(ofSize: 9, weight: .heavy)
         case .cassette: NSFont(name: "Marker Felt", size: 11) ?? .systemFont(ofSize: 10)

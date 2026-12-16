@@ -394,7 +394,7 @@ struct BankPanel: View {
 
     private var empty: some View {
         HStack(spacing: 14) {
-            Image(systemName: "qrcode").font(.system(size: 34)).foregroundStyle(.white.opacity(0.6))
+            RacingSymbol(symbol: "qrcode", side: 34).font(.system(size: 34)).foregroundStyle(.white.opacity(0.6))
             VStack(alignment: .leading, spacing: 4) {
                 Text(L("Nhận tiền bằng mã QR", "Receive money with a QR")).font(.ui(14, weight: .bold)).foregroundStyle(.white)
                 Text(L("Thêm tài khoản ngân hàng để có mã VietQR, tạo ngay trên máy.",

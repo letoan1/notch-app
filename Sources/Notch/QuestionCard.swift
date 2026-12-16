@@ -32,7 +32,7 @@ struct QuestionCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 HStack(spacing: 5) {
-                    Image(systemName: request.kindSymbol).foregroundStyle(claude)
+                    PermissionRequestGlyph(request: request).foregroundStyle(claude)
                     Text(request.kindTitle).foregroundStyle(.white)
                 }
                 .font(.ui(12, weight: .semibold))

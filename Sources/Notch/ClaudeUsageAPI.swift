@@ -289,6 +289,9 @@ private struct UsageStyleSet {
         case .vangogh:
             return .init(bg: VG.night, border: VG.yellow.opacity(0.85), text: VG.cream,
                          secondary: VG.muted, track: VG.cream.opacity(0.18), radius: 12)
+        case .f1:
+            return .init(bg: Racing.graphite, border: Racing.accent, text: .white,
+                         secondary: Racing.silver, track: Racing.silver.opacity(0.22), radius: 4)
         case .standard, .beret:
             return .init(bg: Color(white: 0.1), border: .white.opacity(0.12), text: .white,
                          secondary: .white.opacity(0.55), track: .white.opacity(0.15), radius: 12)
@@ -340,18 +343,28 @@ struct ClaudeUsagePanel: View {
     var body: some View {
         let s = UsageStyleSet.style(embedded: embedded)
         TimelineView(.everyMinute) { ctx in
-            VStack(spacing: embedded ? 12 : 8) {
-                // Notch thấp: bỏ hạn mức riêng từng model trước để bảng không bị đáy notch cắt mất.
-                ViewThatFits(in: .vertical) {
-                    columns(s, now: ctx.date, scoped: true, tall: true)
-                    columns(s, now: ctx.date, scoped: false, tall: true)
-                    columns(s, now: ctx.date, scoped: false, tall: false)
+            VStack(spacing: Theme.isF1 ? 6 : embedded ? 12 : 8) {
+                if Theme.isF1 && tabBox.tab == .quota {
+                    let claude = RacingQuota(brand: .claude, short: usage.fiveHour, week: usage.sevenDay)
+                    let codexQuota = showCodex ? RacingQuota(brand: .codex, short: codex.fiveHour, week: codex.weekly) : nil
+                    let resets = (claude.deadlines + (codexQuota?.deadlines ?? [])).sorted()
+                    // Codex chỉ ghi lại hạn mức sau lượt trả lời. Cập nhật ngay khi qua mốc.
+                    TimelineView(.explicit([ctx.date] + resets.filter { $0 > ctx.date })) { tick in
+                        tower(now: max(ctx.date, tick.date), claude: claude, codexQuota: codexQuota)
+                    }
+                } else {
+                    // Notch thấp: bỏ hạn mức riêng từng model trước để bảng không bị đáy notch cắt mất.
+                    ViewThatFits(in: .vertical) {
+                        columns(s, now: ctx.date, scoped: true, tall: true)
+                        columns(s, now: ctx.date, scoped: false, tall: true)
+                        columns(s, now: ctx.date, scoped: false, tall: false)
+                    }
                 }
                 footer(s)
             }
         }
         .padding(embedded ? EdgeInsets(top: 4, leading: 22, bottom: 6, trailing: 22) : EdgeInsets(top: 10, leading: 12, bottom: 8, trailing: 12))
-        .frame(width: embedded ? nil : (showCodex ? 460 : 250))
+        .frame(width: embedded ? nil : (showCodex || Theme.isF1 ? 460 : 250))
         // Trong tab: khối nội dung nằm giữa theo chiều dọc, không để một khoảng trống lớn phía trên hàng tab.
         .frame(maxWidth: embedded ? .infinity : nil, maxHeight: embedded ? .infinity : nil, alignment: .center)
         .background { if !embedded { RoundedRectangle(cornerRadius: s.radius).fill(s.bg) } }
@@ -359,6 +372,31 @@ struct ClaudeUsagePanel: View {
         .shadow(color: .black.opacity(embedded ? 0 : 0.35), radius: 10, y: 4)
         .onAppear { api.retain(); codex.retain(); if tabBox.tab != .quota { stats.refresh() } }
         .onDisappear { api.release(); codex.release() }
+    }
+
+    private func tower(now: Date, claude: RacingQuota, codexQuota: RacingQuota?) -> some View {
+        let status = api.status == .loading ? L("Đang lấy…", "Loading…") :
+            api.statusText ?? usage.updatedAt.map { Self.age($0, now: now) } ?? L("Chưa có dữ liệu", "No data")
+        return VStack(spacing: 4) {
+            RacingResetClock(quotas: [claude, codexQuota].compactMap { $0 })
+            RacingQuotaRow(quota: claude, position: 1, show: extras.usageShow,
+                           detail: status, now: now, refresh: api.enabled ? { api.refreshNow() } : nil)
+                .help(api.enabled ? (api.statusText ?? usage.account?.email ?? status) :
+                    L("Bật tự lấy số liệu trong Cài đặt › Claude Code.", "Enable automatic fetching in Settings › Claude Code."))
+            if let codexQuota {
+                RacingQuotaRow(quota: codexQuota, position: 2, show: extras.usageShow,
+                               detail: codex.updatedAt.map { Self.age($0, now: now) } ?? L("Chưa có dữ liệu", "No data"), now: now)
+                    .help(codex.hasData ? (codex.plan ?? "Codex") : L("Gửi một tin nhắn trong Codex.", "Send one message in Codex."))
+            }
+            HStack(spacing: 10) {
+                Text(extras.usageShow.title).foregroundStyle(Racing.silver)
+                Spacer(minLength: 0)
+                ForEach(usage.scoped) { item in
+                    let pct = ClaudeUsage.fraction(item.limit, show: extras.usageShow)
+                    Text("\(item.name) \(Int((100 * pct).rounded()))%").foregroundStyle(ClaudeUsage.color(item.limit))
+                }
+            }.font(.ui(10)).lineLimit(1)
+        }.fixedSize(horizontal: false, vertical: true)
     }
 
     /// tall: ô dọc (vòng ở trên, chữ ở dưới, đủ chỗ cho chữ); false: ô ngang thấp hơn, dùng khi notch không đủ cao.
@@ -467,13 +505,20 @@ struct ClaudeUsagePanel: View {
         let sub: String = l.map { Self.until($0.resetsAt, now: now) } ?? (empty ?? "--")
         let size: CGFloat = tall ? 46 : 36
         let dial = ZStack {
-            // Nền vòng: màu trung tính của giao diện + chút màu mức dùng, đủ sáng để thấy vòng đầy là bao nhiêu.
-            Circle().stroke(s.track, lineWidth: 3)
-            if empty == nil { Circle().stroke(fill.opacity(0.22), lineWidth: 3) }
-            if l != nil {
-                Circle().trim(from: 0, to: max(0.005, frac))
-                    .stroke(fill, style: StrokeStyle(lineWidth: 3, lineCap: Theme.isPixel ? .butt : .round))
-                    .rotationEffect(.degrees(-90))
+            if Theme.isF1 {
+                RoundedRectangle(cornerRadius: 4).fill(Racing.graphite)
+                    .overlay(alignment: .bottom) {
+                        RacingMeter(value: frac, count: 8, tint: fill).frame(height: 4).padding(3)
+                    }
+            } else {
+                // Nền vòng: màu trung tính của giao diện + chút màu mức dùng, đủ sáng để thấy vòng đầy là bao nhiêu.
+                Circle().stroke(s.track, lineWidth: 3)
+                if empty == nil { Circle().stroke(fill.opacity(0.22), lineWidth: 3) }
+                if l != nil {
+                    Circle().trim(from: 0, to: max(0.005, frac))
+                        .stroke(fill, style: StrokeStyle(lineWidth: 3, lineCap: Theme.isPixel ? .butt : .round))
+                        .rotationEffect(.degrees(-90))
+                }
             }
             Text(pct).font(.ui(tall ? 12 : 11, weight: .semibold).monospacedDigit())
                 .foregroundStyle(l == nil ? s.secondary : s.text)

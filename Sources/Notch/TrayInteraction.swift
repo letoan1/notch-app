@@ -306,17 +306,20 @@ struct TrayFilterBar: View {
         } label: {
             HStack(spacing: 3) {
                 Text(filter.title)
-                Text("\(count)").opacity(0.6).monospacedDigit()
+                Text("\(count)").opacity(Theme.isF1 ? 0.9 : 0.6).monospacedDigit()
             }
             .font(cassette ? .hand(13) : .ui(10, weight: .semibold))
             .foregroundStyle(cassette ? (on ? CassettePalette.ink : CassettePalette.key.opacity(0.75))
                              : pixel ? (on ? .black : PixelPalette.border.opacity(0.8))
                              : Theme.isVanGogh ? (on ? VG.ink : VG.cream.opacity(0.75))
+                             : Theme.isF1 ? (on ? Racing.ink : .white.opacity(0.88))
                              : .white.opacity(on ? 0.95 : 0.5))
             .padding(.horizontal, 6)
             .frame(height: 16)
             .background {
-                if cassette {
+                if Theme.isF1 {
+                    RoundedRectangle(cornerRadius: 3).fill(on ? Racing.accent : Racing.graphite)
+                } else if cassette {
                     if on { RoundedRectangle(cornerRadius: 2).fill(CassettePalette.note).rotationEffect(.degrees(-1.5)) }
                 } else if pixel {
                     Rectangle().fill(on ? PixelPalette.pink : .clear)

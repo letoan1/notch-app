@@ -315,7 +315,7 @@ struct SleepTimerButton: View {
                     BeretIcon(symbol: symbol)
                         .background(timer.active ? Beret.sage : .clear, in: Circle())
                 } else {
-                    Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
+                    RacingSymbol(symbol: symbol, side: 15).font(.system(size: 11, weight: .semibold))
                 }
                 if timer.endsAt != nil, !timer.endOfTrack {
                     TimelineView(.periodic(from: timer.minuteAnchor, by: 60)) { ctx in

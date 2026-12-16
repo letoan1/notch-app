@@ -254,7 +254,7 @@ struct ClaudeDetailPanel: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.white.opacity(0.7))
                 .help(L("Về thẻ (Esc)", "Back to the card (Esc)"))
-                Image(systemName: request.kindSymbol).foregroundStyle(claude)
+                PermissionRequestGlyph(request: request).foregroundStyle(claude)
                 Text(request.kindTitle).foregroundStyle(.white).fixedSize()
                 Text(request.summary)
                     .font(.ui(10.5, design: .monospaced))

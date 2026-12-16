@@ -1,0 +1,83 @@
+Roost F1 · 2026
+
+Photographs © Liauzh (https://commons.wikimedia.org/wiki/User:Liauzh)
+2026 Chinese Grand Prix, via Wikimedia Commons.
+Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
+Wikimedia thumbnails. The layout crops photos and overlays driver information.
+Driver numbers and photo source links follow below.
+
+Driver portrait sources and licences are listed in Portraits/CREDITS.txt.
+
+Circuit coordinates · Tomislav Bacinger · MIT (F1-Circuits-LICENSE.txt)
+https://github.com/bacinger/f1-circuits
+The preview coordinates are projected and rotated to fit the player.
+2026 race order and venues · https://www.formula1.com/en/racing/2026
+
+Team and driver details · OpenF1 · 2026 Japanese Grand Prix
+https://api.openf1.org/v1/drivers?session_key=11253
+
+1 · Lando NORRIS · McLaren
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_McLaren_-_Lando_Norris_-_Qualifying.jpg
+
+3 · Max VERSTAPPEN · Red Bull Racing
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Red_Bull_-_Max_Verstappen_-_Qualifying.jpg
+
+5 · Gabriel BORTOLETO · Audi
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Audi_-_Gabriel_Bortoleto_-_Qualifying.jpg
+
+6 · Isack HADJAR · Red Bull Racing
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Red_Bull_-_Isack_Hadjar_-_FP1.jpg
+
+10 · Pierre GASLY · Alpine
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Alpine_-_Pierre_Gasly_-_Qualifying.jpg
+
+11 · Sergio PEREZ · Cadillac
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Cadillac_-_Sergio_Perez_-_FP1.jpg
+
+12 · Kimi ANTONELLI · Mercedes
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Mercedes_-_Kimi_Antonelli_-_Qualifying.jpg
+
+14 · Fernando ALONSO · Aston Martin
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Aston_Martin_-_Fernando_Alonso_-_Qualifying.jpg
+
+16 · Charles LECLERC · Ferrari
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Ferrari_-_Charles_Leclerc_-_Qualifying.jpg
+
+18 · Lance STROLL · Aston Martin
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Aston_Martin_-_Lance_Stroll_-_FP1.jpg
+
+23 · Alexander ALBON · Williams
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Williams_-_Alex_Albon_-_Qualifying.jpg
+
+27 · Nico HULKENBERG · Audi
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Audi_-_Nico_Hulkenberg_-_Qualifying.jpg
+
+30 · Liam LAWSON · Racing Bulls
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Racing_Bulls_-_Liam_Lawson_-_Qualifying.jpg
+
+31 · Esteban OCON · Haas F1 Team
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Haas_-_Esteban_Ocon_-_Qualifying.jpg
+
+41 · Arvid LINDBLAD · Racing Bulls
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Racing_Bulls_-_Arvid_Lindblad_-_Qualifying.jpg
+
+43 · Franco COLAPINTO · Alpine
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Alpine_-_Franco_Colapinto_-_Qualifying.jpg
+
+44 · Lewis HAMILTON · Ferrari
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Ferrari_-_Lewis_Hamilton_-_Qualifying.jpg
+
+55 · Carlos SAINZ · Williams
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Williams_-_Carlos_Sainz_-_FP1.jpg
+
+63 · George RUSSELL · Mercedes
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Mercedes_-_George_Russell_-_Qualifying.jpg
+
+77 · Valtteri BOTTAS · Cadillac
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Cadillac_-_Valtteri_Bottas_-_Qualifying.jpg
+
+81 · Oscar PIASTRI · McLaren
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_McLaren_-_Oscar_Piastri_-_Qualifying.jpg
+
+87 · Oliver BEARMAN · Haas F1 Team
+https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Haas_-_Oliver_Bearman_-_Qualifying.jpg

@@ -18,6 +18,22 @@ final class FocusTimer: ObservableObject {
         var symbol: String { self == .focus ? "timer" : "leaf.fill" }
     }
 
+    enum Compound: String, Codable, CaseIterable {
+        case soft = "Soft", medium = "Medium", hard = "Hard"
+
+        var minutes: Int {
+            switch self {
+            case .soft: return 15
+            case .medium: return 30
+            case .hard: return 60
+            }
+        }
+
+        func life(remaining: TimeInterval) -> Double {
+            min(1, max(0, remaining / Double(minutes * 60)))
+        }
+    }
+
     enum Session: Codable, Equatable {
         case running(Phase, until: Date)
         case paused(Phase, remaining: TimeInterval)
@@ -42,30 +58,96 @@ final class FocusTimer: ObservableObject {
             }
         }
 
+        func countdown(at now: Date) -> String {
+            let seconds = Int(ceil(remaining(at: now)))
+            return String(format: "%d:%02d", seconds / 60, seconds % 60)
+        }
+
         var statusText: String {
-            let seconds = Int(ceil(remaining(at: Date())))
-            let time = String(format: "%d:%02d", seconds / 60, seconds % 60)
+            let time = countdown(at: Date())
             if isPaused { return L("\(phase.title) đã tạm dừng (\(time))", "\(phase.title) paused (\(time))") }
             return L("\(phase.title) còn \(time)", "\(phase.title) (\(time) left)")
         }
     }
 
-    private static let storageKey = "focus.session.v1"
-    private var alarm: Timer?
+    struct Strategy: Codable, Equatable {
+        static let capacity = 6
+        let stints: [Compound]
+        var index = 0
 
-    @Published private(set) var session: Session? {
-        didSet {
-            if let session, let data = try? JSONEncoder().encode(session) {
-                UserDefaults.standard.set(data, forKey: Self.storageKey)
-            } else {
-                UserDefaults.standard.removeObject(forKey: Self.storageKey)
+        var duration: Int {
+            stints.reduce(0) { $0 + $1.minutes } + max(0, stints.count - 1) * FocusTimer.breakMinutes
+        }
+
+        var valid: Bool { stints.count <= Self.capacity && stints.indices.contains(index) }
+
+        mutating func advance(after phase: Phase) -> (Phase, Int)? {
+            guard valid else { return nil }
+            if phase == .focus {
+                guard index + 1 < stints.count else { return nil }
+                return (.rest, FocusTimer.breakMinutes)
             }
+            guard index + 1 < stints.count else { return nil }
+            index += 1
+            return (.focus, stints[index].minutes)
         }
     }
 
-    private init() {
-        if let data = UserDefaults.standard.data(forKey: Self.storageKey) {
-            session = try? JSONDecoder().decode(Session.self, from: data)
+    struct Stint: Codable {
+        let compound: Compound
+        let end: Date
+    }
+
+    private struct TyreSession: Codable {
+        let session: Session
+        let compound: Compound?
+        var strategy: Strategy?
+    }
+
+    private static let historyKey = "f1.focus.history"
+    private static let storageKey = "focus.session.v1"
+    nonisolated static let breakMinutes = 5
+    private let defaults: UserDefaults
+    private var alarm: Timer?
+    private(set) var compound: Compound?
+    private(set) var strategy: Strategy?
+    private(set) var startedAt: Date?
+    private var history: [Stint] = []
+
+    func stints(on date: Date) -> [Stint] {
+        history.filter { Calendar.current.isDate($0.end, inSameDayAs: date) }
+    }
+
+    @Published private(set) var session: Session? {
+        didSet {
+            guard let session else {
+                defaults.removeObject(forKey: Self.storageKey)
+                return
+            }
+            let encoder = JSONEncoder()
+            let data = if compound != nil || strategy != nil {
+                try? encoder.encode(TyreSession(session: session, compound: compound, strategy: strategy))
+            } else {
+                try? encoder.encode(session)
+            }
+            if let data { defaults.set(data, forKey: Self.storageKey) }
+        }
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        if let data = defaults.data(forKey: Self.historyKey) {
+            history = (try? JSONDecoder().decode([Stint].self, from: data)) ?? []
+        }
+        if let data = defaults.data(forKey: Self.storageKey) {
+            let decoder = JSONDecoder()
+            if let stored = try? decoder.decode(TyreSession.self, from: data) {
+                if let plan = stored.strategy, plan.valid { strategy = plan }
+                compound = stored.compound
+                session = stored.session
+            } else {
+                session = try? decoder.decode(Session.self, from: data)
+            }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.scheduleAlarm() }
@@ -76,7 +158,26 @@ final class FocusTimer: ObservableObject {
     func restoreAlarm() { scheduleAlarm() }
 
     func begin(_ phase: Phase, minutes: Int) {
+        begin(phase, minutes: minutes, compound: nil)
+    }
+
+    func begin(_ compound: Compound) {
+        begin(.focus, minutes: compound.minutes, compound: compound)
+    }
+
+    func beginStrategy(_ stints: [Compound]) {
+        let plan = Strategy(stints: stints)
+        guard session == nil, plan.valid, let first = stints.first else { return }
+        strategy = plan
+        begin(first)
+    }
+
+    func beginBreak() { begin(.rest, minutes: Self.breakMinutes) }
+
+    private func begin(_ phase: Phase, minutes: Int, compound: Compound?) {
         guard session == nil else { return }
+        startedAt = Date()
+        self.compound = compound
         session = .running(phase, until: Date().addingTimeInterval(TimeInterval(minutes * 60)))
         scheduleAlarm()
     }
@@ -96,6 +197,9 @@ final class FocusTimer: ObservableObject {
     }
 
     func cancel() {
+        compound = nil
+        strategy = nil
+        startedAt = nil
         session = nil
         scheduleAlarm()
     }
@@ -113,23 +217,71 @@ final class FocusTimer: ObservableObject {
     }
 
     private func finish(_ phase: Phase) {
+        guard case let .running(_, until) = session else { return }
+        if let compound, phase == .focus {
+            history = stints(on: until)
+            history.append(Stint(compound: compound, end: until))
+            defaults.set(try? JSONEncoder().encode(history), forKey: Self.historyKey)
+        }
+        if var plan = strategy {
+            if let (next, minutes) = plan.advance(after: phase) {
+                strategy = plan
+                compound = next == .focus ? plan.stints[plan.index] : nil
+                startedAt = until
+                let deadline = until.addingTimeInterval(Double(minutes * 60))
+                session = .running(next, until: deadline)
+                if deadline > Date() {
+                    let pit = next == .rest
+                    let title = pit ? L("Nghỉ 5 phút", "5-minute break") : L("Đang tập trung", "Focusing")
+                    let tyre = plan.stints[plan.index + (pit ? 1 : 0)]
+                    AlertCenter.shared.post(NotchAlert(
+                        kind: .focusEnded, title: title, highlight: nil,
+                        subtitle: L("\(tyre.rawValue), \(tyre.minutes) phút", "\(tyre.rawValue), \(tyre.minutes) min"),
+                        icon: .symbol(pit ? "tray.full" : "timer"), tone: .green, priority: 2, duration: 4,
+                        action: .none, pitTyre: pit ? tyre : nil, nextStint: !pit))
+                }
+                // Giữ mốc tuyệt đối, bỏ qua thông báo cũ nếu Mac vừa thức dậy.
+                scheduleAlarm()
+                return
+            }
+            cancel()
+            let count = plan.stints.count, minutes = plan.duration
+            AlertCenter.shared.post(NotchAlert(
+                kind: .focusEnded, title: L("Đã hoàn thành chiến thuật", "Strategy complete"), highlight: nil,
+                subtitle: L("\(count) phiên, \(minutes) phút cả nghỉ", "\(count) stints, \(minutes) min including breaks"),
+                icon: .symbol("flag.checkered"), tone: .green, priority: 2, duration: 6, action: .none))
+            return
+        }
         cancel()
+        let focusCompleted = phase == .focus
+        let pitStop = focusCompleted && Theme.isF1
         AlertCenter.shared.post(NotchAlert(
             kind: .focusEnded,
-            title: phase == .focus ? L("Hết giờ tập trung", "Focus session complete") : L("Hết giờ nghỉ", "Break complete"),
+            title: focusCompleted ? L("Hết giờ tập trung", "Focus session complete") : L("Hết giờ nghỉ", "Break complete"),
             highlight: nil,
-            subtitle: phase == .focus ? L("Đến lúc nghỉ một chút.", "Time for a short break.") : L("Sẵn sàng tập trung tiếp?", "Ready to get back to it?"),
-            icon: .symbol(phase.symbol), tone: .green, priority: 2, duration: 6, action: .none,
-            button: phase == .focus ? L("Nghỉ 5 phút", "Take a 5-minute break") : nil,
-            buttonAction: phase == .focus ? .startFocusBreak : .none))
+            subtitle: pitStop ? L("Nghỉ 5 phút", "5-minute break") :
+                focusCompleted ? L("Đến lúc nghỉ một chút.", "Time for a short break.") : L("Sẵn sàng tập trung tiếp?", "Ready to get back to it?"),
+            icon: .symbol(pitStop ? "tray.full" : phase.symbol), tone: .green, priority: 2, duration: 6, action: .none,
+            button: focusCompleted ? (pitStop ? L("Vào pit", "Box now") : L("Nghỉ 5 phút", "Take a 5-minute break")) : nil,
+            buttonAction: focusCompleted ? .startFocusBreak : .none))
     }
 }
 
 @MainActor
 enum FocusTimerMenu {
-    static func pop() { RoostMenu.shared.show(items(), key: "focusTimer") }
+    static func pop() {
+        if Theme.isF1 {
+            RoostMenu.shared.show(key: "focusTimer", anchor: nil) { close, resized in
+                RacingFocusPanel(timer: .shared, close: close)
+                    .padding(RoostMenuView.margin)
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { resized($0) }
+            }
+        } else {
+            RoostMenu.shared.show(items(), key: "focusTimer")
+        }
+    }
 
-    static func items() -> [RoostMenuItem] {
+    private static func items() -> [RoostMenuItem] {
         let timer = FocusTimer.shared
         if let session = timer.session {
             let toggle: RoostMenuItem = session.isPaused
@@ -148,7 +300,7 @@ enum FocusTimerMenu {
             }),
             .separator,
             .item(L("Nghỉ 5 phút", "Take a 5-minute break"), symbol: FocusTimer.Phase.rest.symbol) {
-                timer.begin(.rest, minutes: 5)
+                timer.beginBreak()
             },
         ]
     }
@@ -167,6 +319,7 @@ struct FocusTimerGlyph: View {
 
     static func color(_ session: FocusTimer.Session) -> Color {
         if session.isPaused { return HeaderPalette.current.secondary }
+        if Theme.isF1 && session.phase == .focus { return Racing.accent }
         if Theme.isVanGogh { return VG.yellow }
         if Theme.isCassette { return CassettePalette.ink }
         return session.phase == .focus ? AlertCard.color(.blue) : AlertCard.color(.green)
@@ -191,7 +344,7 @@ struct FocusTimerWing: View {
     private func countdown(now: Date) -> some View {
         let minutes = Int(ceil(session.remaining(at: now) / 60))
         return HStack(spacing: 4) {
-            Image(systemName: session.symbol).font(.system(size: 10, weight: .semibold))
+            RacingSymbol(symbol: session.symbol, side: 13).font(.system(size: 10, weight: .semibold))
             Text(L("\(minutes)p", "\(minutes)m"))
                 .font(.ui(11, weight: .semibold).monospacedDigit())
                 .lineLimit(1)

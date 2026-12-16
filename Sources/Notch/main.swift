@@ -76,6 +76,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 // Dữ liệu bản cũ "Notch" → Roost, trước khi bất kỳ thứ gì đọc UserDefaults / Application Support
 // (kể cả màn chào: cờ "onboarded" phải có trước).
 // Roost --karaoke-selftest <file nhạc> <thư mục ra>: tự kiểm âm thanh karaoke rồi thoát (không mở giao diện).
+#if DEBUG
+if CommandLine.arguments.contains("--racing-selftest") {
+    MainActor.assumeIsolated { RacingSelfTest.run() }
+    exit(0)
+}
+#endif
 KaraokeSelfTest.runIfRequested()
 KaraokeSelfTest.runTapTestIfRequested()
 

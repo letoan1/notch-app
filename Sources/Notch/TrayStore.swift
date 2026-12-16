@@ -163,12 +163,12 @@ final class TrayStore: ObservableObject {
         save()
     }
 
-    /// File đang chạy hiệu ứng gỡ (giao diện Pixel / Cassette / Van Gogh): vẫn còn trong `files`
+    /// File đang chạy hiệu ứng gỡ vẫn còn trong `files`
     /// cho tới khi hiệu ứng chạy xong, rồi mới gỡ thật.
     @Published private(set) var removing: Set<URL> = []
 
     static let removalDuration: TimeInterval = 0.42
-    private static var animatesRemoval: Bool { Theme.isPixel || Theme.isCassette || Theme.isVanGogh }
+    private static var animatesRemoval: Bool { Theme.isPixel || Theme.isCassette || Theme.isVanGogh || Theme.isF1 }
 
     private struct RemovedItem {
         let index: Int

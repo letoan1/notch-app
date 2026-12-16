@@ -4,17 +4,36 @@ import SwiftUI
 /// Chỉ đo khi view đang hiện: `onAppear` giữ, `onDisappear` thả `SystemStats`.
 struct SystemPanel: View {
     @ObservedObject var stats = SystemStats.shared
+    private var highlighted = State<TelemetryCar.Part?>(initialValue: nil)
 
     var body: some View {
         let s = stats.snapshot
         let p = SystemPalette.current
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                cpu(s, p); divider(p, vertical: true); memory(s, p); divider(p, vertical: true); battery(s, p)
-            }
-            divider(p, vertical: false)
-            HStack(spacing: 0) {
-                network(s, p); divider(p, vertical: true); disk(s, p); divider(p, vertical: true); thermal(s, p)
+        Group {
+            if Theme.isF1 {
+                HStack(spacing: 0) {
+                    VStack(spacing: 3) {
+                        cpu(s, p).modifier(TelemetryHover(part: .cpu, highlighted: highlighted.projectedValue))
+                        memory(s, p).modifier(TelemetryHover(part: .memory, highlighted: highlighted.projectedValue))
+                        disk(s, p).modifier(TelemetryHover(part: .disk, highlighted: highlighted.projectedValue))
+                    }
+                    TelemetryCar(snapshot: s, highlighted: highlighted.wrappedValue).frame(width: 144)
+                    VStack(spacing: 3) {
+                        battery(s, p).modifier(TelemetryHover(part: .battery, highlighted: highlighted.projectedValue))
+                        network(s, p).modifier(TelemetryHover(part: .network, highlighted: highlighted.projectedValue))
+                        thermal(s, p).modifier(TelemetryHover(part: .thermal, highlighted: highlighted.projectedValue))
+                    }
+                }
+            } else {
+                VStack(spacing: 0) {
+                    HStack(spacing: 0) {
+                        cpu(s, p); divider(p, vertical: true); memory(s, p); divider(p, vertical: true); battery(s, p)
+                    }
+                    divider(p, vertical: false)
+                    HStack(spacing: 0) {
+                        network(s, p); divider(p, vertical: true); disk(s, p); divider(p, vertical: true); thermal(s, p)
+                    }
+                }
             }
         }
         .padding(.horizontal, 12)
@@ -105,6 +124,20 @@ struct SystemPanel: View {
     }
 }
 
+private struct TelemetryHover: ViewModifier {
+    let part: TelemetryCar.Part
+    @Binding var highlighted: TelemetryCar.Part?
+
+    func body(content: Content) -> some View {
+        content.contentShape(Rectangle())
+            .background(RoundedRectangle(cornerRadius: 5).fill(.white.opacity(highlighted == part ? 0.09 : 0)))
+            .onHover { inside in
+                if inside { highlighted = part }
+                else if highlighted == part { highlighted = nil }
+            }
+    }
+}
+
 /// Màu chữ / vạch nền theo giao diện; màu từng chỉ số giữ chung để dễ nhận.
 struct SystemPalette {
     let text: Color, secondary: Color, track: Color, divider: Color
@@ -119,6 +152,8 @@ struct SystemPalette {
                          track: CassettePalette.label.opacity(0.15), divider: CassettePalette.shellEdge)
         case .vangogh:
             return .init(text: VG.cream, secondary: VG.muted, track: VG.cream.opacity(0.18), divider: VG.muted.opacity(0.3))
+        case .f1:
+            return .init(text: .white, secondary: Racing.silver, track: Racing.silver.opacity(0.22), divider: Racing.silver.opacity(0.16))
         case .standard, .beret:
             return .init(text: .white, secondary: .white.opacity(0.5), track: .white.opacity(0.14), divider: .white.opacity(0.08))
         }
@@ -146,29 +181,44 @@ private struct StatTile: View {
     var textValue = false
 
     var body: some View {
-        HStack(spacing: 9) {
-            TickRing(fraction: fraction, color: color, track: palette.track)
-                .overlay { Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).foregroundStyle(color) }
-                .frame(width: 40, height: 40)
-                // Chỉ vòng vạch có animation: chữ số đổi ngay, không mờ chồng số cũ.
-                .animation(.easeOut(duration: 0.4), value: fraction)
+        if Theme.isF1 {
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.ui(10.5, weight: .semibold)).foregroundStyle(palette.secondary)
-                HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    Text(value).font(.ui(textValue ? 15 : 19, weight: .bold).monospacedDigit())
-                        .foregroundStyle(palette.text)
-                    if let unit { Text(unit).font(.ui(10, weight: .semibold)).foregroundStyle(palette.secondary) }
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    RacingLabel(text: title, color: color)
+                    Spacer(minLength: 1)
+                    Text(value + (unit ?? ""))
+                        .font(.ui(textValue ? 12 : 16, weight: .heavy).monospacedDigit())
+                        .foregroundStyle(.white)
+                }.lineLimit(1).minimumScaleFactor(0.65)
+                RacingMeter(value: fraction, count: 24, tint: color).frame(height: 4)
+                Text(detail).font(.system(size: 10).monospacedDigit())
+                    .foregroundStyle(Racing.silver).lineLimit(1).minimumScaleFactor(0.75)
+            }.padding(.horizontal, 10).frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            HStack(spacing: 9) {
+                TickRing(fraction: fraction, color: color, track: palette.track)
+                    .overlay { Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).foregroundStyle(color) }
+                    .frame(width: 40, height: 40)
+                    // Chỉ vòng vạch có animation: chữ số đổi ngay, không mờ chồng số cũ.
+                    .animation(.easeOut(duration: 0.4), value: fraction)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.ui(10.5, weight: .semibold)).foregroundStyle(palette.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text(value).font(.ui(textValue ? 15 : 19, weight: .bold).monospacedDigit())
+                            .foregroundStyle(palette.text)
+                        if let unit { Text(unit).font(.ui(10, weight: .semibold)).foregroundStyle(palette.secondary) }
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    Text(detail).font(.ui(10).monospacedDigit()).foregroundStyle(palette.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                Text(detail).font(.ui(10).monospacedDigit()).foregroundStyle(palette.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity)
     }
 }
 

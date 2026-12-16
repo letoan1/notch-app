@@ -12,16 +12,42 @@ struct TrayView: View {
     }
 
     var body: some View {
-        HStack(spacing: 16) {
+        let showUndo = Theme.isF1 && tray.canUndoRemoval
+        VStack(alignment: .trailing, spacing: 4) {
+            contents
+            if showUndo {
+                PitLaneUndoButton(action: tray.undoRemoval)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 20)
+        .padding(.top, 6)
+        .padding(.bottom, showUndo ? 8 : 16)
+        .onAppear { tray.prune() }
+        .animation(.easeOut(duration: 0.15), value: targeted)
+    }
+
+    private var contents: some View {
+        HStack(spacing: Theme.isF1 ? 12 : 16) {
             if !tray.files.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
                     TrayFilterBar(tray: tray)
                     TrayFileScrollView {
-                        HStack(spacing: 14) {
-                            ForEach(tray.visibleFiles, id: \.self) { url in
+                        HStack(spacing: Theme.isF1 ? 10 : 14) {
+                            ForEach(Array(tray.visibleFiles.enumerated()), id: \.element) { index, url in
                                 TrayTile(url: url, tray: tray, selected: tray.selection.contains(url),
                                          remove: { tray.remove(url) })
-                                    .transition(.scale(scale: 0.3).combined(with: .opacity))
+                                    .overlay(alignment: .topLeading) {
+                                        if Theme.isF1 {
+                                            Text("P\(index + 1)").font(.ui(10, weight: .heavy))
+                                                .padding(.horizontal, 4).padding(.vertical, 2)
+                                                .foregroundStyle(Racing.ink)
+                                                .background(Racing.accent, in: RoundedRectangle(cornerRadius: 3))
+                                                .allowsHitTesting(false)
+                                        }
+                                    }
+                                    .modifier(TrayRemovalEffect(tray: tray, url: url))
+                                    .transition(Theme.isF1 ? .identity : .scale(scale: 0.3).combined(with: .opacity))
                             }
                         }
                         .padding(.horizontal, 2)
@@ -31,18 +57,34 @@ struct TrayView: View {
                 // Bấm chỗ trống: bỏ chọn.
                 .background(Color.black.opacity(0.001).onTapGesture { tray.selection = [] })
             }
-            // Có file thì ô thả thu gọn, chỉ nở ra khi đang kéo file vào notch.
-            DropZone(targeted: targeted, wide: tray.files.isEmpty)
-                .frame(width: tray.files.isEmpty ? nil : targeted ? 150 : 76)
+            // Ô Pit Lane giữ nguyên bề rộng khi kéo tệp.
+            Group {
+                if Theme.isF1 { PitBox(targeted: targeted, wide: tray.files.isEmpty) }
+                else { DropZone(targeted: targeted, wide: tray.files.isEmpty) }
+            }
+                .frame(width: tray.files.isEmpty ? nil : Theme.isF1 ? PitBox.compactWidth : targeted ? 150 : 76)
                 .help(L("Thả file vào khay", "Drop files into the tray"))
-                .trayDropMenu(tray: tray)
+                .trayDropMenu(tray: tray, overlaysUndo: !Theme.isF1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, 20)
-        .padding(.top, 6)
-        .padding(.bottom, 16)
-        .onAppear { tray.prune() }
-        .animation(.easeOut(duration: 0.15), value: targeted)
+    }
+}
+
+struct PitLaneUndoButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(L("Hoàn tác", "Undo"), systemImage: "arrow.uturn.backward")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Racing.ink)
+                .padding(.horizontal, 10)
+                .frame(height: 20)
+                .background(PitPlate(rake: 3).fill(Racing.accent))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(L("Khôi phục lần gỡ khỏi khay vừa rồi", "Restore the last removal from the tray"))
     }
 }
 
@@ -102,30 +144,26 @@ private struct TrayTile: View {
     let selected: Bool
     let remove: () -> Void
     private var hover = State(initialValue: false)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var arrival: State<CGFloat>
 
     init(url: URL, tray: TrayStore, selected: Bool, remove: @escaping () -> Void) {
         self.url = url
         self.tray = tray
         self.selected = selected
         self.remove = remove
+        arrival = State(initialValue: Theme.isF1 && tray.fresh.contains(url) ? 0 : 1)
     }
 
     var body: some View {
         VStack(spacing: 8) {
-            if FileThumbnails.isVisual(url) {
-                ThumbnailImage(url: url, size: CGSize(width: 72, height: 55)) { DocGlyph(url: url) }
-                    .frame(width: 72, height: 55)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : 6))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : 6)
-                        .strokeBorder(Theme.isPixel ? PixelPalette.border : .white.opacity(0.25), lineWidth: Theme.isPixel ? 2 : 1))
-                    .background(Rectangle().fill(Theme.isPixel ? PixelPalette.shadow : .clear).offset(x: 3, y: 3))
-                    .shadow(color: .black.opacity(Theme.isPixel ? 0 : 0.4), radius: 6, y: 3)
-            } else {
-                DocGlyph(url: url)
-            }
+            fileGlyph
+                .rotationEffect(.degrees(75 * Double(1 - arrival.wrappedValue)))
+                .offset(x: 22 * (1 - arrival.wrappedValue))
+                .opacity(Double(arrival.wrappedValue))
             Text(url.lastPathComponent.precomposedStringWithCanonicalMapping)  // tên file macOS ở dạng NFD → NFC để font hiện đủ dấu
-                .font(.ui(11))
-                .foregroundStyle(.white.opacity(0.8))
+                .font(.ui(11, weight: Theme.isF1 ? .medium : .regular))
+                .foregroundStyle(.white.opacity(Theme.isF1 ? 1 : 0.8))
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(width: 80)
@@ -133,7 +171,15 @@ private struct TrayTile: View {
         .padding(.vertical, 6)
         .padding(.horizontal, 2)
         .background(RoundedRectangle(cornerRadius: 10).fill(.white.opacity(hover.wrappedValue ? 0.08 : 0)))
-        .background(TraySelectionMark(selected: selected))
+        .background {
+            if Theme.isF1 {
+                RoundedRectangle(cornerRadius: 6).fill(
+                    LinearGradient(colors: [.black.opacity(0.12), .black.opacity(0.12), .black.opacity(0.84)],
+                                   startPoint: .top, endPoint: .bottom))
+            }
+        }
+        .overlay { if Theme.isF1 && selected { RoundedRectangle(cornerRadius: 6).strokeBorder(Racing.accent, lineWidth: 2) } }
+        .background { if !Theme.isF1 { TraySelectionMark(selected: selected) } }
         // Click / ⌘-click / double-click / kéo nhiều file (AppKit); nằm dưới nút ✕.
         .overlay(TrayItemInteraction(url: url, tray: tray))
         .overlay(alignment: .topTrailing) {
@@ -150,6 +196,27 @@ private struct TrayTile: View {
         .contentShape(Rectangle())
         .onHover { hover.wrappedValue = $0 }
         .fileMenu(url: url, remove: remove, quickLook: { TrayQuickLook.shared.show(tray.targets(for: url)) })
+        .onAppear {
+            guard Theme.isF1 && tray.takeFresh(url) else {
+                arrival.wrappedValue = 1
+                return
+            }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.33)) { arrival.wrappedValue = 1 }
+        }
+    }
+
+    @ViewBuilder private var fileGlyph: some View {
+        if FileThumbnails.isVisual(url) {
+            ThumbnailImage(url: url, size: CGSize(width: 72, height: 55)) { DocGlyph(url: url) }
+                .frame(width: 72, height: 55)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : 6))
+                .overlay(RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : 6)
+                    .strokeBorder(Theme.isPixel ? PixelPalette.border : .white.opacity(0.25), lineWidth: Theme.isPixel ? 2 : 1))
+                .background(Rectangle().fill(Theme.isPixel ? PixelPalette.shadow : .clear).offset(x: 3, y: 3))
+                .shadow(color: .black.opacity(Theme.isPixel ? 0 : 0.4), radius: 6, y: 3)
+        } else {
+            DocGlyph(url: url)
+        }
     }
 }
 
@@ -158,16 +225,20 @@ private struct DocGlyph: View {
     let url: URL
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            DocShape().fill(color)
-            DocFold().fill(.white.opacity(0.45))
-            Text(label)
-                .font(.ui(9, weight: .heavy))
-                .foregroundStyle(.white)
-                .padding(.bottom, 8)
+        if Theme.isF1 {
+            RacingTyre(label: label, color: color)
+        } else {
+            ZStack(alignment: .bottom) {
+                DocShape().fill(color)
+                DocFold().fill(.white.opacity(0.45))
+                Text(label)
+                    .font(.ui(9, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .padding(.bottom, 8)
+            }
+            .frame(width: 40, height: 55)
+            .shadow(color: color.opacity(Theme.isPixel ? 0 : 0.35), radius: Theme.isPixel ? 0 : 8, y: 3)
         }
-        .frame(width: 40, height: 55)
-        .shadow(color: color.opacity(Theme.isPixel ? 0 : 0.35), radius: Theme.isPixel ? 0 : 8, y: 3)
     }
 
     private var label: String {
@@ -252,7 +323,7 @@ extension View {
     }
 
     /// Menu chuột phải của ô thả: AirDrop tất cả, xoá hết khay.
-    func trayDropMenu(tray: TrayStore) -> some View {
+    func trayDropMenu(tray: TrayStore, overlaysUndo: Bool = true) -> some View {
         overlay {
             if !tray.files.isEmpty {
                 RightClickCatcher { _ in
@@ -268,7 +339,7 @@ extension View {
             }
         }
         .overlay(alignment: .bottom) {
-            if tray.canUndoRemoval {
+            if overlaysUndo && tray.canUndoRemoval {
                 Button(L("Hoàn tác", "Undo"), action: tray.undoRemoval)
                     .font(.ui(11, weight: .semibold))
                     .buttonStyle(.borderedProminent)
@@ -366,6 +437,10 @@ struct TrayRemovalEffect: ViewModifier {
                 content.modifier(TapeEject(amount: p))
             } else if Theme.isVanGogh {
                 content.modifier(PaintSmear(amount: p))
+            } else if Theme.isF1 {
+                content.rotationEffect(.degrees(95 * Double(p)))
+                    .offset(x: 108 * p)
+                    .opacity(1 - Double(p))
             } else {
                 content
             }

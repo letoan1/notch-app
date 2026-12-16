@@ -250,7 +250,7 @@ struct NotchOrb: View {
     var body: some View {
         let p = HeaderPalette.current
         let size = NotchLayoutStore.orbSize
-        let shape = RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : size / 2, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : Theme.isF1 ? 8 : size / 2, style: .continuous)
         Button(action: tap) {
             content(p)
                 .frame(width: size, height: size)
@@ -471,7 +471,7 @@ struct NotchLayoutEditor: View {
     }
 
     @ViewBuilder private func layoutIcon(_ symbol: String) -> some View {
-        if Theme.isBeret { BeretIcon(symbol: symbol) }
+        if Theme.isF1 || Theme.isBeret { ThemedIcon(symbol: symbol) }
         else { AppSymbol(name: symbol) }
     }
 

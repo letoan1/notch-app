@@ -203,6 +203,7 @@ final class NowPlaying: ObservableObject {
     @Published private(set) var accent: Color = SettingsStore.shared.fixedAccent ?? .white
     private var artworkAccent: Color = .white
     private var accentSink: AnyCancellable?
+    private(set) lazy var racingCircuit = RacingCircuitSelection()
 
     init() {
         accentSink = SettingsStore.shared.objectWillChange.sink { [weak self] _ in
@@ -570,7 +571,10 @@ final class NowPlaying: ObservableObject {
         case let (a?, b?): unchanged = a.sameMoment(as: b)
         default: unchanged = false
         }
-        if !unchanged { track = next }
+        if !unchanged {
+            if Theme.isF1 { racingCircuit.observe(next) }
+            track = next
+        }
         refreshModes()
     }
 

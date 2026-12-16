@@ -60,7 +60,7 @@ final class AlertSettings: ObservableObject {
 
 /// Thẻ thông báo: notch thả xuống thành một thẻ rộng có icon, tiêu đề đậm và 1-2 dòng mô tả.
 struct NotchAlert: Equatable, Identifiable {
-    enum Kind: String { case lowBattery, batteryFull, networkLost, networkBack, awakeEnding, awakeOff, focusEnded, device, keyboardLock, permissionLost, automationDenied, moneyReceived, push, team, lookup, prBase, claudeHook }
+    enum Kind: String { case lowBattery, batteryFull, engineOn, networkLost, networkBack, awakeEnding, awakeOff, focusEnded, device, keyboardLock, permissionLost, automationDenied, moneyReceived, push, team, lookup, prBase, claudeHook }
     enum Tone { case red, green, yellow, blue, neutral }
     enum Icon: Equatable {
         case battery(Double)
@@ -87,6 +87,9 @@ struct NotchAlert: Equatable, Identifiable {
     var pushID: String? = nil
     /// Thanh tiến độ 0...1 dưới mô tả (nil = không có).
     var progress: Double? = nil
+    var liveEnded = false
+    var pitTyre: FocusTimer.Compound? = nil
+    var nextStint = false
     /// Nút phụ ở mép phải thẻ (ví dụ "Đổi sang main"); bấm vào nút chạy `buttonAction` thay cho `action`.
     var button: String? = nil
     var buttonAction: Action = .none
@@ -163,7 +166,7 @@ final class AlertCenter {
         case .extendAwake:
             KeepAwake.shared.extend(minutes: 15)
         case .startFocusBreak:
-            FocusTimer.shared.begin(.rest, minutes: 5)
+            FocusTimer.shared.beginBreak()
         case .unlockKeyboard:
             KeyboardCleaner.shared.unlock()
         case .grantPermission:
@@ -270,6 +273,11 @@ struct AlertCard: View {
             LookupCardBody(notchHeight: notchHeight, ink: ink, titleFont: titleFont, bodyFont: subtitleFont)
         } else {
             standardBody
+                .overlay(alignment: .bottom) {
+                    if Theme.isF1, RaceControlFlag.forAlert(alert) == .finish {
+                        RacingSweep(finish: true).frame(height: 6).padding(.horizontal, 24)
+                    }
+                }
         }
     }
 
@@ -278,7 +286,7 @@ struct AlertCard: View {
         HStack(spacing: 0) {
             Group {
                 if case let .symbol(name) = alert.icon {
-                    Image(systemName: name).font(.system(size: 24, weight: .regular)).foregroundStyle(ink)
+                    RacingSymbol(symbol: name, side: 25).font(.system(size: 24, weight: .regular)).foregroundStyle(ink)
                 }
             }
             .frame(width: 36, height: 36)
@@ -306,10 +314,15 @@ struct AlertCard: View {
     private var standardBody: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                AlertIcon(icon: alert.icon, tone: alert.tone)
-                    .frame(width: 40, height: 40)
+                if Theme.isF1, let tyre = alert.pitTyre {
+                    RacingTyreChange(compound: tyre)
+                } else {
+                    AlertIcon(icon: alert.icon, tone: alert.tone,
+                              flag: Theme.isF1 ? RaceControlFlag.forAlert(alert) : nil)
+                        .frame(width: 40, height: 40)
+                }
                 VStack(alignment: .leading, spacing: 3) {
-                    (Text(alert.title) + Text(alert.highlight.map { " " + $0 } ?? "").foregroundColor(Self.color(alert.tone)))
+                    (Text(Theme.isF1 && alert.liveEnded && alert.tone == .green ? L("Về đích  /  ", "Chequered flag  /  ") + alert.title : alert.title) + Text(alert.highlight.map { " " + $0 } ?? "").foregroundColor(Self.color(alert.tone)))
                         .font(titleFont)
                         .foregroundStyle(ink)
                         .lineLimit(1)
@@ -361,7 +374,7 @@ struct AlertCard: View {
         case .cassette: return CassettePalette.label
         case .pixel: return PixelPalette.border
         case .vangogh: return VG.cream
-        case .standard, .beret: return .white
+        case .standard, .beret, .f1: return .white
         }
     }
     private var titleFont: Font {
@@ -376,7 +389,7 @@ struct AlertCard: View {
         case .cassette: return .typewriter(11)
         case .pixel: return .ui(10)
         case .vangogh: return .ui(12).italic()
-        case .standard, .beret: return .ui(12)
+        case .standard, .beret, .f1: return .ui(12)
         }
     }
 
@@ -444,11 +457,17 @@ private struct DeviceBatteryRing: View {
 private struct AlertIcon: View {
     let icon: NotchAlert.Icon
     let tone: NotchAlert.Tone
+    let flag: RaceControlFlag?
 
     var body: some View {
         let color = AlertCard.color(tone)
         ZStack {
-            if Theme.isPixel {
+            if let flag {
+                RoundedRectangle(cornerRadius: 6).fill(flag.color.opacity(0.15))
+            } else if Theme.isF1 {
+                RoundedRectangle(cornerRadius: 5).fill(Racing.graphite)
+                    .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 3) }
+            } else if Theme.isPixel {
                 Rectangle().fill(color.opacity(0.18))
                 Rectangle().strokeBorder(color.opacity(0.8), lineWidth: 2)
             } else if Theme.isCassette {
@@ -457,13 +476,17 @@ private struct AlertIcon: View {
             } else {
                 Circle().fill(color.opacity(0.16))
             }
-            switch icon {
-            case let .battery(level):
-                AlertBatteryGlyph(level: level, color: color).frame(width: 26, height: 13)
-            case let .symbol(name):
-                Image(systemName: name)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(color)
+            if let flag {
+                RaceControlGlyph(flag: flag, side: 28)
+            } else {
+                switch icon {
+                case let .battery(level):
+                    AlertBatteryGlyph(level: level, color: color).frame(width: 26, height: 13)
+                case let .symbol(name):
+                    RacingSymbol(symbol: name, side: 25)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(color)
+                }
             }
         }
     }
@@ -479,7 +502,9 @@ private struct AlertProgressBar: View {
         GeometryReader { geo in
             let fill = geo.size.width * CGFloat(min(max(value, 0), 1))
             ZStack(alignment: .leading) {
-                if Theme.isPixel {
+                if Theme.isF1 {
+                    RacingMeter(value: value, count: 36, tint: color)
+                } else if Theme.isPixel {
                     Rectangle().fill(ink.opacity(0.15))
                     Rectangle().fill(color).frame(width: (fill / 6).rounded(.down) * 6)
                 } else if Theme.isCassette {
@@ -549,7 +574,7 @@ struct InputSourceWings: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Image(systemName: "keyboard")
+            RacingSymbol(symbol: "keyboard", side: 16)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(width: wing)

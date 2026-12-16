@@ -30,6 +30,13 @@ final class NotchModel: ObservableObject {
 
     @Published var expanded = false
     @Published var tab: Tab = .media
+    /// Bảng tên tay đua sống qua lần dựng lại giao diện khi đổi màu đội.
+    struct DriverAnnouncement {
+        let driver: RacingEntry
+        let startedAt = Date()
+        var expiresAt: Date { startedAt.addingTimeInterval(2.0) }
+    }
+    @Published var racingDriverAnnouncement: DriverAnnouncement?
     /// Đang có file kéo lơ lửng trên notch.
     @Published var dropTargeted = false
     @Published private(set) var notchSize = CGSize(width: 190, height: 32)
@@ -63,10 +70,11 @@ final class NotchModel: ObservableObject {
 
         var wing: CGFloat {
             switch self {
-            case .charge, .screenshot: return 80
+            case .charge: return Theme.isF1 ? 112 : 80
+            case .screenshot: return 80
             case .unlocked: return 96
             case .capsLock, .inputSource: return 46
-            case .hud: return 64
+            case .hud: return Theme.isF1 ? 86 : 64
             case .audio: return 118
             case .claude: return 120
             }
@@ -114,16 +122,17 @@ final class NotchModel: ObservableObject {
     /// Viên nổi: thu gọn = con nhộng (bán kính bị kẹp ở nửa chiều cao), mở = chữ nhật bo góc.
     var bottomRadius: CGFloat { pill ? (card ? 22 : 99) : (card ? 24 : 10) }
 
-    /// Thú cưng ngồi ở cánh phải khi notch thu gọn (không che thông báo nhanh).
-    var petShown: Bool {
-        SettingsStore.shared.showPet && !card && !minimal && !welcomePending && !SystemMonitor.shared.lowPower
+    /// Khi cánh notch cân qua camera, thú cưng nằm ở header của notch mở rộng.
+    func petWing(for wings: WingLayout) -> CGFloat {
+        guard SettingsStore.shared.showPet, !card, !minimal, !welcomePending, !SystemMonitor.shared.lowPower else { return 0 }
+        if peek == nil && (wings.balancesF1Music || wings.balancesMeetingRadio || wings.balancesF1Focus) { return 0 }
+        return notchSize.height
     }
-    var petWing: CGFloat { petShown ? notchSize.height : 0 }
-    /// Cánh thú cưng chỉ thêm bên phải: dời khung sang phải nửa cánh để mép trái vẫn khớp notch.
-    var shapeOffsetX: CGFloat { petWing / 2 }
-    /// Như shapeOffsetX, cộng độ lệch của hai cánh khi notch đang hiện cánh thu gọn.
-    func offsetX(skew: CGFloat) -> CGFloat {
-        shapeOffsetX + (card || minimal || welcomePending || peek != nil ? 0 : skew)
+
+    func offsetX(wings: WingLayout) -> CGFloat {
+        let petOffset = petWing(for: wings) / 2
+        if card || minimal || welcomePending || peek != nil { return petOffset }
+        return petOffset + wings.skew
     }
 
     func update(for screen: NSScreen) {
@@ -139,8 +148,7 @@ final class NotchModel: ObservableObject {
     }
 
     /// Kích thước khung shape (đã gồm 2 "tai" ở mép trên).
-    /// `wing`: bề rộng mỗi cánh lúc thu gọn (WingLayout.width), 0 = không có cánh.
-    func shapeSize(wing: CGFloat) -> CGSize {
+    func shapeSize(wings: WingLayout) -> CGSize {
         if expanded {
             return CGSize(width: Self.expandedWidth * Self.scale, height: notchSize.height + expandedBodyHeight * Self.scale)
         }
@@ -151,7 +159,7 @@ final class NotchModel: ObservableObject {
             // Thẻ thông báo: rộng hơn notch, cao thêm một khoảng dưới camera.
             return CGSize(width: max(NotchAlert.cardWidth, notchSize.width + 200), height: notchSize.height + (alert?.height ?? NotchAlert.cardHeight))
         }
-        let wings = minimal || welcomePending ? 0 : peek.map { $0.wing * 2 } ?? wing * 2
-        return CGSize(width: notchSize.width + topRadius * 2 + wings + petWing, height: notchSize.height)
+        let wingWidth = minimal || welcomePending ? 0 : peek.map { $0.wing * 2 } ?? wings.width * 2
+        return CGSize(width: notchSize.width + topRadius * 2 + wingWidth + petWing(for: wings), height: notchSize.height)
     }
 }

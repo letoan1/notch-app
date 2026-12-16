@@ -8,6 +8,7 @@ private func tone(_ opacity: Double) -> Color { Theme.isVanGogh ? VG.cream.opaci
 
 struct CalendarWidget: View {
     @ObservedObject var calendar: CalendarStore
+    @ObservedObject var media: NowPlaying
 
     private var cal: Calendar {
         var c = Calendar(identifier: .gregorian)
@@ -26,8 +27,11 @@ struct CalendarWidget: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Theme.isF1 ? 5 : 6) {
             HStack(spacing: 4) {
+                if Theme.isF1 {
+                    PitIcon(kind: .flag, side: 17)
+                }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(calendar.monthTitle)
                         .font(.ui(12, weight: .bold))
@@ -44,19 +48,28 @@ struct CalendarWidget: View {
                 }
                 .layoutPriority(1)
                 Spacer(minLength: 4)
-                if calendar.weekOffset != 0 {
+                if calendar.weekOffset != 0 || (Theme.isF1 && !calendar.isTodaySelected) {
                     Button { calendar.resetToToday() } label: {
-                        Text(L("Hôm nay", "Today"))
-                            .font(.ui(10.5, weight: .semibold))
-                            .foregroundStyle(tone(0.85))
-                            .lineLimit(1)
-                            .fixedSize()
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(Capsule().fill(.white.opacity(0.12)))
-                            .contentShape(Capsule())
+                        if Theme.isF1 {
+                            Image(systemName: "arrow.uturn.backward")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(Racing.accent)
+                                .frame(width: 20, height: 18)
+                                .contentShape(Rectangle())
+                        } else {
+                            Text(L("Hôm nay", "Today"))
+                                .font(.ui(10.5, weight: .semibold))
+                                .foregroundStyle(tone(0.85))
+                                .lineLimit(1)
+                                .fixedSize()
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(Capsule().fill(.white.opacity(0.12)))
+                                .contentShape(Capsule())
+                        }
                     }
                     .buttonStyle(.plain)
+                    .help(L("Về hôm nay", "Back to today"))
                     .transition(.opacity)
                 }
                 NavButton(symbol: "chevron.left") { flip(-1) }
@@ -73,15 +86,23 @@ struct CalendarWidget: View {
 
             switch calendar.access {
             case .granted:
-                events
+                if Theme.isF1, calendar.isTodaySelected, let event = calendar.meetingRadio, let meeting = event.meeting {
+                    RacingMeetingRadioCard(event: event, meeting: meeting, media: media)
+                } else if Theme.isF1 {
+                    RacingAgenda(items: calendar.selectedEvents, isToday: calendar.isTodaySelected,
+                                 openCalendar: calendar.openCalendarApp)
+                } else {
+                    events
+                }
             case .notDetermined:
                 prompt(L("Cho phép đọc lịch", "Allow calendar access"), action: calendar.requestAccess)
             case .denied:
                 prompt(L("Mở Cài đặt để cấp quyền lịch", "Open Settings to allow calendar access"), action: calendar.openPrivacySettings)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.bottom, 12)
+        .padding(.horizontal, Theme.isF1 ? 3 : 14)
+        .padding(.top, Theme.isF1 ? 4 : 0)
+        .padding(.bottom, Theme.isF1 ? 4 : 12)
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
@@ -118,7 +139,11 @@ struct CalendarWidget: View {
 
     private func prompt(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: "calendar.badge.plus")
+            Label {
+                Text(title)
+            } icon: {
+                RacingSymbol(symbol: "calendar.badge.plus", side: 14)
+            }
                 .font(.ui(11, weight: .semibold))
                 .foregroundStyle(tone(0.85))
                 .padding(.horizontal, 10)
@@ -188,22 +213,146 @@ private struct WeekStrip: View {
 
     var body: some View {
         let today = cal.startOfDay(for: Date())
-        HStack(spacing: 2) {
+        if Theme.isF1 {
+            RacingWeekCourse(calendar: calendar, cal: cal, days: days)
+        } else {
+            HStack(spacing: 2) {
+                ForEach(days, id: \.self) { day in
+                    DayCell(
+                        weekday: cal.veryShortWeekdaySymbols[cal.component(.weekday, from: day) - 1],
+                        number: cal.component(.day, from: day),
+                        isWeekend: cal.isDateInWeekend(day),
+                        isToday: day == today,
+                        isSelected: day == calendar.selectedDay,
+                        isBusy: calendar.busyDays.contains(day),
+                        load: calendar.dayLoad[day] ?? 0
+                    ) {
+                        calendar.selectedDay = day
+                    }
+                }
+            }
+            .animation(.easeOut(duration: 0.15), value: calendar.selectedDay)
+        }
+    }
+}
+
+private struct RacingWeekCourse: View {
+    @ObservedObject var calendar: CalendarStore
+    let cal: Calendar
+    let days: [Date]
+
+    var body: some View {
+        HStack(spacing: 0) {
             ForEach(days, id: \.self) { day in
-                DayCell(
-                    weekday: cal.veryShortWeekdaySymbols[cal.component(.weekday, from: day) - 1],
-                    number: cal.component(.day, from: day),
-                    isWeekend: cal.isDateInWeekend(day),
-                    isToday: day == today,
-                    isSelected: day == calendar.selectedDay,
-                    isBusy: calendar.busyDays.contains(day),
-                    load: calendar.dayLoad[day] ?? 0
-                ) {
-                    calendar.selectedDay = day
+                let selected = day == calendar.selectedDay
+                let busy = calendar.busyDays.contains(day)
+                Button { calendar.selectedDay = day } label: {
+                    VStack(spacing: 2) {
+                        Text(cal.veryShortWeekdaySymbols[cal.component(.weekday, from: day) - 1])
+                            .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(selected ? Racing.accent : Racing.silver.opacity(0.7))
+                        Text(String(cal.component(.day, from: day)))
+                            .font(.system(size: 13, weight: .heavy).italic().monospacedDigit())
+                            .foregroundStyle(selected ? Racing.ink : .white.opacity(cal.isDateInToday(day) ? 1 : 0.78))
+                            .frame(width: 24, height: 19)
+                            .background(PitPlate(rake: 3).fill(selected ? Racing.accent : .clear))
+                        Circle()
+                            .fill(selected || busy ? Racing.accent : Racing.graphite)
+                            .overlay(Circle().strokeBorder(selected || busy ? Racing.accent : Racing.silver.opacity(0.55)))
+                            .frame(width: 6, height: 6)
+                            .padding(.top, 2)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(day.formatted(.dateTime.weekday(.wide).day().month().locale(Lang.locale)))
+                .accessibilityLabel(day.formatted(.dateTime.weekday(.wide).day().month().locale(Lang.locale)))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .background(alignment: .bottom) {
+            Canvas { context, size in
+                guard days.count > 1 else { return }
+                let pitch = size.width / CGFloat(days.count)
+                let trace = Path { path in
+                    path.move(to: CGPoint(x: pitch / 2, y: 5))
+                    for index in 1..<days.count {
+                        let x = (CGFloat(index) + 0.5) * pitch
+                        path.addQuadCurve(to: CGPoint(x: x, y: 5),
+                                          control: CGPoint(x: x - pitch / 2, y: index.isMultiple(of: 2) ? 1 : 9))
+                    }
+                }
+                context.stroke(trace, with: .color(Racing.silver.opacity(0.35)),
+                               style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+            }
+            .frame(height: 8)
+            .allowsHitTesting(false)
+        }
+    }
+}
+
+struct RacingAgenda: View {
+    let items: [CalendarStore.Item]
+    let isToday: Bool
+    let openCalendar: () -> Void
+
+    var body: some View {
+        if items.isEmpty {
+            Button(action: openCalendar) {
+                HStack(spacing: 7) {
+                    Image(systemName: "calendar").font(.system(size: 11, weight: .semibold))
+                    Text(isToday ? L("Hôm nay không còn lịch", "No more events today") : L("Không có lịch", "No events"))
+                        .font(.ui(10, weight: .medium)).lineLimit(1)
+                    Spacer(minLength: 2)
+                    Image(systemName: "arrow.up.right").font(.system(size: 8, weight: .bold))
+                }
+                .foregroundStyle(Racing.silver.opacity(0.85))
+                .padding(.horizontal, 8)
+                .frame(height: 29)
+                .background(Racing.graphite.opacity(0.65), in: RoundedRectangle(cornerRadius: 5))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(L("Mở Lịch", "Open Calendar"))
+        } else {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 3) {
+                    ForEach(items) { item in
+                        HStack(spacing: 3) {
+                            event(item)
+                            if let meeting = item.meeting {
+                                JoinButton(meeting: meeting, prominent: false)
+                            }
+                        }
+                        .padding(.trailing, 3)
+                        .background(Racing.graphite.opacity(0.88), in: RoundedRectangle(cornerRadius: 5))
+                    }
                 }
             }
         }
-        .animation(.easeOut(duration: 0.15), value: calendar.selectedDay)
+    }
+
+    private func event(_ item: CalendarStore.Item) -> some View {
+        let now = Date()
+        let live = isToday && !item.allDay && item.start <= now && item.end > now
+        let label = item.allDay ? L("CẢ NGÀY", "ALL DAY") : live ? L("ĐANG DIỄN", "NOW") : item.startClock
+        return Button(action: openCalendar) {
+            HStack(spacing: 6) {
+                Text(label)
+                    .font(.system(size: item.allDay || live ? 8 : 12, weight: .heavy, design: .monospaced))
+                    .foregroundStyle(Racing.accent)
+                    .frame(width: 47, height: 32)
+                    .background(.black.opacity(0.45))
+                Capsule().fill(item.color).frame(width: 2, height: 14)
+                Text(item.title).font(.ui(11, weight: .bold)).foregroundStyle(.white)
+                    .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(item.title + " · " + item.timeText(isToday: isToday))
+        .accessibilityLabel(item.title + " · " + item.timeText(isToday: isToday))
     }
 }
 
@@ -306,7 +455,7 @@ struct JoinButton: View {
         Button { NSWorkspace.shared.open(meeting.url) } label: {
             HStack(spacing: 3) {
                 if Theme.isBeret { BeretIcon(symbol: "camera.fill", size: 13) }
-                else { Image(systemName: "video.fill") }
+                else { RacingSymbol(symbol: "video.fill", side: 14) }
                 Text(meeting.provider)
             }
             .font(.ui(10, weight: .semibold))
@@ -363,11 +512,18 @@ private struct EventRow: View {
 }
 
 extension CalendarStore.Item {
+    private static let clockFormat: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+
+    var startClock: String { Self.clockFormat.string(from: start) }
+
     func timeText(isToday: Bool) -> String {
         if allDay { return L("Cả ngày", "All day") }
-        let f = DateFormatter()
-        f.dateFormat = "HH:mm"
-        if isToday, start <= Date() { return L("Đang diễn ra · đến \(f.string(from: end))", "Now · until \(f.string(from: end))") }
-        return "\(f.string(from: start)) – \(f.string(from: end))"
+        let endClock = Self.clockFormat.string(from: end)
+        if isToday, start <= Date() { return L("Đang diễn ra · đến \(endClock)", "Now · until \(endClock)") }
+        return "\(startClock) – \(endClock)"
     }
 }

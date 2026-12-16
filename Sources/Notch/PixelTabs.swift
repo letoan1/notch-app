@@ -949,6 +949,10 @@ struct TapeRewind: ViewModifier, Animatable {
 extension AnyTransition {
     /// Chuyển tab theo giao diện; giao diện khác: không đổi gì.
     static var themedTab: AnyTransition {
+        if Theme.isF1 {
+            return .asymmetric(insertion: .offset(x: 32).combined(with: .opacity),
+                               removal: .offset(x: -32).combined(with: .opacity))
+        }
         if Theme.isPixel {
             return .asymmetric(insertion: .modifier(active: PixelWipe(progress: 0), identity: PixelWipe(progress: 1)),
                                removal: .opacity)

@@ -1,5 +1,17 @@
 import SwiftUI
 
+struct PermissionRequestGlyph: View {
+    let request: PermissionRequest
+
+    var body: some View {
+        if Theme.isF1 && request.state.isWaiting {
+            RaceControlGlyph(flag: request.risk == nil ? .caution : .stopped, side: 19)
+        } else {
+            RacingSymbol(symbol: request.kindSymbol, side: 17)
+        }
+    }
+}
+
 /// Thẻ xin quyền / duyệt kế hoạch cho giao diện Mặc định và Pixel.
 struct PermissionCard: View {
     let request: PermissionRequest
@@ -12,8 +24,11 @@ struct PermissionCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Image(systemName: request.kindSymbol)
+                PermissionRequestGlyph(request: request)
                     .foregroundStyle(claude)
+                if Theme.isF1 {
+                    RacingLabel(text: "Race Control", color: request.risk == nil ? .yellow : Racing.red)
+                }
                 Text(request.kindTitle)
                     .foregroundStyle(.white)
                 if request.kind == .tool {
@@ -50,6 +65,9 @@ struct PermissionCard: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
             .background(RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : 7).fill(.white.opacity(0.06)))
+            .overlay(alignment: .leading) {
+                if Theme.isF1 { Rectangle().fill(request.risk == nil ? Racing.accent : .red).frame(width: 3) }
+            }
             .overlay {
                 if request.risk != nil, waiting {
                     RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : 7).stroke(Color(red: 1, green: 0.42, blue: 0.38).opacity(0.8), lineWidth: 1)

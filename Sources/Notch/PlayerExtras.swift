@@ -186,6 +186,8 @@ struct ModeButton: View {
                 .overlay(alignment: .bottom) {
                     if on { Circle().fill(.white).frame(width: 4, height: 4).offset(y: 4) }
                 }
+        } else if Theme.isF1 {
+            glyph.foregroundStyle(on ? Racing.accent : .white.opacity(hover.wrappedValue ? 1 : 0.56))
         } else if Theme.isBeret {
             BeretIcon(symbol: symbol, size: side * 0.72)
                 .opacity(on || hover.wrappedValue ? 1 : 0.78)

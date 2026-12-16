@@ -51,12 +51,12 @@ enum RoostMenuStyle { case notch, window }
 // MARK: - Điều khiển
 
 @MainActor
-final class RoostMenu {
+final class RoostMenu: ObservableObject {
     static let shared = RoostMenu()
 
     private var panel: RoostMenuPanel?
     private var monitors: [Any] = []
-    private var key: String?
+    @Published private(set) var key: String?
     private var style: RoostMenuStyle = .notch
     private var lastClosed: (key: String, at: Date)?
     /// Góc trên-trái của menu (toạ độ màn hình), giữ cố định khi menu đổi cỡ.
@@ -69,11 +69,19 @@ final class RoostMenu {
     /// Hiện menu. `anchor`: khung nút (toạ độ màn hình) để thả menu ngay dưới; nil = tại con trỏ.
     /// `key`: bấm lại đúng nút đang mở menu thì chỉ đóng, không mở lại.
     func show(_ items: [RoostMenuItem], key: String? = nil, style: RoostMenuStyle = .notch, anchor: NSRect? = nil) {
+        show(key: key, style: style, anchor: anchor) { close, resized in
+            RoostMenuView(items: items, style: style, close: close, resized: resized)
+        }
+    }
+
+    func show<Content: View>(key: String?, style: RoostMenuStyle = .notch, anchor: NSRect?,
+                             content: (@escaping () -> Void, @escaping (CGSize) -> Void) -> Content) {
         if let key, let last = lastClosed, last.key == key, Date().timeIntervalSince(last.at) < 0.5 {
             lastClosed = nil
             return
         }
         close()
+        lastClosed = nil
         self.key = key
         self.style = style
         let mouse = NSEvent.mouseLocation
@@ -85,21 +93,19 @@ final class RoostMenu {
             anchorBottom = mouse.y
         }
         let panel = RoostMenuPanel()
-        let view = RoostMenuView(items: items, style: style,
-                                 close: { [weak self] in self?.close() },
-                                 resized: { [weak self] size in self?.place(size) })
+        let view = content({ [weak self] in self?.close() }, { [weak self] size in self?.place(size) })
         let host = FirstMouseHostingView(rootView: view)
         host.sizingOptions = []
         panel.contentView = host
         self.panel = panel
         place(host.fittingSize)
         panel.orderFrontRegardless()
-        watchClicks()
+        watchClicks(anchor: anchor)
     }
 
     func close() {
         guard let panel else { return }
-        if let key { lastClosed = (key, Date()) }
+        lastClosed = nil
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         panel.orderOut(nil)
@@ -124,7 +130,7 @@ final class RoostMenu {
     }
 
     /// Bấm ra ngoài menu (trong Roost hoặc app khác), hay bấm Esc: đóng.
-    private func watchClicks() {
+    private func watchClicks(anchor: NSRect?) {
         let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         if let local = NSEvent.addLocalMonitorForEvents(matching: mask.union(.keyDown), handler: { [weak self] event in
             MainActor.assumeIsolated {
@@ -133,7 +139,13 @@ final class RoostMenu {
                     if event.keyCode == 53 { self.close(); return nil }
                     return event
                 }
-                if event.window !== panel { self.close() }
+                if event.window !== panel {
+                    let key = self.key
+                    self.close()
+                    if let key, anchor?.contains(NSEvent.mouseLocation) == true {
+                        self.lastClosed = (key, Date())
+                    }
+                }
                 return event
             }
         }) { monitors.append(local) }
@@ -170,7 +182,7 @@ final class MenuAnchor {
     }
 }
 
-private struct MenuAnchorReader: NSViewRepresentable {
+struct MenuAnchorReader: NSViewRepresentable {
     let anchor: MenuAnchor
     func makeNSView(context: Context) -> NSView {
         let v = PassThroughView()
@@ -226,6 +238,7 @@ private struct MenuLook {
     var pixel: Bool { !window && theme == .pixel }
     var cassette: Bool { !window && theme == .cassette }
     var vg: Bool { !window && theme == .vangogh }
+    var f1: Bool { theme == .f1 }
 
     var rowHeight: CGFloat { cassette ? 25 : window ? 26 : pixel ? 24 : 28 }
 
@@ -258,6 +271,7 @@ private struct MenuLook {
     }
     var accent: Color {
         if window { return SUI.accent }
+        if theme == .f1 { return Racing.accent }
         if cassette { return CassettePalette.marker }
         if vg { return VG.yellow }
         if pixel { return PixelPalette.pink }
@@ -273,6 +287,9 @@ private struct MenuLook {
     @ViewBuilder func hover() -> some View {
         if window {
             RoundedRectangle(cornerRadius: 6, style: .continuous).fill(SUI.accent)
+        } else if theme == .f1 {
+            RoundedRectangle(cornerRadius: 4).fill(Racing.accent.opacity(0.28))
+                .overlay(alignment: .leading) { Rectangle().fill(Racing.accent).frame(width: 3) }
         } else if cassette {
             // vệt bút dạ quang
             RoundedRectangle(cornerRadius: 3).fill(CassettePalette.band.opacity(0.55))
@@ -306,6 +323,10 @@ private struct MenuLook {
             RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.regularMaterial)
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
                 .shadow(color: .black.opacity(0.22), radius: 12, y: 5)
+        } else if theme == .f1 {
+            RoundedRectangle(cornerRadius: 8).fill(Racing.graphite)
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Racing.accent.opacity(0.48)))
+                .shadow(color: .black.opacity(0.5), radius: 8, y: 3)
         } else if vg {
             RoundedRectangle(cornerRadius: 12).fill(VG.night.opacity(0.97))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(VG.yellow, lineWidth: 1.6))
@@ -335,7 +356,11 @@ private struct MenuLook {
     @ViewBuilder func chipFace(_ chip: RoostMenuItem.Chip, hovered: Bool) -> some View {
         let label = Group {
             if let s = chip.symbol {
-                Image(systemName: s).font(.system(size: 12, weight: .medium))
+                if f1 {
+                    RacingIconBadge(symbol: s, side: 19)
+                } else {
+                    Image(systemName: s).font(.system(size: 12, weight: .medium))
+                }
             } else {
                 Text(chip.title).font(font(11.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
@@ -421,7 +446,7 @@ struct RoostMenuView: View {
             look.separator()
         case .header:
             HStack(spacing: 6) {
-                if let s = item.symbol { Image(systemName: s).font(.system(size: 10, weight: .semibold)) }
+                if let s = item.symbol { glyph(s) }
                 Text(item.title).font(look.font(11, weight: .semibold)).lineLimit(1)
             }
             .foregroundStyle(look.dim)
@@ -481,10 +506,10 @@ struct RoostMenuView: View {
                     if let img = item.image {
                         Image(nsImage: img).resizable().frame(width: 16, height: 16)
                     } else if let s = item.symbol {
-                        Image(systemName: s).font(.system(size: 11.5, weight: .medium))
+                        glyph(s).opacity(look.f1 && !item.enabled ? 0.48 : 1)
                     }
                 }
-                .frame(width: 16)
+                .frame(width: look.f1 ? 19 : 16)
             }
             Text(item.title).font(look.font(weight: look.vg && on ? .bold : .medium)).lineLimit(1)
                 .frame(maxWidth: 280, alignment: .leading)
@@ -506,6 +531,14 @@ struct RoostMenuView: View {
             if inside { hovered.wrappedValue = item.id } else if hovered.wrappedValue == item.id { hovered.wrappedValue = nil }
         }
         .onTapGesture { if item.enabled { tap() } }
+    }
+
+    @ViewBuilder private func glyph(_ symbol: String) -> some View {
+        if look.f1 {
+            RacingIconBadge(symbol: symbol, side: 19)
+        } else {
+            AppSymbol(name: symbol).font(.system(size: 11.5, weight: .medium))
+        }
     }
 }
 

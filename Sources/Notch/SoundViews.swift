@@ -10,7 +10,14 @@ struct SoundPanel: View {
         VStack(alignment: .leading, spacing: 6) {
             // Cài đặt âm thanh mở từ nút Cài đặt trên header (không đặt nút riêng ở đây nữa).
             HStack(spacing: 8) {
+                if Theme.isF1 { RacingLabel(text: "Team Radio") }
                 DeviceMenu(center: center)
+                if center.meetingDuckedApp != nil {
+                    Button(L("Trả âm lượng nhạc", "Restore music volume")) { center.restoreMeetingMusic() }
+                        .buttonStyle(.plain)
+                        .font(.ui(10, weight: .semibold))
+                        .foregroundStyle(SoundStyle.accent)
+                }
                 Spacer(minLength: 0)
             }
             HStack(alignment: .top, spacing: 14) {
@@ -24,7 +31,20 @@ struct SoundPanel: View {
                              muted: center.inputMuted || !center.inputHasVolume,
                              label: center.inputHasVolume ? Self.percent(center.inputVolume) : "Mic",
                              set: { center.setInputVolume(Float($0)) }) {
-                    SymbolTile(symbol: center.inputMuted ? "mic.slash.fill" : "mic.fill") { center.toggleInputMute() }
+                    if Theme.isF1 {
+                        Button { center.toggleInputMute() } label: {
+                            HStack(spacing: 4) {
+                                Circle().fill(center.inputMuted ? Racing.red : Color.green).frame(width: 6, height: 6)
+                                Text("RADIO").font(.system(size: 10, weight: .heavy).italic())
+                                if center.inputMuted { Image(systemName: "mic.slash.fill").font(.system(size: 9)) }
+                            }.foregroundStyle(.white).padding(.horizontal, 7).frame(height: 28)
+                                .background(PitPlate().fill(Racing.graphite))
+                        }
+                        .buttonStyle(.plain)
+                        .help(center.inputMuted ? L("Bật mic", "Unmute mic") : L("Tắt mic", "Mute mic"))
+                    } else {
+                        SymbolTile(symbol: center.inputMuted ? "mic.slash.fill" : "mic.fill") { center.toggleInputMute() }
+                    }
                 } footer: { EmptyView() }
                 Rectangle().fill(SoundStyle.text.opacity(0.12)).frame(width: 1).padding(.vertical, 6)
                 apps
@@ -76,7 +96,7 @@ struct SoundPanel: View {
                                         .help(L("Về 100%", "Back to 100%"))
                                 }
                                 Button { center.toggleMute(app.id) } label: {
-                                    Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                                    RacingSymbol(symbol: muted ? "speaker.slash.fill" : "speaker.wave.2.fill", side: 13)
                                 }
                                 .help(muted ? L("Bật tiếng", "Unmute") : L("Tắt tiếng", "Mute"))
                             }
@@ -115,7 +135,7 @@ private struct DeviceMenu: View {
             return items
         }) {
             HStack(spacing: 6) {
-                Image(systemName: "speaker.wave.2")
+                RacingSymbol(symbol: "speaker.wave.2", side: 15)
                 Text(center.outputName).lineLimit(1)
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).opacity(0.7)
             }
@@ -153,8 +173,15 @@ private struct VolumeColumn<Top: View, Footer: View>: View {
                             .offset(x: 2, y: 2)
                     }
                 }
-            VolumeSlider(value: muted ? 0 : value, dim: muted, set: set)
-                .frame(width: 30)
+            Group {
+                if Theme.isF1 && id == "out" {
+                    RacingVolumeDial(value: value, muted: muted, set: set)
+                        .disabled(label == "—")
+                } else {
+                    VolumeSlider(value: muted ? 0 : value, dim: muted, set: set)
+                }
+            }
+                .frame(width: Theme.isF1 && id == "out" ? 86 : 30)
                 .frame(maxHeight: .infinity)
                 .background(GeometryReader { geo in
                     Color.clear.onAppear { SoundScroll.register(id, geo.frame(in: .global), set: set, value: value) }
@@ -175,6 +202,55 @@ private struct VolumeColumn<Top: View, Footer: View>: View {
     }
 }
 
+private struct RacingVolumeDial: View {
+    let value: Double
+    let muted: Bool
+    let set: (Double) -> Void
+    private var start = State<Double?>(initialValue: nil)
+
+    var body: some View {
+        let tint = muted ? Racing.silver : Racing.accent
+        return Canvas { ctx, size in
+            let radius = min(size.width, size.height) * 0.49
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            func point(_ progress: Double, _ distance: Double) -> CGPoint {
+                let a = (135 + 270 * progress) * .pi / 180
+                return CGPoint(x: center.x + radius * distance * cos(a), y: center.y + radius * distance * sin(a))
+            }
+            for i in 0...30 {
+                let level = Double(i) / 30
+                var tick = Path()
+                tick.move(to: point(level, i.isMultiple(of: 5) ? 0.78 : 0.86))
+                tick.addLine(to: point(level, 1))
+                let lit = level <= value && !muted && value > 0
+                ctx.stroke(tick, with: .color(lit ? tint : .white.opacity(0.24)), lineWidth: 2)
+            }
+            let r = radius * 0.7
+            let knob = Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
+            ctx.fill(knob, with: .linearGradient(Gradient(colors: [Color(white: 0.35), Racing.graphite]),
+                                                startPoint: point(0.3, 0.8), endPoint: point(1, 0.8)))
+            ctx.stroke(knob, with: .color(.white.opacity(0.28)), lineWidth: 1)
+            var pointer = Path()
+            pointer.move(to: point(value, 0.32))
+            pointer.addLine(to: point(value, 0.67))
+            ctx.stroke(pointer, with: .color(tint), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+        }
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 1).onChanged { drag in
+            if start.wrappedValue == nil { start.wrappedValue = value }
+            let delta = (drag.translation.width - drag.translation.height) / 120
+            set(min(1, max(0, (start.wrappedValue ?? value) + delta)))
+        }.onEnded { _ in start.wrappedValue = nil })
+        .help(L("Kéo lên hoặc cuộn để tăng âm lượng", "Drag up or scroll to raise the volume"))
+        .accessibilityElement()
+        .accessibilityLabel(L("Âm lượng", "Output volume"))
+        .accessibilityValue(Text(value, format: .percent.precision(.fractionLength(0))))
+        .accessibilityAdjustableAction { direction in
+            set(min(1, max(0, value + (direction == .increment ? 0.05 : -0.05))))
+        }
+    }
+}
+
 /// Thanh dọc kéo được, mỗi giao diện một kiểu.
 private struct VolumeSlider: View {
     let value: Double
@@ -186,7 +262,10 @@ private struct VolumeSlider: View {
             let h = geo.size.height
             let v = min(max(value, 0), 1)
             Group {
-                if Theme.isPixel {
+                if Theme.isF1 {
+                    RacingMeter(value: v, vertical: true, count: 12)
+                        .padding(3).background(Racing.graphite, in: RoundedRectangle(cornerRadius: 4))
+                } else if Theme.isPixel {
                     pixel(v)
                 } else if Theme.isCassette {
                     cassette(v, height: h)
@@ -263,7 +342,7 @@ private struct SymbolTile: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
+            RacingSymbol(symbol: symbol, side: 17)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(SoundStyle.text)
                 .frame(width: 30, height: 28)
@@ -319,6 +398,7 @@ enum SoundStyle {
         return Color.white.opacity(0.1)
     }
     static var accent: Color {
+        if Theme.isF1 { return Racing.accent }
         if Theme.isCassette { return CassettePalette.band }
         if Theme.isVanGogh { return VG.yellow }
         if Theme.isPixel { return PixelPalette.pink }
@@ -326,7 +406,10 @@ enum SoundStyle {
     }
     static var tile: some View {
         Group {
-            if Theme.isPixel {
+            if Theme.isF1 {
+                RoundedRectangle(cornerRadius: 4).fill(Racing.graphite)
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Racing.accent.opacity(0.6)))
+            } else if Theme.isPixel {
                 Rectangle().fill(PixelPalette.shadow).overlay(Rectangle().strokeBorder(PixelPalette.dim, lineWidth: 2))
             } else if Theme.isCassette {
                 RoundedRectangle(cornerRadius: 4).fill(CassettePalette.key.opacity(0.18))

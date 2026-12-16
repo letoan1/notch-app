@@ -79,11 +79,15 @@ struct TeamPanel: View {
         return Button { team.target = device; focusSoon() } label: {
             HStack(spacing: 6) {
                 ZStack {
-                    Circle().fill(.white.opacity(selected ? 0.9 : 0.14))
-                    if let symbol {
-                        Image(systemName: symbol).font(.system(size: 8, weight: .bold))
+                    if Theme.isF1, let symbol, let kind = PitIcon.Kind(symbol: symbol) {
+                        PitIcon(kind: kind)
                     } else {
-                        Text(String(name.prefix(1)).uppercased()).font(.ui(9, weight: .bold))
+                        Circle().fill(.white.opacity(selected ? 0.9 : 0.14))
+                        if let symbol {
+                            Image(systemName: symbol).font(.system(size: 8, weight: .bold))
+                        } else {
+                            Text(String(name.prefix(1)).uppercased()).font(.ui(9, weight: .bold))
+                        }
                     }
                 }
                 .foregroundStyle(selected ? .black : .white.opacity(0.85))

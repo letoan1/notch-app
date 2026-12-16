@@ -190,7 +190,7 @@ final class LiveActivityCenter: ObservableObject {
             subtitle: a.state.isEmpty ? (a.app ?? "") : a.state,
             icon: .symbol(a.symbol), tone: a.tone, priority: 1,
             duration: duration, action: a.url.map { .open($0) } ?? .none,
-            pushID: "live:" + a.id, progress: a.progress))
+            pushID: "live:" + a.id, progress: a.progress, liveEnded: a.ended))
     }
 
     // MARK: - Lưu (mở lại app vẫn còn)
@@ -300,7 +300,16 @@ struct LiveGlyph: View {
     var body: some View {
         let color = AlertCard.color(activity.tone)
         ZStack {
-            if let p = activity.progress {
+            if Theme.isF1 && activity.ended {
+                RaceControlGlyph(flag: activity.tone == .red ? .stopped : activity.tone == .yellow ? .caution : .finish,
+                                 side: size)
+            } else if Theme.isF1, let p = activity.progress {
+                VStack(spacing: 2) {
+                    RacingSymbol(symbol: activity.symbol, side: size * 0.55)
+                        .font(.system(size: size * 0.53, weight: .bold)).foregroundStyle(color)
+                    RacingMeter(value: p, count: 6, tint: color).frame(height: 4)
+                }
+            } else if let p = activity.progress {
                 Circle().stroke(color.opacity(0.22), lineWidth: max(1.6, size * 0.11))
                 Circle().trim(from: 0, to: CGFloat(min(max(p, 0), 1)))
                     .stroke(color, style: StrokeStyle(lineWidth: max(1.6, size * 0.11), lineCap: Theme.isPixel ? .butt : .round))
@@ -309,7 +318,7 @@ struct LiveGlyph: View {
                     .font(.system(size: size * 0.46, weight: .bold))
                     .foregroundStyle(color)
             } else {
-                Image(systemName: activity.symbol)
+                RacingSymbol(symbol: activity.symbol, side: size * 0.7)
                     .font(.system(size: size * 0.7, weight: .semibold))
                     .foregroundStyle(color)
             }
@@ -404,10 +413,10 @@ struct LivePanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Image(systemName: "dot.radiowaves.left.and.right")
+                RacingSymbol(symbol: "dot.radiowaves.left.and.right", side: 13)
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(AlertCard.color(.blue))
-                Text(L("Hoạt động trực tiếp", "Live activities"))
+                Text(Theme.isF1 ? "LIVE TIMING" : L("Hoạt động trực tiếp", "Live activities"))
                     .font(.ui(11.5, weight: .semibold)).foregroundStyle(ink)
                 Spacer()
                 if !center.activities.isEmpty {
@@ -425,7 +434,9 @@ struct LivePanel: View {
             } else {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 4) {
-                        ForEach(Array(center.activities.reversed())) { a in row(a) }
+                        ForEach(Array(center.activities.reversed().enumerated()), id: \.element.id) { index, activity in
+                            row(activity, position: index + 1)
+                        }
                     }
                 }
             }
@@ -436,8 +447,12 @@ struct LivePanel: View {
         .background { if Theme.isVanGogh { VGScrim(strength: 0.6).padding(-6) } }
     }
 
-    private func row(_ a: LiveActivity) -> some View {
+    private func row(_ a: LiveActivity, position: Int) -> some View {
         HStack(spacing: 10) {
+            if Theme.isF1 {
+                Text(String(format: "%02d", position)).font(.system(size: 14, weight: .black).italic())
+                    .foregroundStyle(Racing.silver)
+            }
             LiveGlyph(activity: a, size: 26)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
@@ -451,7 +466,17 @@ struct LivePanel: View {
                 }
             }
             Spacer(minLength: 6)
-            LiveCompactText(activity: a, font: .ui(13, weight: .bold).monospacedDigit())
+            if Theme.isF1, let progress = a.progress {
+                RacingSectorStrip(progress: progress).fixedSize()
+            }
+            if Theme.isF1, let eta = a.eta, !a.ended, a.value == nil {
+                TimelineView(.periodic(from: .now, by: 1)) { tick in
+                    Text(eta > tick.date ? RacingResetClock.clock(eta, now: tick.date) : L("Tới nơi", "Now"))
+                        .font(.system(size: 12, weight: .bold, design: .monospaced)).foregroundStyle(Racing.accent)
+                }
+            } else {
+                LiveCompactText(activity: a, font: .ui(13, weight: .bold).monospacedDigit())
+            }
             if a.url != nil || center.hasAction(a.id) {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 10, weight: .bold))
@@ -469,7 +494,11 @@ struct LivePanel: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : 10).fill(ink.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: Theme.isF1 ? 4 : Theme.isPixel ? 0 : 10)
+            .fill(Theme.isF1 ? Racing.graphite : ink.opacity(0.06)))
+        .overlay(alignment: .leading) {
+            if Theme.isF1 { Rectangle().fill(AlertCard.color(a.tone)).frame(width: 3).padding(.vertical, 6) }
+        }
         .opacity(a.ended ? 0.75 : 1)
         .contentShape(Rectangle())
         .onTapGesture { center.open(a) }

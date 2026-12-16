@@ -298,7 +298,7 @@ struct HUDWings: View {
         let ink: Color = Theme.isCassette ? CassettePalette.label : Theme.isVanGogh ? VG.cream : .white
         let fill: Color = Theme.isVanGogh ? VG.yellow : Theme.isPixel ? PixelPalette.border : ink
         HStack(spacing: 0) {
-            Image(systemName: hud.symbol)
+            RacingSymbol(symbol: hud.symbol, side: 16)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(ink.opacity(hud.muted ? 0.5 : 0.95))
                 .contentTransition(.symbolEffect(.replace))
@@ -308,13 +308,17 @@ struct HUDWings: View {
             Spacer(minLength: 0)
             HStack(spacing: 5) {
                 GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : 2).fill(ink.opacity(0.22))
-                        RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : 2).fill(fill.opacity(hud.muted ? 0.35 : 1))
-                            .frame(width: g.size.width * (hud.muted ? 0 : hud.level))
+                    if Theme.isF1 {
+                        RacingMeter(value: hud.muted ? 0 : hud.level, count: 12)
+                    } else {
+                        ZStack(alignment: .leading) {
+                            RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : 2).fill(ink.opacity(0.22))
+                            RoundedRectangle(cornerRadius: Theme.isPixel ? 0 : 2).fill(fill.opacity(hud.muted ? 0.35 : 1))
+                                .frame(width: g.size.width * (hud.muted ? 0 : hud.level))
+                        }
                     }
                 }
-                .frame(width: 22, height: 4)
+                .frame(width: Theme.isF1 ? 43 : 22, height: Theme.isF1 ? 8 : 4)
                 Text(hud.muted ? L("Tắt", "Off") : "\(Int((hud.level * 100).rounded()))%")
                     .font(.ui(11, weight: .semibold).monospacedDigit())
                     .foregroundStyle(ink.opacity(0.85))

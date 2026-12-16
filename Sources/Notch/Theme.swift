@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Giao diện. Đọc thẳng UserDefaults để gọi được từ mọi nơi.
 enum Theme: String, CaseIterable, Identifiable {
-    case standard, pixel, cassette, vangogh, beret
+    case standard, pixel, cassette, vangogh, beret, f1
 
     static var selectable: [Theme] { allCases.filter { $0 != .vangogh } }
 
@@ -12,6 +12,7 @@ enum Theme: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .standard: return L("Mặc định", "Default")
+        case .f1: return "F1"
         case .beret: return "Béret"
         case .pixel: return "Pixel 8-bit"
         case .cassette: return "Cassette"
@@ -20,6 +21,7 @@ enum Theme: String, CaseIterable, Identifiable {
     }
 
     static var current: Theme { Theme(rawValue: UserDefaults.standard.string(forKey: "theme") ?? "") ?? .standard }
+    static var isF1: Bool { current == .f1 }
     static var isBeret: Bool { current == .beret }
     static var isPixel: Bool { current == .pixel }
     static var isCassette: Bool { current == .cassette }
@@ -45,6 +47,8 @@ extension Font {
     /// Font giao diện: SF ở theme mặc định, VT323 (pixel, đủ dấu tiếng Việt) ở theme Pixel.
     static func ui(_ size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
         switch Theme.current {
+        case .f1 where design == .default && (weight == .bold || weight == .heavy):
+            return .system(size: size, weight: weight).italic().monospacedDigit()
         case .beret where design != .monospaced: return Beret.font(size, weight: weight)
         case .pixel: return .custom("VT323", size: size * 1.4)
         case .vangogh where design != .monospaced:
@@ -60,7 +64,12 @@ struct ThemedBackground: View {
     let fill: Color
 
     var body: some View {
-        if Theme.isCassette {
+        if Theme.isF1 {
+            RoundedRectangle(cornerRadius: 4).fill(fill)
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(Racing.accent).frame(width: 2).padding(.vertical, 4)
+                }
+        } else if Theme.isCassette {
             RoundedRectangle(cornerRadius: 4).fill(CassettePalette.key)
                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color(red: 0.48, green: 0.42, blue: 0.32)))
         } else if Theme.isPixel {
@@ -94,7 +103,9 @@ struct TabBackground: View {
     let selected: Bool
 
     var body: some View {
-        if Theme.isBeret {
+        if Theme.isF1 {
+            PitPlate().fill(selected ? Racing.accent.opacity(0.36) : Color.clear)
+        } else if Theme.isBeret {
             Capsule().fill(selected ? Beret.accent.opacity(0.18) : .clear)
         } else if Theme.isCassette {
             RoundedRectangle(cornerRadius: 3).fill(selected ? CassettePalette.keyDown : CassettePalette.key)
@@ -159,7 +170,7 @@ extension NSImage {
 
 // MARK: - Icon + menu pixel
 
-/// Icon vẽ theo lưới pixel cho theme Pixel; theme khác dùng SF Symbol.
+/// Biểu tượng của các theme trên thanh công cụ, tab và cánh notch.
 struct ThemedIcon: View {
     let symbol: String
     /// Màu ô vuông của logo Chirp (nil: một màu).
@@ -178,7 +189,9 @@ struct ThemedIcon: View {
     ]
 
     var body: some View {
-        if Theme.isBeret {
+        if Theme.isF1 {
+            RacingSymbol(symbol: symbol, dot: dot)
+        } else if Theme.isBeret {
             BeretIcon(symbol: symbol, dot: dot)
         } else if Theme.isPixel, let rows = Self.pixelRows[symbol] {
             PixelShape(rows: rows).fill(ForegroundStyle()).frame(width: 15, height: 15)

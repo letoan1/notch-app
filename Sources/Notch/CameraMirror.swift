@@ -19,6 +19,7 @@ final class CameraMirror: ObservableObject {
     private var photoDelegate: PhotoDelegate?
     /// Gợi ý căn khung / ánh sáng từ Vision (≤ 2 khung hình/giây, không lưu gì).
     @Published private(set) var guide: FaceGuide.Hint?
+    @Published private(set) var framed = false
 
     private let queue = DispatchQueue(label: "notch.camera")
     private let analyzer = FaceGuide()
@@ -68,11 +69,12 @@ final class CameraMirror: ObservableObject {
 
     init() {
         analyzer.painter = painter
-        analyzer.onHint = { [weak self] hint in
+        analyzer.onHint = { [weak self] hint, ready in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    guard let self, self.wanted, self.guide != hint else { return }
-                    self.guide = hint
+                    guard let self, self.wanted else { return }
+                    if self.guide != hint { self.guide = hint }
+                    if self.framed != ready { self.framed = ready }
                 }
             }
         }
@@ -80,10 +82,11 @@ final class CameraMirror: ObservableObject {
 
     func start() {
         wanted = true
+        framed = false
         analyzer.reset()
         access = Self.currentAccess()
         guard access == .granted else { return }
-        if Theme.isVanGogh || Theme.isPixel || Theme.isCassette { watchFrames() }
+        if Theme.isVanGogh || Theme.isPixel || Theme.isCassette || Theme.isF1 { watchFrames() }
         painter.filter = Theme.isPixel ? { PixelCam.pixel8($0) } : { OilPaint.paint($0) }
         let session = self.session
         let needsConfig = !configured
@@ -174,6 +177,7 @@ final class CameraMirror: ObservableObject {
     func stop() {
         wanted = false
         guide = nil
+        framed = false
         frameTimer?.invalidate()
         frameTimer = nil
         painter.enabled = false
@@ -350,7 +354,7 @@ final class FaceGuide: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
     }
 
     let queue = DispatchQueue(label: "notch.camera.vision", qos: .utility)
-    var onHint: ((Hint?) -> Void)?
+    var onHint: ((Hint?, Bool) -> Void)?
     var painter: Painterly?
 
     private let frameLock = NSLock()
@@ -363,12 +367,14 @@ final class FaceGuide: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
     private var candidate: Hint??
     private var current: Hint?? = .none
     private var noFaceStreak = 0
+    private var framed = false
 
     func reset() {
         queue.async { [self] in
             lastSample = 0
             candidate = nil
             current = .none
+            framed = false
             noFaceStreak = 0
         }
     }
@@ -397,14 +403,15 @@ final class FaceGuide: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
             noFaceStreak += 1
             hint = noFaceStreak >= 4 ? .noFace : current ?? nil
         }
-        publish(hint)
+        publish(hint, ready: box != nil && hint == nil)
     }
 
-    private func publish(_ hint: Hint?) {
+    private func publish(_ hint: Hint?, ready: Bool) {
         guard candidate == .some(hint) else { candidate = .some(hint); return }
-        guard current != .some(hint) else { return }
+        guard current != .some(hint) || framed != ready else { return }
         current = .some(hint)
-        onHint?(hint)
+        framed = ready
+        onHint?(hint, ready)
     }
 
     private static func framing(_ b: CGRect) -> Hint? {

@@ -4,6 +4,7 @@ import SwiftUI
 /// Màu chữ lời theo giao diện.
 enum LyricsStyle {
     static var active: Color {
+        if Theme.isF1 { return Racing.accent }
         if Theme.isBeret { return Beret.cream }
         if Theme.isPixel { return PixelPalette.pink }
         if Theme.isCassette { return CassettePalette.label }
@@ -35,7 +36,7 @@ struct LyricsToggleButton: View {
         Button { withAnimation(.easeInOut(duration: 0.25)) { store.showInNotch.toggle() } } label: {
             Group {
                 if Theme.isBeret { BeretIcon(symbol: "quote.bubble", size: 18) }
-                else { Image(systemName: store.showInNotch ? "quote.bubble.fill" : "quote.bubble") }
+                else { RacingSymbol(symbol: store.showInNotch ? "quote.bubble.fill" : "quote.bubble", side: 16) }
             }
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(store.showInNotch ? background : LyricsStyle.ink.opacity(hover.wrappedValue ? 1 : 0.7))
@@ -75,12 +76,16 @@ struct NotchLyricsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             header
+                .overlay(alignment: .leading) {
+                    if Theme.isF1 { Rectangle().fill(Racing.accent).frame(width: 3).offset(x: -7) }
+                }
             LyricsLinesView(store: store, size: 15, spacing: 7, compact: true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(.horizontal, 18)
         .padding(.bottom, 10)
         .frame(maxHeight: .infinity)
+        .background { if Theme.isF1 { RacingLyricsBackdrop() } }
         .onAppear { store.bind(media); store.attach() }
         .onDisappear { store.detach() }
     }

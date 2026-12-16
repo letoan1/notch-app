@@ -151,6 +151,11 @@ final class NotchController {
         settings.$theme.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuildRootView() }
         }.store(in: &cancellables)
+        settings.$racingNumber.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated {
+                if Theme.isF1 { self?.rebuildRootView() }
+            }
+        }.store(in: &cancellables)
         settings.$hotkey.receive(on: DispatchQueue.main).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.applyHotkey() }
         }.store(in: &cancellables)
@@ -775,7 +780,7 @@ final class NotchController {
             wing = nil  // slot đang hoạt động có thể đã đổi
         }
         let wl = wing ?? wingLayout()
-        let size = model.shapeSize(wing: wl.width)
+        let size = model.shapeSize(wings: wl)
         let f = screen.frame
         // Đang kéo file thì nới vùng bắt rộng hơn cho dễ "ném" vào notch.
         let margin: (CGFloat, CGFloat) = fileDragActive && !model.expanded ? (40, 30) : (4, 4)
@@ -784,7 +789,7 @@ final class NotchController {
         let layoutStore = NotchLayoutStore.shared
         let orbL = model.expanded && !model.minimal ? layoutStore.orbInset(.left) : 0
         let orbR = model.expanded && !model.minimal ? layoutStore.orbInset(.right) : 0
-        let hot = NSRect(x: f.midX - size.width / 2 + model.offsetX(skew: wl.skew) - orbL, y: f.maxY - size.height - model.topGap,
+        let hot = NSRect(x: f.midX - size.width / 2 + model.offsetX(wings: wl) - orbL, y: f.maxY - size.height - model.topGap,
                          width: size.width + orbL + orbR, height: size.height + model.topGap)
             .insetBy(dx: -margin.0, dy: -margin.1)
         lastHot = hot
@@ -833,7 +838,9 @@ final class NotchController {
             }
         } else {
             hoverStart = nil
-            if model.expanded, !pinned, !leftDown, Date().timeIntervalSince(lastInside) > Self.closeGrace {
+            let now = Date()
+            if model.expanded, !pinned, !leftDown, now.timeIntervalSince(lastInside) > Self.closeGrace,
+               now >= (model.racingDriverAnnouncement?.expiresAt ?? .distantPast) {
                 // Không thu lại khi chuột còn giữ: đang kéo file ra khỏi khay.
                 setExpanded(false)
             }
@@ -986,6 +993,11 @@ final class NotchController {
         let model = self.model
         let screen = self.screen
         if tray.filter != .all { tray.filter = .all }
+        if Theme.isF1 {
+            // Ô mới tự lăn vào vị trí trong khay F1.
+            urls.forEach(tray.add)
+            return
+        }
         let base = tray.files.count
         var gulpToken = 0
         FlyIn.run(urls: urls, from: point, on: screen, target: { [weak self] i in
@@ -1084,8 +1096,10 @@ final class NotchController {
             if model.expanded {
                 petX = f.midX + (NotchModel.expandedWidth / 2 - 95) * NotchModel.scale
             } else {
-                let w = model.shapeSize(wing: wing.width).width
-                petX = f.midX + model.offsetX(skew: wing.skew) + w / 2 - model.topRadius - model.petWing / 2
+                let petWing = model.petWing(for: wing)
+                guard petWing > 0 else { petX = nil; return }
+                let w = model.shapeSize(wings: wing).width
+                petX = f.midX + model.offsetX(wings: wing) + w / 2 - model.topRadius - petWing / 2
             }
         }
         guard let petX else { return }
@@ -1330,7 +1344,7 @@ final class NotchController {
 
     /// Cánh lúc thu gọn của slot đang hoạt động (cùng cách tính với NotchRootView).
     private func wingLayout() -> WingLayout {
-        WingLayout.resolve(settings: settings, hasTrack: media.hasTrack, calendar: calendar,
+        WingLayout.resolve(settings: settings, track: media.track, calendar: calendar,
                            battery: SystemMonitor.shared.batteryPercent, height: model.notchSize.height)
     }
 
@@ -1404,7 +1418,7 @@ final class NotchController {
     }
 
     private func mouseOnWelcome() -> Bool {
-        let size = model.shapeSize(wing: 0)
+        let size = model.shapeSize(wings: .none)
         let f = screen.frame
         return NSRect(x: f.midX - size.width / 2, y: f.maxY - size.height - model.topGap,
                       width: size.width, height: size.height + model.topGap).contains(NSEvent.mouseLocation)
@@ -1432,9 +1446,13 @@ final class NotchController {
             }
             Haptics.tap(.levelChange)
             // "Khi mở notch": tab cố định. Kéo file (khay) và Claude hỏi vẫn được ưu tiên.
-            if !fileDragActive, permissions.current == nil, let tab = settings.openTab.tab,
-               settings.enabledTabs.contains(tab) {
-                model.tab = tab
+            if !fileDragActive, permissions.current == nil {
+                if Theme.isF1 && settings.showCalendar && calendar.meetingRadio != nil {
+                    model.tab = .media
+                    calendar.resetToToday()
+                } else if let tab = settings.openTab.tab, settings.enabledTabs.contains(tab) {
+                    model.tab = tab
+                }
             }
         }
         if model.expanded != value { expandGeneration += 1 }
@@ -1450,6 +1468,7 @@ final class NotchController {
         applyMinimal()
         if !value {
             pinned = false
+            if model.racingDriverAnnouncement != nil { model.racingDriverAnnouncement = nil }
             if RoostMenu.shared.isNotchMenuOpen { RoostMenu.shared.close() }
             if VietQRStore.shared.panelOpen { VietQRStore.shared.panelOpen = false }
             if ChirpClient.shared.panelOpen { ChirpClient.shared.panelOpen = false }

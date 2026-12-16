@@ -57,7 +57,7 @@ final class BatteryAlerts {
             if level == 10 { warned10 = true }
             AlertCenter.shared.post(NotchAlert(
                 kind: .lowBattery,
-                title: L("Pin yếu", "Battery low"), highlight: "\(s.percent)%",
+                title: Theme.isF1 ? "LOW ENERGY" : L("Pin yếu", "Battery low"), highlight: "\(s.percent)%",
                 subtitle: L("Bật Chế độ nguồn điện thấp hoặc cắm sạc.", "Turn on Low Power Mode or plug in your charger."),
                 icon: .battery(Double(s.percent) / 100), tone: .red,
                 priority: level == 10 ? 2 : 1, duration: level == 10 ? 9 : 6, action: .batterySettings))

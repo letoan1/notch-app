@@ -2,22 +2,28 @@ import SwiftUI
 
 /// Nội dung một bên cánh notch lúc thu gọn, đã quyết theo Cài đặt + trạng thái hiện tại.
 enum WingContent: Equatable {
-    case artwork, equalizer, battery, clock, coffee, claudeUsage, chirp
+    case artwork, equalizer, racingCountdown, racingMiniCar, battery, clock, coffee, claudeUsage, chirp
     case meeting(start: Date, end: Date, video: Bool)
+    case meetingRadio(start: Date), meetingProvider(String)
     case focusTimer(FocusTimer.Session)
+    case racingFocus(FocusTimer.Session, FocusTimer.Compound?, RacingFocusWing.Part)
     /// Live Activity: icon trong vòng tiến độ / chữ ngắn / cả hai gói vào một bên.
     case liveIcon, liveValue, liveBoth
 
     func width(height: CGFloat) -> CGFloat {
         switch self {
         case .artwork, .equalizer: return height
+        case .racingCountdown: return max(height, 62)
+        case .racingMiniCar: return max(height, 56)
         case .clock: return 46
         case .claudeUsage: return 52
         case .chirp: return 64
         case .coffee: return 26
         case .battery: return 58
         case .meeting: return 64
+        case .meetingRadio, .meetingProvider: return 64
         case .focusTimer: return 58
+        case .racingFocus: return max(height, 68)
         case .liveIcon: return height
         case .liveValue: return 56
         case .liveBoth: return 76
@@ -25,7 +31,7 @@ enum WingContent: Equatable {
     }
 }
 
-/// Hai cánh lúc thu gọn. Mỗi bên rộng theo nội dung của nó: bên trống không chừa khoảng đen che menu.
+/// Hai cánh lúc thu gọn, cân qua camera khi hiển thị một cặp thông tin.
 struct WingLayout: Equatable {
     var left: WingContent?
     var right: WingContent?
@@ -35,19 +41,37 @@ struct WingLayout: Equatable {
     var width: CGFloat { (leftWidth + rightWidth) / 2 }
     /// Lệch tâm khi hai bên khác nhau: dời khung sang phải để mép notch vẫn khớp camera.
     var skew: CGFloat { (rightWidth - leftWidth) / 2 }
+    var balancesF1Music: Bool {
+        Theme.isF1 && left == .artwork && (right == .racingMiniCar || right == .racingCountdown || right == .equalizer)
+    }
+    var balancesMeetingRadio: Bool {
+        guard case .meetingRadio? = right else { return false }
+        if case .meetingProvider? = left { return true }
+        return left == .artwork
+    }
+    var balancesF1Focus: Bool {
+        if case .racingFocus(_, _, .tyre)? = left, case .racingFocus(_, _, .clock)? = right { return true }
+        return false
+    }
     static let none = WingLayout(left: nil, right: nil, leftWidth: 0, rightWidth: 0)
 
     /// Chỉ hiện cuộc họp bắt đầu trong vòng 2 giờ tới (hoặc đang diễn ra).
     static let meetingWindow: TimeInterval = 2 * 3600
 
     @MainActor
-    static func resolve(settings: SettingsStore, hasTrack: Bool, calendar: CalendarStore,
+    static func resolve(settings: SettingsStore, track: Track?, calendar: CalendarStore,
                         battery: Int?, height: CGFloat) -> WingLayout {
+        let hasTrack = track != nil
+        let musicIndicator: WingContent = if Theme.isF1, let track, track.duration.isFinite, track.duration > 0 {
+            .racingCountdown
+        } else {
+            .equalizer
+        }
         func content(_ item: SettingsStore.WingItem, auto: WingContent) -> WingContent? {
             switch item {
             case .auto: return hasTrack ? auto : nil
             case .artwork: return hasTrack ? .artwork : nil
-            case .equalizer: return hasTrack ? .equalizer : nil
+            case .equalizer: return hasTrack ? musicIndicator : nil
             case .battery: return battery == nil ? nil : .battery
             case .clock: return .clock
             case .claude: return ClaudeUsage.shared.hasData ? .claudeUsage : nil
@@ -62,31 +86,57 @@ struct WingLayout: Equatable {
                 return .meeting(start: e.start, end: e.end, video: e.meeting != nil)
             }
         }
+        let rightAuto: WingContent = musicIndicator == .racingCountdown ? .racingMiniCar : musicIndicator
         var left = content(settings.leftWing, auto: .artwork)
-        var right = content(settings.rightWing, auto: .equalizer)
+        var right = content(settings.rightWing, auto: rightAuto)
         // Đang giữ máy thức: ly cà phê nhỏ ở bên còn trống (hết chỗ thì thay bên phải).
         if KeepAwake.shared.active {
             if left == nil { left = .coffee } else { right = .coffee }
         }
-        if let session = FocusTimer.shared.session {
+        let focus = FocusTimer.shared
+        let session = focus.session
+        if let session {
             if left == nil, right != nil { left = .focusTimer(session) } else { right = .focusTimer(session) }
+        }
+        if Theme.isF1, settings.showCalendar, settings.rightWing == .auto || settings.rightWing == .meeting,
+           let call = calendar.meetingRadio {
+            right = .meetingRadio(start: call.start)
         }
         // Live Activity (roost live): bên trái trống thì chia đôi kiểu Dynamic Island, không thì gói vào bên phải.
         // Không có chữ (không step, tiến độ, giờ): chỉ icon, cánh hẹp lại cho khỏi lệch.
         let live = LiveActivityCenter.shared
-        if AlertSettings.shared.live, live.primary != nil {
+        let hasLive = AlertSettings.shared.live && live.primary != nil
+        if hasLive {
             if live.primaryHasText {
                 if left == nil { left = .liveIcon; right = .liveValue } else { right = .liveBoth }
             } else {
                 if left == nil { left = .liveIcon } else { right = .liveIcon }
             }
         }
-        return WingLayout(left: left, right: right,
-                          leftWidth: left?.width(height: height) ?? 0, rightWidth: right?.width(height: height) ?? 0)
+        if case .meetingRadio? = right, settings.leftWing == .auto, left == nil,
+           let provider = calendar.meetingRadio?.meeting?.provider {
+            left = .meetingProvider(provider)
+        }
+        if Theme.isF1, let session, focus.compound != nil || session.phase == .rest, !hasLive {
+            if case .meetingRadio? = right {
+                // Giữ radio cuộc họp sắp bắt đầu ở cánh phải.
+            } else {
+                left = .racingFocus(session, focus.compound, .tyre)
+                right = .racingFocus(session, focus.compound, .clock)
+            }
+        }
+        var layout = WingLayout(left: left, right: right,
+                                leftWidth: left?.width(height: height) ?? 0, rightWidth: right?.width(height: height) ?? 0)
+        if layout.balancesF1Music || layout.balancesMeetingRadio {
+            let width = max(layout.leftWidth, layout.rightWidth)
+            layout.leftWidth = width
+            layout.rightWidth = width
+        }
+        return layout
     }
 }
 
-/// Vẽ hai cánh theo WingLayout. Mặc định (Tự động) trông y như bản cũ: ảnh bìa | sóng nhạc.
+/// Vẽ hai cánh theo kích thước mà WingLayout đã tính.
 struct CollapsedWings: View {
     @ObservedObject var media: NowPlaying
     @ObservedObject var system = SystemMonitor.shared
@@ -117,7 +167,10 @@ struct CollapsedWings: View {
                         .overlay(RoundedRectangle(cornerRadius: 5).stroke(VG.yellow, lineWidth: 1.6))
                         .matchedGeometryEffect(id: "artwork", in: ns)
                 } else {
-                    Artwork(image: media.artwork, corner: 6)
+                    Artwork(image: media.artwork, corner: Theme.isF1 ? 3 : 6)
+                        .overlay(alignment: .bottom) {
+                            if Theme.isF1 { Rectangle().fill(Racing.accent).frame(height: 2) }
+                        }
                         .frame(width: height - 12, height: height - 12)
                         .matchedGeometryEffect(id: "artwork", in: ns)
                 }
@@ -130,22 +183,32 @@ struct CollapsedWings: View {
                         MiniReel(spinning: media.isPlaying).frame(width: 13, height: 13)
                     }
                 } else if media.isPlaying {
-                    EqualizerBars(active: true, color: Theme.isVanGogh ? VG.yellow : media.accent)
+                    EqualizerBars(active: true, color: Theme.isF1 ? Racing.accent : Theme.isVanGogh ? VG.yellow : media.accent)
                         .frame(width: height, height: height)
                 } else {
                     // Tạm dừng: nốt nhạc đứng yên thay cho sóng.
-                    Image(systemName: "music.note")
+                    RacingSymbol(symbol: "music.note", side: 14)
                         .font(.ui(9, weight: .semibold))
-                        .foregroundStyle((Theme.isVanGogh ? VG.yellow : media.accent).opacity(0.85))
+                        .foregroundStyle((Theme.isF1 ? Racing.accent : Theme.isVanGogh ? VG.yellow : media.accent).opacity(0.85))
                 }
             }
             .transition(.opacity)
+        case .racingCountdown?:
+            if let track = media.track {
+                RacingCountdownWing(track: track)
+                    .padding(.horizontal, 4)
+            }
+        case .racingMiniCar?:
+            if let track = media.track {
+                RacingMiniCarWing(track: track)
+                    .padding(.horizontal, 4)
+            }
         case .clock?:
             // Cập nhật mỗi phút, không có timer theo giây.
             TimelineView(.everyMinute) { ctx in
                 Text(Self.clock.string(from: ctx.date))
                     .font(.ui(12, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(Theme.isVanGogh ? VG.cream : .white.opacity(0.85))
+                    .foregroundStyle(Theme.isF1 ? Racing.accent : Theme.isVanGogh ? VG.cream : .white.opacity(0.85))
             }
         case .battery?:
             if let percent = system.batteryPercent {
@@ -155,13 +218,19 @@ struct CollapsedWings: View {
                     Text("\(percent)%")
                         .font(.ui(11, weight: .semibold).monospacedDigit())
                         .foregroundStyle(color)
-                    MiniBattery(level: Double(percent) / 100, color: color)
+                    if Theme.isF1 {
+                        RacingMeter(value: Double(percent) / 100, count: 5,
+                                    tint: system.batteryCharging || percent <= 20 ? color : Racing.accent)
+                            .frame(width: 16, height: 8)
+                    } else {
+                        MiniBattery(level: Double(percent) / 100, color: color)
+                    }
                 }
             }
         case let .meeting(start, end, video)?:
             TimelineView(.everyMinute) { ctx in
                 HStack(spacing: 4) {
-                    Image(systemName: video ? "video.fill" : "calendar")
+                    RacingSymbol(symbol: video ? "video.fill" : "calendar", side: 13)
                         .font(.system(size: 9, weight: .semibold))
                     Text(Self.meetingText(start: start, end: end, now: ctx.date))
                         .font(.ui(11, weight: .semibold).monospacedDigit())
@@ -169,12 +238,24 @@ struct CollapsedWings: View {
                 }
                 .foregroundStyle(Theme.isVanGogh ? VG.yellow : Color(red: 0.45, green: 0.75, blue: 1))
             }
+        case let .meetingRadio(start)?:
+            HStack(spacing: 3) {
+                PitIcon(kind: .radio, side: 13)
+                RacingMeetingCountdown(start: start, compact: true)
+            }
+        case let .meetingProvider(provider)?:
+            Text(provider)
+                .font(.ui(10, weight: .bold))
+                .foregroundStyle(Racing.silver)
+                .lineLimit(1)
         case .claudeUsage?:
             ClaudeUsageWing()
         case .chirp?:
             ChirpWing()
         case let .focusTimer(session)?:
             FocusTimerWing(session: session)
+        case let .racingFocus(session, compound, part)?:
+            RacingFocusWing(session: session, compound: compound, part: part)
         case .liveIcon?:
             LiveWing(part: .icon, height: height)
         case .liveValue?:
@@ -182,7 +263,7 @@ struct CollapsedWings: View {
         case .liveBoth?:
             LiveWing(part: .both, height: height)
         case .coffee?:
-            Image(systemName: "cup.and.saucer.fill")
+            RacingSymbol(symbol: "cup.and.saucer.fill", side: 14)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(KeepAwakeButton.activeColor)
         case nil:

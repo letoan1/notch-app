@@ -31,9 +31,15 @@ final class CalendarStore: ObservableObject {
             guard let range = text.range(of: meetingPattern, options: [.regularExpression, .caseInsensitive]),
                   let url = URL(string: String(text[range]))
             else { continue }
-            let host = url.host ?? ""
-            let provider = host.contains("zoom") ? "Zoom" : host.contains("teams") ? "Teams"
-                : host.contains("webex") ? "Webex" : "Meet"
+            guard let host = url.host?.lowercased(), url.user == nil else { continue }
+            let provider: String
+            switch host {
+            case "meet.google.com": provider = "Meet"
+            case "teams.microsoft.com", "teams.live.com": provider = "Teams"
+            case _ where host == "zoom.us" || host.hasSuffix(".zoom.us"): provider = "Zoom"
+            case _ where host.hasSuffix(".webex.com"): provider = "Webex"
+            default: continue
+            }
             return Meeting(url: url, provider: provider)
         }
         return nil
@@ -43,6 +49,10 @@ final class CalendarStore: ObservableObject {
     /// Mọi sự kiện trong dải 7 ngày.
     @Published private(set) var windowEvents: [Item] = []
     @Published private var meetingsToday: [DateInterval] = []
+    /// Dùng cho radio F1, độc lập với tuần đang xem trong notch.
+    @Published private var upcomingCalls: [Item] = []
+
+    var meetingRadio: Item? { MeetingRadioWindow.pick(from: upcomingCalls, now: Date()) }
     var currentMeetingEnd: Date? {
         let now = Date()
         return meetingsToday.filter { $0.start <= now && now < $0.end }.map(\.end).max()
@@ -145,10 +155,13 @@ final class CalendarStore: ObservableObject {
         let cal = Calendar.current
         var marks: [Date] = [cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now))!]
         for meeting in meetingsToday { marks += [meeting.start, meeting.end] }
+        for call in upcomingCalls {
+            marks += [call.start.addingTimeInterval(-MeetingRadioWindow.leadTime), call.start, MeetingRadioWindow.closes(call)]
+        }
         for e in windowEvents where !e.allDay {
             marks += [e.start.addingTimeInterval(-WingLayout.meetingWindow), e.start.addingTimeInterval(-600), e.start, e.end]
         }
-        guard let next = marks.filter({ $0 > now.addingTimeInterval(0.5) }).min() else { return }
+        guard let next = marks.filter({ $0 > now }).min() else { return }
         let t = Timer(fire: next.addingTimeInterval(0.5), interval: 0, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.boundaryReached() }
         }
@@ -195,6 +208,7 @@ final class CalendarStore: ObservableObject {
         reloadGen += 1
         guard access == .granted, let first = days.first, let last = days.last else {
             if !meetingsToday.isEmpty { meetingsToday = [] }
+            if !upcomingCalls.isEmpty { upcomingCalls = [] }
             if !windowEvents.isEmpty { windowEvents = [] }
             if !busyDays.isEmpty { busyDays = [] }
             if !dayLoad.isEmpty { dayLoad = [:] }
@@ -204,20 +218,26 @@ final class CalendarStore: ObservableObject {
         let windowEnd = Calendar.current.date(byAdding: .day, value: 1, to: last)!
         // EventKit đọc trên luồng nền (đổi tuần không làm khựng hiệu ứng); vuốt nhiều tuần liền thì chỉ áp kết quả mới nhất.
         let today = Calendar.current.dateInterval(of: .day, for: Date())!
+        let callsEnd = today.end.addingTimeInterval(MeetingRadioWindow.leadTime)
         let gen = reloadGen, store = self.store
         DispatchQueue.global(qos: .userInitiated).async {
             nonisolated(unsafe) let raw = store.events(matching: store.predicateForEvents(withStart: first, end: windowEnd, calendars: nil))
-            nonisolated(unsafe) let todayEvents = first <= today.start && windowEnd >= today.end ? raw :
-                store.events(matching: store.predicateForEvents(withStart: today.start, end: today.end, calendars: nil))
+            nonisolated(unsafe) let todayEvents = first <= today.start && windowEnd >= callsEnd ? raw :
+                store.events(matching: store.predicateForEvents(withStart: today.start, end: callsEnd, calendars: nil))
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self, gen == self.reloadGen else { return }
-                    let meetings = todayEvents.compactMap { event -> DateInterval? in
-                        guard !event.isAllDay, event.endDate > today.start, event.startDate < today.end,
-                              event.endDate > event.startDate, Self.meeting(in: event) != nil else { return nil }
-                        return DateInterval(start: event.startDate, end: event.endDate)
+                    let calls = todayEvents.compactMap { event -> Item? in
+                        guard !event.isAllDay, event.status != .canceled,
+                              event.attendees?.contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }) != true,
+                              event.endDate > today.start, event.startDate < callsEnd,
+                              event.endDate > event.startDate, let link = Self.meeting(in: event) else { return nil }
+                        return Self.item(event, meeting: link)
                     }
+                    let meetings = calls.filter { $0.start < today.end }.map { DateInterval(start: $0.start, end: $0.end) }
                     if meetings != self.meetingsToday { self.meetingsToday = meetings }
+                    let upcoming = calls.sorted { $0.start < $1.start }
+                    if upcoming != self.upcomingCalls { self.upcomingCalls = upcoming }
                     self.apply(Self.dropDuplicateHolidays(raw), days: days)
                 }
             }
@@ -241,16 +261,17 @@ final class CalendarStore: ObservableObject {
 
         let items = events
             .sorted { ($0.isAllDay ? 0 : 1, $0.startDate) < ($1.isAllDay ? 0 : 1, $1.startDate) }
-            .map {
-                // Các lần lặp của một sự kiện lặp lại dùng chung eventIdentifier: thêm giờ bắt đầu cho id riêng, ổn định.
-                Item(id: "\($0.eventIdentifier ?? $0.title ?? "")|\($0.startDate.timeIntervalSince1970)",
-                     title: $0.title ?? L("(Không tiêu đề)", "(No title)"),
-                     start: $0.startDate, end: $0.endDate, allDay: $0.isAllDay,
-                     color: Color(nsColor: $0.calendar?.color ?? .systemBlue),
-                     meeting: Self.meeting(in: $0))
-            }
+            .map { Self.item($0, meeting: Self.meeting(in: $0)) }
         if items != windowEvents { windowEvents = items }
         scheduleBoundary()
+    }
+
+    private static func item(_ event: EKEvent, meeting: Meeting?) -> Item {
+        // Các lần lặp dùng chung eventIdentifier, nên thêm giờ bắt đầu vào ID.
+        Item(id: "\(event.eventIdentifier ?? event.title ?? "")|\(event.startDate.timeIntervalSince1970)",
+             title: event.title ?? L("(Không tiêu đề)", "(No title)"),
+             start: event.startDate, end: event.endDate, allDay: event.isAllDay,
+             color: Color(nsColor: event.calendar?.color ?? .systemBlue), meeting: meeting)
     }
 
     /// Có cả lịch ngày lễ tiếng Anh lẫn tiếng Việt ("Holidays in Vietnam" + "Ngày lễ ở Việt Nam") thì mỗi ngày lễ

@@ -42,6 +42,7 @@ final class SoundCenter: ObservableObject {
     @Published private(set) var mutedApps: Set<String> = []
     /// Bị từ chối quyền "Ghi âm thanh hệ thống": không chỉnh được âm lượng từng app.
     @Published private(set) var permissionDenied = false
+    @Published private(set) var meetingDuckedApp: String?
     @Published var remember: Bool {
         didSet {
             UserDefaults.standard.set(remember, forKey: Self.rememberKey)
@@ -59,6 +60,7 @@ final class SoundCenter: ObservableObject {
     private var processListeners: [AudioObjectID: AudioObjectPropertyListenerBlock] = [:]
     private var deviceListeners: [(AudioObjectID, AudioObjectPropertyAddress, AudioObjectPropertyListenerBlock)] = []
     private var observers: [NSObjectProtocol] = []
+    private var meetingDuckTimer: Timer?
 
     private init() {
         let d = UserDefaults.standard
@@ -68,7 +70,12 @@ final class SoundCenter: ObservableObject {
             mutedApps = Set(d.stringArray(forKey: Self.mutedKey) ?? [])
         }
         engine.onDenied = { [weak self] in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.permissionDenied = true } }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self?.permissionDenied = true
+                    self?.restoreMeetingMusic()
+                }
+            }
         }
     }
 
@@ -273,7 +280,35 @@ final class SoundCenter: ObservableObject {
         apply(app)
     }
 
-    private func effectiveGain(_ app: String) -> Float { mutedApps.contains(app) ? 0 : gain(for: app) }
+    func canDuckMeetingMusic(_ app: String) -> Bool {
+        guard #available(macOS 14.2, *) else { return false }
+        return !permissionDenied && outputID != 0 && allProcesses[app]?.active == true && !isMuted(app)
+    }
+
+    func duckMeetingMusic(_ app: String, until end: Date) {
+        guard end > Date(), canDuckMeetingMusic(app) else { return }
+        restoreMeetingMusic()
+        meetingDuckedApp = app
+        apply(app)
+        let timer = Timer(fire: end, interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.restoreMeetingMusic() }
+        }
+        meetingDuckTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    func restoreMeetingMusic() {
+        meetingDuckTimer?.invalidate()
+        meetingDuckTimer = nil
+        guard let app = meetingDuckedApp else { return }
+        meetingDuckedApp = nil
+        apply(app)
+    }
+
+    private func effectiveGain(_ app: String) -> Float {
+        if mutedApps.contains(app) { return 0 }
+        return gain(for: app) * (meetingDuckedApp == app ? 0.25 : 1)
+    }
 
     /// Bỏ giọng ca sĩ (Karaoke): app đang bỏ giọng và mức bỏ (0 = giữ nguyên, 1 = bỏ hết). Không lưu.
     /// Chỉ khi > 0 mới cần tap; về 0 thì gỡ tap ngay, nhạc lại đi thẳng ra loa.
@@ -321,7 +356,8 @@ final class SoundCenter: ObservableObject {
     }
 
     private func applyAll(rebuild: Bool) {
-        let keys = Set(gains.keys).union(mutedApps).union(engine.activeApps).union([karaokeApp].compactMap { $0 })
+        let keys = Set(gains.keys).union(mutedApps).union(engine.activeApps)
+            .union([karaokeApp, meetingDuckedApp].compactMap { $0 })
         for app in keys { apply(app, rebuild: rebuild) }
     }
 

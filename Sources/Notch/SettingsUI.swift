@@ -312,10 +312,15 @@ struct SRow<Control: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 16, weight: .regular))
-                .foregroundStyle(.secondary)
-                .frame(width: 26)
+            Group {
+                if Theme.isF1 {
+                    RacingIconBadge(symbol: icon, side: 22)
+                } else {
+                    Image(systemName: icon)
+                        .font(.system(size: 16, weight: .regular))
+                        .foregroundStyle(.secondary)
+                }
+            }.frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 13.5))
                 if let detail {
@@ -451,6 +456,8 @@ struct SIconTile: View {
     var body: some View {
         if let appIcon {
             AppIconTile(image: appIcon, size: size)
+        } else if Theme.isF1 {
+            RacingIconBadge(symbol: symbol, side: size)
         } else {
             IconTileArt(color: color, size: size) {
                 AppSymbol(name: symbol, dot: ChirpMark.yellow).font(.system(size: size * 0.52, weight: .semibold))

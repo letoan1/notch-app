@@ -79,13 +79,19 @@ final class EdgeLight: ObservableObject {
 }
 
 private struct EdgeLightView: View {
+    @ObservedObject private var settings = SettingsStore.shared
     let width: CGFloat
     private let warm = Color(red: 1.0, green: 0.95, blue: 0.86)
 
     var body: some View {
         ZStack {
             // Lớp sáng chính + lớp tán mềm vào trong cho giống đèn thật.
-            Rectangle().strokeBorder(warm, lineWidth: width)
+            if settings.theme == .f1 {
+                Rectangle().inset(by: width / 2)
+                    .stroke(warm, style: StrokeStyle(lineWidth: width, dash: [36, 3]))
+            } else {
+                Rectangle().strokeBorder(warm, lineWidth: width)
+            }
             Rectangle().strokeBorder(warm.opacity(0.55), lineWidth: width * 1.6)
                 .blur(radius: width * 0.5)
         }

@@ -20,9 +20,10 @@ struct NotchRootView: View {
     private var ns = Namespace()
 
     var body: some View {
-        let wings = WingLayout.resolve(settings: settings, hasTrack: media.hasTrack, calendar: calendar,
+        let wings = WingLayout.resolve(settings: settings, track: media.track, calendar: calendar,
                                        battery: system.batteryPercent, height: model.notchSize.height)
-        let size = model.shapeSize(wing: wings.width)
+        let size = model.shapeSize(wings: wings)
+        let petWing = model.petWing(for: wings)
         let shape = NotchShape(topRadius: model.topRadius, bottomRadius: model.bottomRadius,
                                pixel: Theme.isPixel && (model.expanded || model.welcome || model.pill), pill: model.pill)
         let notch = model.notchSize
@@ -41,6 +42,9 @@ struct NotchRootView: View {
         // thay vì layout lại chữ ở mỗi frame animation.
         ZStack(alignment: .top) {
             shape.fill(Theme.isBeret && model.expanded ? Beret.surface : Theme.isCassette ? CassettePalette.background : Color.black)
+            if Theme.isF1 && (open || model.alert != nil) {
+                RacingSurface().frame(width: size.width, height: size.height)
+            }
             if Theme.isVanGogh && model.expanded {
                 // Cố định ở kích thước cuối: khung lớn dần chỉ "lộ" tranh ra, không co giãn ảnh mỗi khung hình.
                 VGPanelBackground()
@@ -83,17 +87,17 @@ struct NotchRootView: View {
                     }
                 }
                 .frame(width: notch.width + peek.wing * 2, height: notch.height)
-                .offset(x: -model.petWing / 2)
+                .offset(x: -petWing / 2)
                 .transition(.notchContent)
             } else if wings.width > 0 {
                 CollapsedWings(media: media, layout: wings, height: notch.height, ns: ns.wrappedValue)
                     .frame(width: notch.width + wings.width * 2, height: notch.height)
-                    .offset(x: -model.petWing / 2)
+                    .offset(x: -petWing / 2)
                     .transition(.notchContent)
             }
-            if model.petShown {
+            if petWing > 0 {
                 PetView()
-                    .frame(width: model.petWing, height: notch.height)
+                    .frame(width: petWing, height: notch.height)
                     .padding(.trailing, model.topRadius)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .transition(.notchContent)
@@ -124,7 +128,7 @@ struct NotchRootView: View {
                 // Van Gogh: quầng xanh cobalt pha vàng của tranh thay cho màu ảnh bìa.
                 shape.fill(Theme.isVanGogh
                            ? AnyShapeStyle(LinearGradient(colors: [VG.cobalt, VG.yellow, VG.cobalt], startPoint: .leading, endPoint: .trailing))
-                           : AnyShapeStyle(media.accent))
+                           : AnyShapeStyle(Theme.isF1 ? Racing.accent : media.accent))
                     .blur(radius: 9)
                     .opacity(0.7)
                     .transition(.asymmetric(insertion: .opacity.animation(.easeIn(duration: 0.4).delay(0.35)),
@@ -158,7 +162,7 @@ struct NotchRootView: View {
         // "Nuốt" file vừa bay tới: phình nhẹ rồi nảy về.
         .scaleEffect(model.gulp ? 1.04 : 1, anchor: .top)
         .animation(.spring(response: 0.22, dampingFraction: 0.45), value: model.gulp)
-        .offset(x: model.offsetX(skew: wings.skew), y: model.topGap)
+        .offset(x: model.offsetX(wings: wings), y: model.topGap)
         .animation(spring, value: settings.showPet)
         .animation(spring, value: settings.expandedSize)
         .animation(model.expanded ? .spring(response: 0.46, dampingFraction: 0.72)
@@ -214,10 +218,11 @@ struct ChargeWings: View {
     var body: some View {
         HStack(spacing: 0) {
             HStack(spacing: 4) {
-                Image(systemName: "bolt.fill")
+                RacingSymbol(symbol: "bolt.fill", side: 14)
                     .font(.ui(11, weight: .bold))
                     .foregroundStyle(green)
-                Text(peek.charging ? L("Đang sạc", "Charging") : L("Đã cắm sạc", "Plugged in"))
+                Text(Theme.isF1 && peek.charging ? "ERS CHARGING" :
+                        peek.charging ? L("Đang sạc", "Charging") : L("Đã cắm sạc", "Plugged in"))
                     .font(Theme.isCassette ? .hand(13) : .ui(11, weight: .semibold))
                     .foregroundStyle(Theme.isCassette ? CassettePalette.ink : .white.opacity(0.85))
                     .lineLimit(1)
@@ -232,7 +237,13 @@ struct ChargeWings: View {
                 Text("\(peek.percent)%")
                     .font(.ui(12, weight: .semibold).monospacedDigit())
                     .foregroundStyle(green)
-                BatteryGlyph(level: Double(peek.percent) / 100, color: green)
+                if Theme.isF1 {
+                    RacingMeter(value: Double(peek.percent) / 100, count: 12, tint: green)
+                        .frame(width: 45, height: 9)
+                        .overlay { if peek.charging { RacingSweep(tint: .white) } }
+                } else {
+                    BatteryGlyph(level: Double(peek.percent) / 100, color: green)
+                }
             }
             .frame(width: wing)
         }
@@ -249,7 +260,7 @@ struct AudioWings: View {
         let cassette = Theme.isCassette
         HStack(spacing: 0) {
             HStack(spacing: 6) {
-                Image(systemName: symbol)
+                RacingSymbol(symbol: symbol, side: 16)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(cassette ? CassettePalette.ink : .white)
                 Text(name)
@@ -288,7 +299,7 @@ struct ScreenshotWings: View {
                 if let thumb {
                     Image(nsImage: thumb).resizable().aspectRatio(contentMode: .fill)
                 } else {
-                    Image(systemName: "camera.viewfinder").font(.system(size: 14, weight: .semibold))
+                    RacingSymbol(symbol: "camera.viewfinder", side: 16).font(.system(size: 14, weight: .semibold))
                 }
             }
             .frame(width: 36, height: 22)
@@ -355,12 +366,16 @@ struct ExpandedView: View {
     @ObservedObject var lyrics = LyricsStore.shared
     @ObservedObject var layoutStore = NotchLayoutStore.shared
     @ObservedObject var usageAPI = ClaudeUsageAPI.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     // Hiệu ứng đổi tab chỉ 0,3 s mỗi lần bấm: giữ cả khi tiết kiệm pin.
-    private var tabFX: Bool { (Theme.isPixel || Theme.isCassette || Theme.isVanGogh) && permissions.current == nil }
+    private var racingMotion: Bool { Theme.isF1 && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled }
+    private var tabFX: Bool { (Theme.isPixel || Theme.isCassette || Theme.isVanGogh || racingMotion) && permissions.current == nil }
 
     var body: some View {
+        let contentVisible = shown.wrappedValue || model.racingDriverAnnouncement != nil
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
+            HStack(spacing: Theme.isF1 ? 3 : 6) {
+                if Theme.isF1 { DriverNumberButton(settings: settings, select: selectDriver) }
                 ForEach(settings.enabledTabs, id: \.self) { tab in
                     switch tab {
                     case .media:
@@ -396,7 +411,7 @@ struct ExpandedView: View {
                             team.close()
                         }
                     case .sound:
-                        TabPill(symbol: "speaker.wave.2.fill", title: tab.title, selected: model.tab == .sound) {
+                        TabPill(symbol: Theme.isF1 ? "headphones" : "speaker.wave.2.fill", title: tab.title, selected: model.tab == .sound) {
                             projects.close()
                             model.tab = .sound
                             qr.panelOpen = false
@@ -433,7 +448,10 @@ struct ExpandedView: View {
                 HeaderStatusPill()
                 HeaderToolbarItems(model: model, media: media, settings: settings)
                 if tray.draggingFiles && team.state == .online && !team.panelOpen {
-                    Text("TeamLink").font(.ui(11)).padding(4)
+                    HStack(spacing: 4) {
+                        if Theme.isF1 { PitIcon(kind: .crew, side: 14) }
+                        Text("TeamLink").font(.ui(11))
+                    }.padding(4)
                         .onDrop(of: [.fileURL], isTargeted: Binding(get: { false }, set: { hovering in
                             if hovering { team.present() }
                         })) { _ in false }
@@ -446,9 +464,14 @@ struct ExpandedView: View {
             .background(alignment: .trailing) {
                 if Theme.isVanGogh { VGScrim(strength: 0.75).frame(width: 190, height: notchHeight * 2.2).offset(x: 30) }
             }
-            .opacity(shown.wrappedValue ? 1 : 0)
-            .offset(y: shown.wrappedValue ? 0 : -5)
-            .animation(.spring(response: 0.36, dampingFraction: 0.85).delay(0.05), value: shown.wrappedValue)
+            .opacity(contentVisible ? 1 : 0)
+            .mask {
+                if racingMotion {
+                    Rectangle().scaleEffect(x: contentVisible ? 1 : 0.24, y: 1)
+                } else { Rectangle() }
+            }
+            .offset(y: contentVisible ? 0 : -5)
+            .animation(.spring(response: 0.36, dampingFraction: 0.85).delay(0.05), value: contentVisible)
 
             // Pixel / Cassette / Van Gogh: đổi tab có hiệu ứng riêng (ô vuông tan, tua băng, quét cọ).
             ZStack(alignment: .top) {
@@ -551,10 +574,10 @@ struct ExpandedView: View {
                     .foregroundStyle(.white.opacity(0.5))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                HStack(spacing: 0) {
+                HStack(spacing: Theme.isF1 ? 10 : 0) {
                     if settings.showMedia {
                     Group {
-                        if lyrics.showInNotch, LyricsStore.supports(lyrics.track) {
+                        if !Theme.isF1, lyrics.showInNotch, LyricsStore.supports(lyrics.track) {
                             NotchLyricsView(media: media)
                         } else if Theme.isBeret {
                             BeretPlayer(media: media)
@@ -564,6 +587,8 @@ struct ExpandedView: View {
                             VGPlayerView(media: media, track: track)
                         } else if let track = media.track {
                             PlayerView(media: media, track: track, ns: ns)
+                        } else if Theme.isF1 {
+                            RacingIdle()
                         } else {
                             Text(L("Không có nhạc đang phát", "Nothing playing"))
                                 .font(.ui(13))
@@ -578,10 +603,10 @@ struct ExpandedView: View {
                             LyricsToggleButton().padding(Theme.isCassette ? 6 : 4)
                         }
                     }
-                    .frame(width: settings.showCalendar ? 350 : nil)
+                    .frame(width: settings.showCalendar ? (Theme.isF1 ? 332 : 350) : nil)
                     .frame(maxWidth: settings.showCalendar ? nil : .infinity)
                     }
-                    if settings.showMedia && settings.showCalendar {
+                    if settings.showMedia && settings.showCalendar && !Theme.isF1 {
                         Rectangle().fill(Theme.isBeret ? Beret.sage.opacity(0.28) : Theme.isVanGogh ? VG.muted.opacity(0.3) : .white.opacity(0.08))
                             .frame(width: 1)
                             .padding(.bottom, 16)
@@ -592,25 +617,60 @@ struct ExpandedView: View {
                         } else if Theme.isCassette {
                             TearOffCalendar(calendar: calendar)
                         } else {
-                            CalendarWidget(calendar: calendar)
+                            CalendarWidget(calendar: calendar, media: media)
                                 .background { if Theme.isVanGogh { VGScrim(strength: 0.55).padding(-10) } }
                         }
+                    }
+                }
+                .padding(.horizontal, Theme.isF1 ? 10 : 0)
+                .padding(.bottom, Theme.isF1 ? 8 : 0)
+                .background {
+                    if Theme.isF1 {
+                        RoundedRectangle(cornerRadius: 9).fill(Color(white: 0.035))
+                            .padding(.bottom, 8)
                     }
                 }
             }
             }
             .id(tabFX ? AnyHashable(model.tab) : AnyHashable(0))
-            .transition(.themedTab)
+            .transition(Theme.isF1 && !racingMotion ? .identity : .themedTab)
+            .overlay(alignment: .top) {
+                if racingMotion && permissions.current == nil {
+                    RacingSweep().frame(height: 3).id(model.tab)
+                }
+            }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .animation(tabFX ? .easeOut(duration: Theme.isPixel ? 0.25 : 0.3) : nil, value: model.tab)
-            .opacity(shown.wrappedValue ? 1 : 0)
-            .offset(y: shown.wrappedValue ? 0 : 10)
-            .animation(.spring(response: 0.42, dampingFraction: 0.82).delay(0.11), value: shown.wrappedValue)
+            .opacity(contentVisible ? 1 : 0)
+            .offset(y: contentVisible ? 0 : 10)
+            .animation(.spring(response: 0.42, dampingFraction: 0.82).delay(0.11), value: contentVisible)
+        }
+        .overlay {
+            if racingMotion, let notice = model.racingDriverAnnouncement {
+                RacingSweep(tint: notice.driver.tint).opacity(0.36).id(notice.startedAt)
+            }
         }
         // Chip mức dùng: mở tab Mức dùng AI; tab đó tắt thì vẫn thả bảng nhỏ xuống như cũ.
         .overlay(alignment: .topTrailing) {
             if !settings.showAI { ClaudeUsagePanelHost().padding(.top, notchHeight + 2).padding(.trailing, 14) }
+        }
+        .overlay(alignment: .topLeading) {
+            if Theme.isF1, let announcement = model.racingDriverAnnouncement {
+                RacingDriverAnnouncement(driver: announcement.driver, startedAt: announcement.startedAt)
+                    .id(announcement.startedAt)
+                    .padding(.leading, 18)
+                    .padding(.top, notchHeight + 4)
+                    .transition(reduceMotion ? .identity : .opacity)
+                    .allowsHitTesting(false)
+            }
+        }
+        .task(id: model.racingDriverAnnouncement?.expiresAt) {
+            guard let announcement = model.racingDriverAnnouncement else { return }
+            do { try await Task.sleep(for: .seconds(max(0, announcement.expiresAt.timeIntervalSinceNow))) }
+            catch { return }
+            guard model.racingDriverAnnouncement?.expiresAt == announcement.expiresAt else { return }
+            withAnimation(reduceMotion ? nil : .easeIn(duration: 0.18)) { model.racingDriverAnnouncement = nil }
         }
         .onChange(of: usageAPI.panelOpen) { _, open in
             guard open, settings.showAI else { return }
@@ -635,6 +695,11 @@ struct ExpandedView: View {
         )) { providers in
             acceptDrop(providers, intoTray: tray.draggingFiles || NSEvent.modifierFlags.contains(.option))
         }
+    }
+
+    private func selectDriver(_ driver: RacingEntry) {
+        model.racingDriverAnnouncement = .init(driver: driver)
+        if settings.racingNumber != driver.id { settings.racingNumber = driver.id }
     }
 
     private func acceptDrop(_ providers: [NSItemProvider], intoTray: Bool) -> Bool {
@@ -708,7 +773,7 @@ struct QueueStrip: View {
         let cassette = Theme.isCassette
         return Button { center.select(r.id) } label: {
             HStack(spacing: 3) {
-                Image(systemName: r.state.isWaiting ? r.kindSymbol : r.state.symbol)
+                RacingSymbol(symbol: r.state.isWaiting ? r.kindSymbol : r.state.symbol, side: 12)
                     .font(.system(size: 8, weight: .bold))
                 Text(r.project.isEmpty ? "\(i + 1)" : r.project)
                     .font(.ui(10, weight: selected ? .bold : .medium))
@@ -747,9 +812,10 @@ struct TabPill: View {
             .font(.ui(11, weight: .semibold))
             .foregroundStyle(Theme.isCassette ? CassettePalette.ink
                              : Theme.isVanGogh ? (selected ? VG.ink : VG.cream)
+                             : Theme.isF1 ? (selected ? Racing.ink : Racing.silver)
                              : .white.opacity(selected ? 0.95 : 0.45))
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
+            .padding(.horizontal, Theme.isF1 ? 6 : 9)
+            .padding(.vertical, Theme.isF1 ? 3 : 4)
             .background(TabBackground(selected: selected))
             .overlay(alignment: .topTrailing) {
                 if let badge {
@@ -764,7 +830,7 @@ struct TabPill: View {
                         .id(badge)
                         .transition(.asymmetric(insertion: .scale(scale: 1.7).combined(with: .opacity),
                                                 removal: .opacity))
-                        .offset(x: 3, y: -3)
+                        .offset(x: Theme.isF1 ? 5 : 3, y: -3)
                 }
             }
             .contentShape(Capsule())
@@ -799,62 +865,79 @@ struct PlayerView: View {
     let ns: Namespace.ID
 
     var body: some View {
-        HStack(spacing: 20) {
-            Artwork(image: media.artwork, corner: 18)
-                .frame(width: 104, height: 104)
-                .matchedGeometryEffect(id: "artwork", in: ns)
-                .background(ArtworkGlow(image: media.artwork))
-                .contentShape(Rectangle())
-                .onTapGesture { media.openPlayer() }
-                .help(L("Mở \(track.appName)", "Open \(track.appName)"))
-                .overlay(alignment: .bottomTrailing) {
-                    SourceBadges(media: media, bundleID: track.bundleID).offset(x: 7, y: 7)
-                }
-
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top, spacing: 6) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(track.title)
-                            .font(.ui(17, weight: .bold))
-                            .foregroundStyle(.white)
-                        HStack(spacing: 8) {
-                            Text(track.artist)
-                                .font(.ui(14))
-                                .foregroundStyle(.white.opacity(0.6))
-                            if track.isPlaying {
-                                EqualizerBars(active: true, color: media.accent)
-                                    .frame(width: 16, height: 14)
-                            }
-                        }
+        Group {
+            if Theme.isF1 {
+                RacingCircuitPlayer(media: media, selection: media.racingCircuit, track: track, cover: cover(compact: true))
+            } else {
+                HStack(spacing: 20) {
+                    cover(compact: false)
+                    VStack(alignment: .leading, spacing: 10) {
+                        metadata
+                        ProgressRow(track: track, accent: media.accent, seek: media.seek)
+                        controls()
                     }
-                    .lineLimit(1)
-                    .contentShape(Rectangle())
-                    .onTapGesture { media.openPlayer() }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    // Lời bài hát + hẹn giờ tắt nhạc: một cụm chip cùng kiểu ở góc.
-                    PlayerCornerButtons()
                 }
-
-                ProgressRow(track: track, accent: media.accent, seek: media.seek)
-
-                // Trộn / lặp chỉ hiện khi nguồn cho điều khiển (Spotify, Music…); hàng chật nên khít lại.
-                let modes = media.modes
-                let key: CGFloat? = modes != nil && Theme.isPixel ? 40 : nil
-                HStack(spacing: modes == nil ? 14 : 4) {
-                    if let modes { ModeButton(kind: .shuffle, modes: modes, compact: Theme.isPixel, action: media.toggleShuffle) }
-                    ControlButton(symbol: "backward.fill", size: 18, width: key, action: media.previous)
-                    ControlButton(symbol: track.isPlaying ? "pause.fill" : "play.fill", size: 24, width: key, action: media.playPause)
-                    ControlButton(symbol: "forward.fill", size: 18, width: key, action: media.next)
-                    if let modes { ModeButton(kind: .repeatMode, modes: modes, compact: Theme.isPixel, action: media.cycleRepeat) }
-                }
-                .frame(maxWidth: .infinity)
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 12)
+        .padding(.horizontal, Theme.isF1 ? 8 : 20)
+        .padding(.bottom, Theme.isF1 ? 0 : 12)
         .frame(maxHeight: .infinity)
         .overlay { if Theme.isPixel { PixelLevelUpBanner() } }
         .onAppear { media.refreshModes(force: true) }
+    }
+
+    private func cover(compact: Bool) -> some View {
+        let side: CGFloat? = compact ? nil : 104
+        return Artwork(image: media.artwork, corner: compact ? 6 : 18)
+            .frame(width: side, height: side)
+            .matchedGeometryEffect(id: "artwork", in: ns)
+            .background { if !compact { ArtworkGlow(image: media.artwork) } }
+            .contentShape(Rectangle())
+            .onTapGesture { media.openPlayer() }
+            .help(L("Mở \(track.appName)", "Open \(track.appName)"))
+            .overlay(alignment: .bottomTrailing) {
+                SourceBadges(media: media, bundleID: track.bundleID, size: compact ? 12 : 26)
+                    .offset(x: compact ? 3 : 7, y: compact ? 3 : 7)
+            }
+    }
+
+    private var metadata: some View {
+        HStack(alignment: .top, spacing: 6) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(track.title)
+                    .font(.ui(17, weight: .bold))
+                    .foregroundStyle(.white)
+                HStack(spacing: 8) {
+                    Text(track.artist)
+                        .font(.ui(14))
+                        .foregroundStyle(.white.opacity(0.6))
+                    if track.isPlaying {
+                        EqualizerBars(active: true, color: media.accent)
+                            .frame(width: 16, height: 14)
+                    }
+                }
+            }
+            .lineLimit(1)
+            .contentShape(Rectangle())
+            .onTapGesture { media.openPlayer() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Lời bài hát + hẹn giờ tắt nhạc: một cụm chip cùng kiểu ở góc.
+            PlayerCornerButtons()
+        }
+    }
+
+    private func controls() -> some View {
+        // Trộn / lặp chỉ hiện khi nguồn cho điều khiển (Spotify, Music…); hàng chật nên khít lại.
+        let modes = media.modes
+        let key: CGFloat? = modes != nil && Theme.isPixel ? 40 : nil
+        return HStack(spacing: modes == nil ? 14 : 4) {
+            if let modes { ModeButton(kind: .shuffle, modes: modes, compact: Theme.isPixel, action: media.toggleShuffle) }
+            ControlButton(symbol: "backward.fill", size: 18, width: key, action: media.previous)
+            ControlButton(symbol: track.isPlaying ? "pause.fill" : "play.fill", size: 24, width: key, action: media.playPause)
+            ControlButton(symbol: "forward.fill", size: 18, width: key, action: media.next)
+            if let modes { ModeButton(kind: .repeatMode, modes: modes, compact: Theme.isPixel, action: media.cycleRepeat) }
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -981,16 +1064,22 @@ struct ProgressRow: View {
 /// Mốc thời gian đúng lúc vị trí bài hát sang giây mới (đang dừng thì chỉ một mốc).
 struct SecondTicks: TimelineSchedule {
     let track: Track
+    var countingDown = false
 
     func entries(from start: Date, mode: TimelineScheduleMode) -> AnyIterator<Date> {
         var first = true
         guard track.isPlaying else {
             return AnyIterator { defer { first = false }; return first ? start : nil }
         }
-        let pos = track.position(at: start)
-        var next = start.addingTimeInterval(floor(pos) + 1 - pos + 0.01)
+        let position = track.position(at: start)
+        let remaining = track.duration - position
+        let fraction = remaining - floor(remaining)
+        let delay = countingDown ? (fraction > 0 ? fraction : 1) : floor(position) + 1 - position
+        var next = start.addingTimeInterval(delay + 0.01)
+        let end = countingDown ? start.addingTimeInterval(remaining + 0.02) : .distantFuture
         return AnyIterator {
             if first { first = false; return start }
+            guard next <= end else { return nil }
             defer { next = next.addingTimeInterval(1) }
             return next
         }
@@ -1134,7 +1223,18 @@ struct ControlButton: View {
 
     var body: some View {
         Button(action: action) {
-            if Theme.isVanGogh {
+            if Theme.isF1 {
+                let primary = symbol.hasPrefix("pause") || symbol.hasPrefix("play")
+                Image(systemName: symbol)
+                    .font(.system(size: size, weight: .heavy))
+                    .foregroundStyle(primary ? Racing.ink : .white)
+                    .frame(width: (width ?? 25) - 2, height: 20)
+                    .background(PitPlate(rake: 3).fill(primary ? Racing.accent : Racing.graphite))
+                    .overlay(PitPlate(rake: 3).stroke(.white.opacity(0.2), lineWidth: 0.8))
+                    .brightness(hovering ? 0.15 : 0)
+                    .frame(width: width ?? 25, height: 27)
+                    .contentShape(Rectangle())
+            } else if Theme.isVanGogh {
                 VGControlFace(symbol: symbol, size: size, hovering: hovering)
                     .contentShape(Circle())
             } else {
@@ -1178,7 +1278,7 @@ struct Artwork: View {
                 }
                 .transition(.opacity)
             } else {
-                Image(systemName: "music.note").foregroundStyle(.white.opacity(0.5))
+                RacingSymbol(symbol: "music.note", side: 17).foregroundStyle(.white.opacity(0.5))
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.isPixel ? 2 : corner))
@@ -1220,7 +1320,7 @@ final class EqualizerLayerView: NSView {
         wantsLayer = true
         for _ in 0..<4 {
             let bar = CALayer()
-            bar.cornerRadius = Theme.isPixel ? 0 : Self.barWidth / 2
+            bar.cornerRadius = Theme.isPixel || Theme.isF1 ? 0 : Self.barWidth / 2
             layer?.addSublayer(bar)
             bars.append(bar)
         }
@@ -1258,7 +1358,11 @@ final class EqualizerLayerView: NSView {
                 bar.contentsGravity = .resize
             }
         } else {
-            bars.forEach { $0.contents = nil; $0.backgroundColor = color.cgColor }
+            let lights = Theme.isF1 ? [color, color, NSColor.systemYellow, NSColor.systemRed] : []
+            for (index, bar) in bars.enumerated() {
+                bar.contents = nil
+                bar.backgroundColor = (lights.isEmpty ? color : lights[index]).cgColor
+            }
         }
         CATransaction.commit()
         self.active = active

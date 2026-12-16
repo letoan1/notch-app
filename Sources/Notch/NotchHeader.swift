@@ -23,6 +23,9 @@ struct HeaderPalette {
         case .beret:
             return .init(fill: Beret.surface, border: Beret.sage.opacity(0.4), text: Beret.cream,
                          secondary: Beret.accent, track: Beret.sage.opacity(0.6), radius: 9)
+        case .f1:
+            return .init(fill: Racing.graphite, border: Racing.accent.opacity(0.6), text: .white,
+                         secondary: Racing.silver, track: Racing.silver.opacity(0.22), radius: 4)
         case .standard:
             return .init(fill: .white.opacity(0.08), border: .white.opacity(0.1), text: .white,
                          secondary: .white.opacity(0.5), track: .white.opacity(0.16), radius: 11)
@@ -67,7 +70,7 @@ struct HeaderStatusPill: View {
                         HStack(spacing: 3) {
                             Group {
                                 if Theme.isBeret { BeretIcon(symbol: "cup.and.saucer.fill") }
-                                else { Image(systemName: "cup.and.saucer.fill") }
+                                else { RacingSymbol(symbol: "cup.and.saucer.fill", side: 14) }
                             }.font(.system(size: 10, weight: .semibold))
                             if awake.endsAt != nil {
                                 TimelineView(.everyMinute) { ctx in
@@ -104,7 +107,9 @@ struct HeaderStatusPill: View {
         let needle = used >= 90 ? "100" : used >= 60 ? "67" : used >= 40 ? "50" : used >= 15 ? "33" : "0"
         let symbol = "gauge.with.dots.needle.\(needle)percent"
         Group {
-            if Theme.isBeret {
+            if Theme.isF1 {
+                PitIcon(kind: .dial, level: Double(used) / 100, tint: l.map { ClaudeUsage.color($0) } ?? Racing.accent)
+            } else if Theme.isBeret {
                 BeretIcon(symbol: symbol, size: 17, meterInk: l.map { ClaudeUsage.color($0) } ?? Beret.blue)
             } else {
                 Image(systemName: symbol)

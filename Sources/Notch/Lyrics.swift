@@ -88,6 +88,10 @@ final class LyricsStore: ObservableObject {
 
     var track: Track? { media?.track }
 
+    func status(for track: Track) -> Status {
+        loadedKey == Self.key(track) ? status : .loading
+    }
+
     /// Đo lại độ trễ âm thanh và dòng đang hát (bật / tắt AI, đổi loa).
     func resync() { pushVocal(force: true); sync() }   // gắn / gỡ tap trước rồi mới đo độ trễ
 

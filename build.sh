@@ -33,6 +33,7 @@ cp Resources/TeamLink/index.js "$APP/Contents/Resources/team-link-worker.js"
 # Giao diện Van Gogh: nền tranh + hoạ sĩ chibi (ảnh tạo bằng AI).
 cp Resources/Beret/*.png Resources/Beret/*.ttf Resources/Beret/*.txt "$APP/Contents/Resources/"
 cp -R Resources/Beret/Icons "$APP/Contents/Resources/BeretIcons"
+cp -R Resources/Racing "$APP/Contents/Resources/"
 cp Resources/VanGogh/vangogh-panel.jpg Resources/VanGogh/vangogh-painter.png "$APP/Contents/Resources/"
 # Video ngắn "Tuỳ biến notch" trong màn hướng dẫn (dựng bằng design/video/render-guide.mjs).
 cp Resources/Guide/*.mp4 "$APP/Contents/Resources/"

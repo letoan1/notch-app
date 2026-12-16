@@ -10,10 +10,35 @@ struct MirrorView: View {
         HStack(spacing: 16) {
             preview
                 .frame(width: 300)
+                .overlay(alignment: .topLeading) {
+                    if Theme.isF1 {
+                        let driver = Racing.driver
+                        let code = driver.name.split(separator: " ").last?.prefix(3).uppercased() ?? ""
+                        HStack {
+                            RacingLabel(text: "Onboard  /  \(driver.id) \(code)")
+                                .padding(5).background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 3))
+                            Spacer()
+                            if camera.frameState == .live && camera.framed {
+                                RacingLabel(text: L("Sẵn sàng", "Ready"), color: .green)
+                                    .padding(5).background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 3))
+                            }
+                        }.padding(9).allowsHitTesting(false)
+                    }
+                }
             VStack(alignment: .leading, spacing: 8) {
-                Text(L("Sẵn sàng họp?", "Ready for the call?"))
-                    .font(.ui(15, weight: .bold))
-                    .foregroundStyle(.white)
+                if Theme.isF1 {
+                    HStack {
+                        RacingLabel(text: Racing.driver.team)
+                        Spacer()
+                        if let event = calendar.meetingRadio {
+                            RacingMeetingCountdown(start: event.start, compact: true)
+                        }
+                    }
+                } else {
+                    Text(L("Sẵn sàng họp?", "Ready for the call?"))
+                        .font(.ui(15, weight: .bold))
+                        .foregroundStyle(.white)
+                }
                 meeting
                 Spacer(minLength: 0)
                 MirrorButton(title: camera.mirrored ? L("Lật: gương", "Flip: mirror") : L("Lật: thật", "Flip: true view"),
@@ -26,6 +51,12 @@ struct MirrorView: View {
                              symbol: edge.isOn ? "lightbulb.fill" : "lightbulb",
                              active: edge.isOn) {
                     edge.cycle()
+                }
+                .overlay(alignment: .trailing) {
+                    if Theme.isF1 {
+                        RacingMeter(value: Double(edge.level.rawValue) / 3, count: 9, tint: edge.isOn ? Racing.ink : Racing.silver)
+                            .frame(width: 46, height: 6).padding(.trailing, 12).allowsHitTesting(false)
+                    }
                 }
                 .help(L("Viền sáng quanh màn hình để rọi mặt khi gọi video · bấm để đổi mức / tắt", "A glowing screen border that lights your face on calls · click to change level / turn off"))
             }
@@ -59,7 +90,7 @@ struct MirrorView: View {
                 .fill(.white.opacity(0.07))
                 .overlay(
                     VStack(spacing: 8) {
-                        Image(systemName: icon).font(.ui(24))
+                        RacingSymbol(symbol: icon, side: 30).font(.ui(24))
                         Text(text).font(.ui(12, weight: .semibold))
                     }
                     .foregroundStyle(.white.opacity(0.8))
@@ -71,7 +102,7 @@ struct MirrorView: View {
 
     @ViewBuilder
     private var meeting: some View {
-        if let next = calendar.nextEvent {
+        if let next = Theme.isF1 ? calendar.meetingRadio ?? calendar.nextEvent : calendar.nextEvent {
             HStack(spacing: 8) {
                 RoundedRectangle(cornerRadius: 1.5).fill(next.color).frame(width: 3, height: 30)
                 VStack(alignment: .leading, spacing: 2) {
@@ -117,7 +148,11 @@ private struct MirrorButton: View {
 
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: symbol)
+            Label {
+                Text(title)
+            } icon: {
+                RacingSymbol(symbol: symbol, side: 15)
+            }
                 .font(.ui(12, weight: .semibold))
                 .foregroundStyle(active ? Color(white: 0.12) : .white.opacity(0.9))
                 .lineLimit(1)

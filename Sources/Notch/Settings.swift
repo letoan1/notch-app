@@ -126,7 +126,8 @@ final class SettingsStore: ObservableObject {
             switch self {
             case .auto: return L("Tự động", "Automatic")
             case .artwork: return L("Ảnh bìa", "Album art")
-            case .equalizer: return L("Sóng nhạc", "Music bars")
+            case .equalizer:
+                return Theme.isF1 ? L("Đếm ngược bài hát", "Track countdown") : L("Sóng nhạc", "Music bars")
             case .meeting: return L("Cuộc họp kế tiếp", "Next meeting")
             case .battery: return L("Pin", "Battery")
             case .clock: return L("Giờ", "Time")
@@ -162,6 +163,7 @@ final class SettingsStore: ObservableObject {
     }
 
     @Published var language: Language { didSet { save(language.rawValue, "language") } }
+    @Published var racingNumber: Int { didSet { save(racingNumber, "f1.driver") } }
     @Published var theme: Theme { didSet { save(theme.rawValue, "theme") } }
     @Published var openMode: OpenMode { didSet { save(openMode.rawValue, "openMode") } }
     /// Key mới "hoverDelay2": giá trị cũ (mặc định 0) không chặn chế độ Thông minh thành mặc định.
@@ -215,6 +217,7 @@ final class SettingsStore: ObservableObject {
     private init() {
         let d = UserDefaults.standard
         language = Language(rawValue: d.string(forKey: "language") ?? "") ?? .auto
+        racingNumber = Racing.driver.id
         theme = Theme(rawValue: d.string(forKey: "theme") ?? "") ?? .standard
         openMode = OpenMode(rawValue: d.string(forKey: "openMode") ?? "") ?? .hover
         hoverDelay = d.object(forKey: "hoverDelay2") as? Double ?? Self.smartHover
