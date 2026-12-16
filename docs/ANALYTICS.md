@@ -1,6 +1,6 @@
 # Thống kê ẩn danh
 
-Roost gửi tối đa một ping mỗi ngày (theo giờ UTC) để biết có bao nhiêu người dùng, tính năng nào được dùng và bản nào hay lỗi. Tính năng bật sẵn và tắt được ở **Cài đặt › Chung › Thống kê ẩn danh**. Nút **Dữ liệu sẽ gửi** hiện nguyên văn ping kế tiếp. Màn hướng dẫn lúc mở app lần đầu cũng có công tắc này.
+Roost gửi thống kê một lần mỗi ngày UTC và cập nhật phiên bản ngay khi mở bản mới để biết có bao nhiêu người dùng, tính năng nào được dùng và bản nào hay lỗi. Tính năng bật sẵn và tắt được ở **Cài đặt › Chung › Thống kê ẩn danh**. Nút **Dữ liệu sẽ gửi** hiện nguyên văn ping kế tiếp. Màn hướng dẫn lúc mở app lần đầu cũng có công tắc này.
 
 ## Gửi đi những gì
 
@@ -30,11 +30,17 @@ Không gửi: nội dung tin nhắn, tên bài hát, câu hỏi, tên file, đư
 
 ## Khi nào gửi
 
-Không có timer. Roost kiểm "hôm nay đã gửi chưa" lúc mở app (sau 12 giây, để kịp đếm crash), lúc máy thức dậy và mỗi lần mở notch. Gửi lỗi thì thử lại ở lần kích hoạt sau, không quá một lần mỗi giờ. Bộ đếm chỉ trừ phần đã gửi thành công. Tắt công tắc thì xoá bộ đếm và không gửi gì nữa. Chế độ chụp giao diện (`ROOST_SNAPSHOT_DIR`) và `ROOST_NO_STATS=1` cũng không gửi. `ROOST_STATS_URL` đổi địa chỉ nhận (để thử với `wrangler dev`).
+Mỗi ngày UTC bắt đầu lúc 07:00 giờ Việt Nam. Roost kiểm tra lúc mở app (thường sau 12 giây để kịp đếm crash), lúc máy thức dậy và mỗi lần mở notch. Khi bản mới mở lần đầu sau nâng cấp, Roost kiểm tra ngay, kể cả khi bản cũ chỉ lưu ngày gửi.
+
+- Nếu hôm nay chưa gửi, Roost gửi thống kê ngày kèm phiên bản mới.
+- Nếu hôm nay đã gửi, Roost chỉ gửi mã cài đặt cũ và phiên bản mới kèm thông tin giao thức, ví dụ `{"v":1,"kind":"version","install":"0b6f3c1e-8a2d-4c5e-9f10-1234567890ab","ver":"1.8.1"}`. Gói này không thay đổi bộ đếm trên máy hoặc trên máy chủ.
+- Roost chỉ lưu phiên bản đã gửi sau khi máy chủ báo thành công. Mở lại cùng phiên bản trong ngày không gửi thêm. Nếu gửi lỗi, Roost thử lại ở lần kích hoạt sau, cách lần thử trước ít nhất một giờ trong cùng ngày và lần chạy.
+
+Bộ đếm chỉ trừ phần đã gửi thành công trong gói thống kê ngày. Tắt công tắc thì xoá bộ đếm và không gửi gì nữa. Chế độ chụp giao diện (`ROOST_SNAPSHOT_DIR`) và `ROOST_NO_STATS=1` cũng không gửi. `ROOST_STATS_URL` đổi địa chỉ nhận (để thử với `wrangler dev`).
 
 ## Server
 
-`server/stats`: Cloudflare Worker `roost-stats` + D1 `roost-stats`, một dòng cho mỗi máy mỗi ngày (máy gửi lại trong ngày thì ghi đè). `POST /v1/ping` kiểm từng trường (`parsePing`), sai là bỏ cả ping. Không có endpoint đọc: chỉ chủ tài khoản Cloudflare xem được, qua wrangler.
+`server/stats`: Cloudflare Worker `roost-stats` + D1 `roost-stats`, một dòng cho mỗi cặp `(day, install)`. `POST /v1/ping` kiểm từng trường. Gói đầy đủ (`parsePing`) ghi đè nếu gửi lại trong ngày. Gói `kind=version` chỉ sửa cột `ver` của dòng hiện có trong ngày UTC, trả 409 nếu thiếu dòng. Không cần đổi schema. Triển khai Worker trước khi phân phối bản app hỗ trợ gói này. Không có endpoint đọc: chỉ chủ tài khoản Cloudflare xem được, qua wrangler.
 
 Dựng lần đầu:
 

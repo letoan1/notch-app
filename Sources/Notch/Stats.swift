@@ -1,15 +1,15 @@
 import AppKit
 import SwiftUI
 
-/// Thống kê ẩn danh: tối đa một ping mỗi ngày (UTC) lên Worker roost-stats. Chi tiết: docs/ANALYTICS.md.
+/// Thống kê ẩn danh mỗi ngày UTC. Khi đổi phiên bản trong ngày chỉ cập nhật phiên bản.
 /// Chỉ gồm mã cài đặt ngẫu nhiên, phiên bản, macOS, chip, ngôn ngữ, giao diện, tính năng đang bật,
 /// số lần dùng và số lần crash. Không nội dung, tên, đường dẫn hay IP. Tắt ở Cài đặt › Chung.
-/// Không timer: gửi lúc mở app, lúc máy thức dậy và lúc mở notch, nếu hôm nay chưa gửi.
+/// Không timer: kiểm tra lúc mở app, lúc máy thức dậy và lúc mở notch.
 @MainActor
 final class Stats: ObservableObject {
     static let shared = Stats()
 
-    static let endpoint = URL(string: ProcessInfo.processInfo.environment["ROOST_STATS_URL"]
+    nonisolated static let endpoint = URL(string: ProcessInfo.processInfo.environment["ROOST_STATS_URL"]
                               ?? "https://roost-stats.toan-le.workers.dev/v1/ping")!
 
     enum Event: String {
@@ -23,6 +23,7 @@ final class Stats: ObservableObject {
         static let enabled = "stats.enabled", install = "stats.install", first = "stats.first"
         static let counts = "stats.counts", crashes = "stats.crashes", unclean = "stats.unclean"
         static let running = "stats.running", lastSent = "stats.lastSent"
+        static let lastVersion = "stats.lastSentVersion"
     }
 
     @Published var enabled: Bool {
@@ -32,18 +33,22 @@ final class Stats: ObservableObject {
         }
     }
 
-    private let d = UserDefaults.standard
+    private let d: UserDefaults
+    private let version: String
     private var inFlight = false
-    private var lastAttempt: Date?
+    private var lastAttempt: (day: String, time: Date)?
     private var started = false
     /// Chụp ảnh giao diện hoặc ROOST_NO_STATS=1: không đếm, không gửi.
     private let disabledByEnv: Bool = {
         let env = ProcessInfo.processInfo.environment
-        return env["ROOST_SNAPSHOT_DIR"].map { !$0.isEmpty } ?? false || env["ROOST_NO_STATS"] == "1"
+        return !(env["ROOST_SNAPSHOT_DIR"] ?? "").isEmpty || env["ROOST_NO_STATS"] == "1"
     }()
 
-    private init() {
-        enabled = UserDefaults.standard.object(forKey: Key.enabled) as? Bool ?? true
+    private init(defaults: UserDefaults = .standard,
+                 version: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0") {
+        d = defaults
+        self.version = version
+        enabled = defaults.object(forKey: Key.enabled) as? Bool ?? true
     }
 
     /// Gọi một lần lúc mở app.
@@ -59,7 +64,11 @@ final class Stats: ObservableObject {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { Stats.shared.sendIfDue() }
         }
-        // Sau CrashReport.checkOnLaunch (4 s) để ping đầu tiên có luôn crash vừa rồi.
+        // Các bản cũ chỉ lưu ngày gửi. Lần mở đầu sau nâng cấp cũng cần báo phiên bản.
+        if d.string(forKey: Key.lastSent) != nil && d.string(forKey: Key.lastVersion) != version {
+            sendIfDue()
+        }
+        // Bình thường chờ CrashReport.checkOnLaunch (4 s) để ping đầu tiên có luôn crash vừa rồi.
         DispatchQueue.main.asyncAfter(deadline: .now() + 12) { MainActor.assumeIsolated { Stats.shared.sendIfDue() } }
     }
 
@@ -78,7 +87,8 @@ final class Stats: ObservableObject {
     }
 
     private func reset() {
-        for k in [Key.counts, Key.crashes, Key.unclean, Key.lastSent] { d.removeObject(forKey: k) }
+        // Giữ mốc đã gửi để bật lại trong ngày không ghi đè thống kê trước đó.
+        for k in [Key.counts, Key.crashes, Key.unclean] { d.removeObject(forKey: k) }
     }
 
     // MARK: - Gửi
@@ -91,31 +101,48 @@ final class Stats: ObservableObject {
         return f.string(from: Date())
     }
 
+    private enum Report: Equatable {
+        case daily
+        case versionOnly(install: String)
+    }
+
+    private func reportDue(on day: String) -> Report? {
+        guard d.string(forKey: Key.lastSent) == day,
+              let install = d.string(forKey: Key.install) else { return .daily }
+        guard d.string(forKey: Key.lastVersion) != version else { return nil }
+        return .versionOnly(install: install)
+    }
+
     func sendIfDue() {
-        guard enabled, !disabledByEnv, !inFlight, d.string(forKey: Key.lastSent) != Self.today else { return }
+        guard enabled, !disabledByEnv, !inFlight else { return }
+        let day = Self.today
+        guard let report = reportDue(on: day) else { return }
         // Lỗi mạng: thử lại ở lần kích hoạt sau, nhưng không quá một lần mỗi giờ.
-        if let last = lastAttempt, Date().timeIntervalSince(last) < 3600 { return }
-        lastAttempt = Date()
+        if let last = lastAttempt, last.day == day, Date().timeIntervalSince(last.time) < 3600 { return }
+        lastAttempt = (day, Date())
         inFlight = true
-        let payload = self.payload()
+        let payload = payload(for: report)
+        Task {
+            let ok = await Self.post(payload)
+            inFlight = false
+            guard ok else { return }
+            lastAttempt = nil
+            recordSuccess(report, day: day, payload: payload)
+        }
+    }
+
+    private func recordSuccess(_ report: Report, day: String, payload: [String: Any]) {
+        d.set(version, forKey: Key.lastVersion)
+        guard report == .daily else { return }
+        d.set(day, forKey: Key.lastSent)
+        // Trừ đúng phần đã gửi: lượt dùng phát sinh trong lúc gửi để dành cho ping sau.
         let sentCounts = payload["counts"] as? [String: Int] ?? [:]
         let sentCrashes = payload["crashes"] as? Int ?? 0, sentUnclean = payload["unclean"] as? Int ?? 0
-        let day = Self.today
-        Task.detached(priority: .utility) {
-            let ok = await Self.post(payload)
-            await MainActor.run {
-                let s = Stats.shared
-                s.inFlight = false
-                guard ok else { return }
-                s.d.set(day, forKey: Key.lastSent)
-                // Trừ đúng phần đã gửi: lượt dùng phát sinh trong lúc gửi để dành cho ping sau.
-                var counts = s.d.dictionary(forKey: Key.counts) as? [String: Int] ?? [:]
-                for (k, n) in sentCounts { counts[k] = max((counts[k] ?? 0) - n, 0) }
-                s.d.set(counts.filter { $0.value > 0 }, forKey: Key.counts)
-                s.d.set(max(s.d.integer(forKey: Key.crashes) - sentCrashes, 0), forKey: Key.crashes)
-                s.d.set(max(s.d.integer(forKey: Key.unclean) - sentUnclean, 0), forKey: Key.unclean)
-            }
-        }
+        var counts = d.dictionary(forKey: Key.counts) as? [String: Int] ?? [:]
+        for (k, n) in sentCounts { counts[k] = max((counts[k] ?? 0) - n, 0) }
+        d.set(counts.filter { $0.value > 0 }, forKey: Key.counts)
+        d.set(max(d.integer(forKey: Key.crashes) - sentCrashes, 0), forKey: Key.crashes)
+        d.set(max(d.integer(forKey: Key.unclean) - sentUnclean, 0), forKey: Key.unclean)
     }
 
     nonisolated private static func post(_ payload: [String: Any]) async -> Bool {
@@ -132,6 +159,13 @@ final class Stats: ObservableObject {
 
     /// Đúng những gì được gửi (Cài đặt › Chung › Xem dữ liệu gửi hiện nguyên văn).
     func payload() -> [String: Any] {
+        payload(for: reportDue(on: Self.today) ?? .daily)
+    }
+
+    private func payload(for report: Report) -> [String: Any] {
+        if case let .versionOnly(install) = report {
+            return ["v": 1, "kind": "version", "install": install, "ver": version]
+        }
         let install = d.string(forKey: Key.install) ?? {
             let id = UUID().uuidString.lowercased()
             d.set(id, forKey: Key.install)
@@ -150,7 +184,7 @@ final class Stats: ObservableObject {
         #endif
         return [
             "v": 1, "install": install, "first": first,
-            "ver": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0",
+            "ver": version,
             "os": "\(v.majorVersion).\(v.minorVersion)", "arch": arch,
             "lang": Lang.isVietnamese ? "vi" : "en",
             "theme": Self.name(Theme.current.rawValue),
@@ -192,6 +226,43 @@ final class Stats: ObservableObject {
     }
 }
 
+#if DEBUG
+extension Stats {
+    /// Dùng bộ nhớ riêng, không gửi mạng và không đụng thống kê thật.
+    static func selfTest() {
+        let suite = "roost-stats-test-\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let day = "2026-12-16", next = "2026-12-17"
+        let install = UUID().uuidString.lowercased()
+        let stats = Stats(defaults: defaults, version: "1.8.1")
+        precondition(stats.reportDue(on: day) == .daily)
+        defaults.set(install, forKey: Key.install)
+        defaults.set(day, forKey: Key.lastSent) // Bản cũ chưa lưu phiên bản đã gửi.
+        defaults.set(["notch_open": 8], forKey: Key.counts)
+        defaults.set(2, forKey: Key.crashes)
+        defaults.set(1, forKey: Key.unclean)
+        let report = Report.versionOnly(install: install)
+        precondition(stats.reportDue(on: day) == report)
+        let body = stats.payload(for: report)
+        precondition(NSDictionary(dictionary: body).isEqual(to: ["v": 1, "kind": "version", "install": install, "ver": "1.8.1"]))
+        precondition(stats.reportDue(on: day) == report) // Chưa có phản hồi thành công.
+        stats.recordSuccess(report, day: day, payload: body)
+        precondition(Stats(defaults: defaults, version: "1.8.1").reportDue(on: day) == nil)
+        precondition(Stats(defaults: defaults, version: "1.8.2").reportDue(on: day) == report)
+        precondition(stats.reportDue(on: next) == .daily)
+        precondition(defaults.dictionary(forKey: Key.counts) as? [String: Int] == ["notch_open": 8])
+        precondition(defaults.integer(forKey: Key.crashes) == 2 && defaults.integer(forKey: Key.unclean) == 1)
+        stats.recordSuccess(.daily, day: next, payload: ["counts": ["notch_open": 7], "crashes": 1, "unclean": 1])
+        precondition(stats.reportDue(on: next) == nil)
+        precondition(defaults.dictionary(forKey: Key.counts) as? [String: Int] == ["notch_open": 1])
+        precondition(defaults.integer(forKey: Key.crashes) == 1 && defaults.integer(forKey: Key.unclean) == 0)
+        precondition(defaults.string(forKey: Key.install) == install)
+        print("Stats self-test passed")
+    }
+}
+#endif
+
 // MARK: - Cài đặt
 
 /// Công tắc thống kê, dùng ở Cài đặt › Chung và màn hướng dẫn lần đầu.
@@ -203,8 +274,8 @@ struct StatsSection: View {
                  note: L("Giúp biết có bao nhiêu người dùng, tính năng nào hay được dùng và bản nào hay lỗi. Không có nội dung, tên file, tên người hay địa chỉ IP. Mã nguồn công khai để bạn tự kiểm tra.",
                          "Shows how many people use Roost, which features get used and which versions crash. No content, file names, people's names or IP addresses. The source is public so you can check.")) {
             SToggleRow(icon: "chart.bar", title: L("Gửi thống kê ẩn danh", "Share anonymous stats"),
-                       detail: L("Mỗi ngày một lần: phiên bản, macOS, giao diện, tính năng đang bật, số lần dùng và số lần crash.",
-                                 "Once a day: version, macOS, theme, features turned on, usage counts and crash counts."),
+                       detail: L("Gửi thống kê mỗi ngày một lần. Khi nâng cấp trong ngày, Roost chỉ gửi mã cài đặt ẩn danh và phiên bản mới.",
+                                 "Daily stats. When you update later that day, Roost sends only the anonymous install ID and new version."),
                        divider: false, isOn: $stats.enabled)
             SRow("doc.text.magnifyingglass", L("Dữ liệu sẽ gửi", "What gets sent")) {
                 Button(L("Xem", "Show")) { Self.showPayload() }.controlSize(.small)
@@ -216,8 +287,8 @@ struct StatsSection: View {
         let data = (try? JSONSerialization.data(withJSONObject: Stats.shared.payload(), options: [.prettyPrinted, .sortedKeys])) ?? Data()
         let alert = NSAlert()
         alert.messageText = L("Ping thống kê kế tiếp", "Next stats ping")
-        alert.informativeText = L("Gửi tới \(Stats.endpoint.host ?? "") tối đa một lần mỗi ngày. \"install\" là mã ngẫu nhiên tạo trên máy này, không gắn với bạn.",
-                                  "Sent to \(Stats.endpoint.host ?? "") at most once a day. \"install\" is a random ID made on this Mac, not tied to you.")
+        alert.informativeText = L("Gửi tới \(Stats.endpoint.host ?? "") hằng ngày và cập nhật phiên bản khi nâng cấp. \"install\" là mã ngẫu nhiên tạo trên máy này, không gắn với bạn.",
+                                  "Sent to \(Stats.endpoint.host ?? "") daily, with a version update on upgrade. \"install\" is a random ID made on this Mac, not tied to you.")
         let text = NSTextView(frame: NSRect(x: 0, y: 0, width: 420, height: 260))
         text.string = String(decoding: data, as: UTF8.self)
         text.font = .monospacedSystemFont(ofSize: 11, weight: .regular)

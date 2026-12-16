@@ -30,6 +30,30 @@ describe("ping", () => {
     expect(r.day).toBe(new Date().toISOString().slice(0, 10));
   });
 
+  it("updates only the version on the same install and UTC day, even on retries", async () => {
+    const install = crypto.randomUUID();
+    const update = { v: 1, kind: "version", install, ver: "1.8.0" };
+    const read = async () => (await DB.prepare("SELECT * FROM pings WHERE install = ?").bind(install).all()).results;
+    expect((await post({ ...good, install, crashes: 2 })).status).toBe(204);
+    const [before] = await read();
+    for (const ver of ["1.8.0", "1.8.0", "1.8.1"]) {
+      expect((await post({ ...update, ver })).status).toBe(204);
+      expect(await read()).toEqual([{ ...before, ver }]);
+    }
+    await DB.prepare("UPDATE pings SET day = '2000-01-01' WHERE install = ?").bind(install).run();
+    expect((await post(update)).status).toBe(409);
+    expect(await read()).toEqual([{ ...before, day: "2000-01-01", ver: "1.8.1" }]);
+  });
+
+  it("rejects malformed version updates without inserting a machine", async () => {
+    const update = { v: 1, kind: "version", install: crypto.randomUUID(), ver: "1.8.0" };
+    for (const bad of [{ v: 2 }, { install: "bad" }, { ver: "" }, { ver: "a".repeat(25) }, { counts: {} }]) {
+      expect((await post({ ...update, ...bad })).status).toBe(400);
+    }
+    expect((await post(update)).status).toBe(409);
+    expect(await DB.prepare("SELECT 1 FROM pings WHERE install = ?").bind(update.install).first()).toBeNull();
+  });
+
   it("rejects malformed pings", async () => {
     for (const bad of [
       { ...good, v: 2 }, { ...good, install: "me@example.com" }, { ...good, arch: "ppc" },

@@ -1,4 +1,4 @@
-# Thống kê ẩn danh của Roost: mỗi máy gửi tối đa một ping mỗi ngày (xem docs/ANALYTICS.md).
+# Thống kê ẩn danh của Roost: mỗi máy một dòng mỗi ngày UTC, nâng cấp trong ngày chỉ sửa phiên bản (xem docs/ANALYTICS.md).
 # Không lưu IP, quốc gia hay user agent; chỉ những trường trong src/index.ts.
 name = "roost-stats"
 main = "src/index.ts"

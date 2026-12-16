@@ -49,9 +49,19 @@ export default {
     if (text.length > MAX_BODY) return new Response("too large", { status: 413 });
     let body: unknown;
     try { body = JSON.parse(text); } catch { return new Response("bad json", { status: 400 }); }
+    const day = new Date().toISOString().slice(0, 10);
+    // Bản mới mở sau ping trong ngày. Không tạo dòng hoặc ghi đè bộ đếm đã nhận.
+    if (body && typeof body === "object" && "kind" in body) {
+      const p = body as Record<string, unknown>;
+      if (p.kind !== "version" || p.v !== 1 || !str(p.install, UUID) || !str(p.ver, VER) || Object.keys(p).length !== 4) {
+        return new Response("bad version update", { status: 400 });
+      }
+      const result = await env.DB.prepare("UPDATE pings SET ver = ? WHERE day = ? AND install = ?")
+        .bind(p.ver, day, p.install).run();
+      return new Response(null, { status: result.meta.changes ? 204 : 409 });
+    }
     const p = parsePing(body);
     if (!p) return new Response("bad ping", { status: 400 });
-    const day = new Date().toISOString().slice(0, 10);
     await env.DB.prepare(
       `INSERT INTO pings (day, install, first, ver, os, arch, lang, theme, features, counts, crashes, unclean)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
