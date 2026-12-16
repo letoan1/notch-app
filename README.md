@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/letoan1/notch-app/releases/download/v1.7.3/Roost-1.7.3.dmg"><b>Tải Roost cho Mac (.dmg)</b></a>
+  <a href="https://github.com/letoan1/notch-app/releases/download/v1.8.0/Roost-1.8.0.dmg"><b>Tải Roost cho Mac (.dmg)</b></a>
   &nbsp;·&nbsp;
   <a href="site/index.html">Trang giới thiệu</a>
   &nbsp;·&nbsp;
@@ -32,7 +32,7 @@
   <img src="docs/hero.svg" alt="Roost: notch MacBook đang mở với hàng tab, trình phát nhạc và lịch" width="100%">
 </p>
 
-<p align="center"><sub>English: Roost is a free, open-source notch app for macOS 14+. Music, calendar, a file shelf, a camera mirror, Claude Code approvals and four themed skins, with near-zero CPU while idle. The UI is in Vietnamese and English.</sub></p>
+<p align="center"><sub>English: Roost is a free, open-source notch app for macOS 14+. Music, calendar, a file shelf, a camera mirror, Claude Code approvals and five themes, with near-zero CPU while idle. The UI is in Vietnamese and English.</sub></p>
 
 ---
 
@@ -42,7 +42,7 @@
 |:---|:---|:---|
 | **🎧 Nhạc của mọi app**<br>Spotify, Apple Music, YouTube, Podcasts. Ảnh bìa, tua, sóng nhạc; lời bài hát với Spotify, Apple Music và YouTube Music. Nhiều app cùng phát thì chuyển qua lại ngay trên notch. | **🤖 Duyệt Claude Code ngay trên notch**<br>Cho phép, từ chối hay trả lời câu hỏi mà không phải quay lại terminal. Xem luôn mức dùng 5 giờ, 7 ngày. | **📥 Khay file kéo thả**<br>Cất tạm file, ảnh chụp màn hình tự vào khay, AirDrop bằng chuột phải. |
 | **📅 Lịch và cuộc họp**<br>Dải 7 ngày, một nút vào Meet, Zoom hay Teams. | **🔊 Âm thanh từng app**<br>Chọn loa, mic, chỉnh âm lượng tổng và riêng từng app đang phát. | **🪞 Gương camera**<br>Soi mặt trước khi họp, kèm đèn viền khi thiếu sáng. |
-| **🎨 Bốn giao diện có câu chuyện**<br>Mặc định, Pixel 8-bit, Cassette, Van Gogh. Mỗi tab hoạt động theo theme. | **🪶 Nhẹ tới mức quên là nó đang chạy**<br>0,01% CPU khi thu gọn, không vòng lặp nền. | **🔒 Không tài khoản, không theo dõi**<br>Thống kê ẩn danh mỗi ngày một lần, tắt được. Quyền chỉ xin khi bạn dùng tới. Mac có tai thỏ hay không đều dùng được. |
+| **🎨 Năm giao diện**<br>Mặc định, Pixel 8-bit, Cassette, Béret và F1. Mỗi tab hoạt động theo theme. | **🪶 Nhẹ tới mức quên là nó đang chạy**<br>0,01% CPU khi thu gọn, không vòng lặp nền. | **🔒 Không tài khoản, không theo dõi**<br>Thống kê ẩn danh mỗi ngày một lần, tắt được. Quyền chỉ xin khi bạn dùng tới. Mac có tai thỏ hay không đều dùng được. |
 
 ## Bắt đầu trong một phút
 
@@ -54,11 +54,21 @@ Rê chuột lên notch là xong. Phím tắt mặc định: <kbd>⌥</kbd> <kbd>
 
 ---
 
-## Bốn giao diện, bốn câu chuyện
+## Năm giao diện
 
-<p align="center"><img src="docs/themes/gallery.svg" alt="Bốn giao diện của Roost: Mặc định, Pixel 8-bit, Cassette và Van Gogh" width="100%"></p>
+Chọn Mặc định, Pixel 8-bit, Cassette, Béret hoặc F1 trong **Cài đặt › Giao diện**. [Xem thử từng giao diện](https://roost-flame.vercel.app/#themes).
 
-Đổi trong **Cài đặt › Giao diện**, notch đổi ngay. Ba theme Pixel, Cassette và Van Gogh không chỉ đổi màu: mỗi tab có hành vi và hiệu ứng chuyển cảnh riêng.
+<details open>
+<summary><b>🏁 F1</b> · Đường đua, phiên tập trung và bảng hạn mức AI</summary>
+<br>
+<p align="center"><img src="site/assets/shots/f1-media.webp" alt="Xe trong gara và chiến thuật ba phiên tập trung" width="100%"></p>
+
+Chọn tay đua yêu thích và xem xe chạy một vòng theo tiến độ bài hát. Bạn có thể xếp tối đa sáu phiên tập trung, mỗi phiên dài 15, 30 hoặc 60 phút, nghỉ 5 phút giữa các phiên.
+
+<p align="center"><img src="site/assets/shots/f1-ai.webp" alt="Bảng Timing Tower hiển thị lần đặt lại hạn mức sắp tới của Codex 5H" width="100%"></p>
+
+Trong tab mức dùng AI, **Next reset** cho biết dịch vụ nào (Claude hoặc Codex) và hạn mức nào (5H hoặc 7D) sẽ được đặt lại trước.
+</details>
 
 <details>
 <summary><b>👾 Pixel 8-bit</b>: máy game thùng, nghe hết bài là LEVEL UP</summary>
@@ -77,11 +87,9 @@ Trình phát là cuộn băng có hai trục quay; kéo ngang thân băng để 
 </details>
 
 <details>
-<summary><b>🌻 Van Gogh</b>: xưởng vẽ sơn dầu, hoạ sĩ tí hon đi trên vệt cọ</summary>
+<summary><b>🎨 Béret</b> · Biểu tượng vẽ tay và lịch đóng dấu</summary>
 <br>
-<p align="center"><img src="docs/themes/vangogh.svg" alt="Giao diện Van Gogh" width="100%"></p>
-
-Nền notch là tranh sơn dầu kiểu "Đêm đầy sao". Thanh tiến độ là vệt cọ vàng, ảnh bìa được vẽ lại thành tranh. Ngày có họp mọc hoa hướng dương, càng nhiều họp hoa càng to. Khay trống là bức "Giỏ táo"; file thả vào hiện dần như được vẽ lên. Gương có nút Nét cọ vẽ lại hình camera theo thời gian thực và nút Chụp chân dung. Yêu cầu của Claude là lá thư viết tay.
+<p align="center"><img src="site/assets/shots/beret-media.webp" alt="Giao diện Béret với trình phát nhạc và lịch" width="100%"></p>
 </details>
 
 ---

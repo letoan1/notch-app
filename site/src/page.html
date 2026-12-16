@@ -203,9 +203,9 @@ h2.d{font-size:clamp(54px,8.6vw,138px);margin:18px 0 22px}
 .todo.has-img{display:block;margin-top:40px}
 .todo.has-img img{border-radius:24px}
 
-/* themes: a deck of real captures */
+/* themes: a deck of theme previews */
 .themes{background:var(--tb);color:var(--paper);transition:background-color .7s var(--ease);overflow:hidden}
-.themes[data-t=standard]{--tb:#17130f}.themes[data-t=pixel]{--tb:#1d0f3a}.themes[data-t=cassette]{--tb:#2a1a0e}.themes[data-t=vangogh]{--tb:#0b1a44}.themes[data-t=beret]{--tb:#0d2438}
+.themes[data-t=standard]{--tb:#17130f}.themes[data-t=pixel]{--tb:#1d0f3a}.themes[data-t=cassette]{--tb:#2a1a0e}.themes[data-t=f1]{--tb:#241513}.themes[data-t=beret]{--tb:#0d2438}
 .themes .sub{color:rgba(241,236,226,.75)}
 .themes h2 .serif{color:var(--lime)}
 .tlist{display:flex;flex-wrap:wrap;gap:6px 26px;margin:40px 0 46px}
@@ -221,7 +221,7 @@ h2.d{font-size:clamp(54px,8.6vw,138px);margin:18px 0 22px}
 .w-standard{background:radial-gradient(70% 90% at 20% 120%,#ff7a3c,transparent 60%),radial-gradient(60% 90% at 90% 120%,#c2185b,transparent 60%),linear-gradient(#211528,#3a1b20)}
 .w-pixel{background:radial-gradient(70% 90% at 20% 120%,#ff4fb4,transparent 60%),radial-gradient(60% 90% at 90% 120%,#6a4cff,transparent 60%),linear-gradient(#170c36,#2b1050)}
 .w-cassette{background:radial-gradient(70% 90% at 20% 120%,#ffa24c,transparent 60%),radial-gradient(60% 90% at 90% 120%,#b2552a,transparent 60%),linear-gradient(#2a190c,#43250f)}
-.w-vangogh{background:radial-gradient(70% 90% at 20% 120%,#ffd24a,transparent 60%),radial-gradient(60% 90% at 90% 120%,#2b6cff,transparent 60%),linear-gradient(#0a1640,#13265e)}
+.w-f1{background:radial-gradient(70% 90% at 20% 120%,#ff8000,transparent 60%),radial-gradient(60% 90% at 90% 120%,#fa3427,transparent 60%),linear-gradient(#15171d,#3d1a13)}
 .w-beret{background:radial-gradient(70% 90% at 20% 120%,#7cc4ff,transparent 60%),radial-gradient(60% 90% at 90% 120%,#3a7bd5,transparent 60%),linear-gradient(#0c1f33,#14324d)}
 .tbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:18px;margin-top:48px}
 .tbar p{max-width:560px;color:rgba(241,236,226,.8)}
@@ -506,7 +506,7 @@ footer a:hover{color:var(--paper)}
   </div>
 </section>
 
-<div class="caps" id="tapes" aria-label="[[Ảnh chụp thật của mọi giao diện||Real captures of every theme]]">
+<div class="caps" id="tapes" aria-label="[[Xem trước từng giao diện||Theme previews]]">
   <div class="caprow"><div class="tr">{{marq1}}</div></div>
   <div class="caprow rev" aria-hidden="true"><div class="tr">{{marq2}}</div></div>
 </div>
@@ -593,14 +593,14 @@ footer a:hover{color:var(--paper)}
       <button class="tn" role="tab" aria-selected="true" data-t="standard">[[Mặc định||Default]]<img src="{{root}}assets/shots/pet-standard.webp" width="60" height="64" alt=""></button>
       <button class="tn" role="tab" aria-selected="false" data-t="pixel">Pixel<img src="{{root}}assets/shots/pet-pixel.webp" width="60" height="64" alt="" style="image-rendering:pixelated"></button>
       <button class="tn" role="tab" aria-selected="false" data-t="cassette">Cassette<img src="{{root}}assets/shots/pet-cassette.webp" width="60" height="64" alt=""></button>
-      <button class="tn" role="tab" aria-selected="false" data-t="vangogh">Van Gogh<img src="{{root}}assets/shots/pet-vangogh.webp" width="60" height="64" alt=""></button>
+      <button class="tn" role="tab" aria-selected="false" data-t="f1">F1<img src="{{root}}assets/shots/pet-f1.webp" width="60" height="64" alt=""></button>
       <button class="tn" role="tab" aria-selected="false" data-t="beret">Béret<img src="{{root}}assets/shots/pet-beret.webp" width="60" height="64" alt=""></button>
     </div>
     <div class="deck rv" id="deck" role="img" aria-label="[[Ảnh chụp thật của giao diện đang chọn||Real capture of the selected theme]]">
       <div class="card w-standard" data-t="standard" style="--d:0"><img loading="lazy" src="{{root}}assets/shots/standard-media.webp" width="1440" height="376" alt=""><span class="mono">[[Mặc định||Default]] / [[ảnh chụp thật||real capture]]</span></div>
       <div class="card w-pixel" data-t="pixel" style="--d:1"><img loading="lazy" src="{{root}}assets/shots/pixel-media.webp" width="1440" height="376" alt=""><span class="mono">Pixel 8-bit / [[ảnh chụp thật||real capture]]</span></div>
       <div class="card w-cassette" data-t="cassette" style="--d:2"><img loading="lazy" src="{{root}}assets/shots/cassette-media.webp" width="1440" height="376" alt=""><span class="mono">Cassette / [[ảnh chụp thật||real capture]]</span></div>
-      <div class="card w-vangogh" data-t="vangogh" style="--d:3"><img loading="lazy" src="{{root}}assets/shots/vangogh-media.webp" width="1440" height="376" alt=""><span class="mono">Van Gogh / [[ảnh chụp thật||real capture]]</span></div>
+      <div class="card w-f1" data-t="f1" style="--d:3"><img loading="lazy" src="{{root}}assets/shots/f1-media.webp" width="1440" height="376" alt=""><span class="mono">F1 / [[xem trước||preview]]</span></div>
       <div class="card w-beret" data-t="beret" style="--d:4"><img loading="lazy" src="{{root}}assets/shots/beret-media.webp" width="1440" height="376" alt=""><span class="mono">Béret / [[ảnh chụp thật||real capture]]</span></div>
     </div>
     <div class="tbar">
@@ -628,7 +628,7 @@ footer a:hover{color:var(--paper)}
       <div class="stk" style="left:6%;top:14%;--r:-8deg;--dl:0s" role="img" aria-label="[[Cáo nhỏ, giao diện Mặc định||Little fox, Default theme]]"><span class="disc"><img loading="lazy" src="{{root}}assets/shots/pet-standard.webp" width="60" height="64" alt=""></span><b>[[Cáo nhỏ||Little fox]]</b></div>
       <div class="stk px" style="left:27%;top:44%;--r:6deg;--dl:.4s" role="img" aria-label="[[Khủng long, giao diện Pixel||Pixel dino, Pixel theme]]"><span class="disc"><img loading="lazy" src="{{root}}assets/shots/pet-pixel.webp" width="60" height="64" alt=""></span><b>[[Khủng long||Pixel dino]]</b></div>
       <div class="stk" style="left:45%;top:10%;--r:-3deg;--dl:.8s" role="img" aria-label="[[Walkman, giao diện Cassette||Walkman, Cassette theme]]"><span class="disc"><img loading="lazy" src="{{root}}assets/shots/pet-cassette.webp" width="60" height="64" alt=""></span><b>Walkman</b></div>
-      <div class="stk" style="left:63%;top:46%;--r:9deg;--dl:1.2s" role="img" aria-label="[[Hoạ sĩ tí hon, giao diện Van Gogh||Tiny painter, Van Gogh theme]]"><span class="disc"><img loading="lazy" src="{{root}}assets/shots/pet-vangogh.webp" width="60" height="64" alt=""></span><b>[[Hoạ sĩ||Painter]]</b></div>
+      <div class="stk" style="left:63%;top:46%;--r:9deg;--dl:1.2s" role="img" aria-label="[[Tay đua tí hon, giao diện F1||Tiny driver, F1 theme]]"><span class="disc"><img loading="lazy" src="{{root}}assets/shots/pet-f1.webp" width="60" height="64" alt=""></span><b>[[Tay đua||Driver]]</b></div>
       <div class="stk" style="left:80%;top:12%;--r:-10deg;--dl:1.6s" role="img" aria-label="[[Ma Béret, giao diện Béret||Béret ghost, Béret theme]]"><span class="disc"><img loading="lazy" src="{{root}}assets/shots/pet-beret.webp" width="60" height="64" alt=""></span><b>[[Ma Béret||Béret ghost]]</b></div>
       <span class="drag-hint serif" aria-hidden="true">[[kéo chúng đi đâu tuỳ bạn||put them wherever you like]] ↖</span>
     </div>
@@ -638,7 +638,7 @@ footer a:hover{color:var(--paper)}
       <div class="prem-txt rv">
         <span class="ptape mono">[[Miễn phí, thú cưng trên màn hình||Free, a pet for your desktop]]</span>
         <h3 class="d">[[Bạn gõ phím,<br><em class="serif">mèo gõ theo.</em>||You type,<br><em class="serif">the cat types too.</em>]]</h3>
-        <p>[[Mới trong {{version}}: một chú mèo ngồi sau bàn phím tí hon ở góc màn hình. Bạn bấm phím nào, chân nó bấm đúng phím đó. Xoa đầu là nó híp mắt, nhạc lên là nó nhún, ngừng gõ một lúc là nó cuộn tròn ngủ. Gõ thử vài phím ngay trên trang này xem.||New in {{version}}: a cat behind a tiny keyboard in the corner of your screen. Press a key and its paw presses the same one. Pat its head and it melts, play music and it bobs along, stop typing for a while and it curls up for a nap. Try typing a few keys right here.]]</p>
+        <p>[[Một chú mèo ngồi sau bàn phím tí hon ở góc màn hình. Bạn bấm phím nào, chân nó bấm đúng phím đó. Xoa đầu là nó híp mắt, nhạc lên là nó nhún, ngừng gõ một lúc là nó cuộn tròn ngủ. Gõ thử vài phím ngay trên trang này xem.||A cat behind a tiny keyboard in the corner of your screen. Press a key and its paw presses the same one. Pat its head and it melts, play music and it bobs along, stop typing for a while and it curls up for a nap. Try typing a few keys right here.]]</p>
         <div class="ctas">
           <a class="btn btn-ink" href="{{dmg}}"><svg class="apple" aria-hidden="true"><use href="#apple"/></svg>[[Tải Roost||Download Roost]]</a>
         </div>
@@ -849,8 +849,8 @@ $$('.key').forEach(k=>k.addEventListener('click',()=>press(k)));
 addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&(e.code==='KeyY'||e.code==='KeyN')){const k=$('.key.'+(e.code==='KeyY'?'y':'n'));const b=k.getBoundingClientRect();if(b.top<innerHeight&&b.bottom>0){e.preventDefault();press(k)}}});
 
 // themes: a deck of captures, the chosen one on top
-const D={standard:'[[Đen tuyền, gọn gàng, hợp với macOS.||Pure black and tidy, right at home on macOS.]]',pixel:'[[Khung pixel, chữ VT323 và thanh EXP lên cấp theo bài hát.||Pixel frames, VT323 type and an EXP bar that levels up with each song.]]',cassette:'[[Băng cassette quay khi phát nhạc, lịch bàn xé từng tờ.||A cassette that spins as music plays, and a tear-off desk calendar.]]',vangogh:'[[Nền Đêm đầy sao, nút vàng như nét cọ.||A Starry Night backdrop with golden, brushstroke buttons.]]',beret:'[[Icon vẽ tay xanh da trời, lịch đóng dấu hình nhỏ cho ngày đã qua.||Hand-drawn sky-blue icons, and a calendar that stamps each day gone by.]]'};
-const N={standard:'[[Mặc định||Default]]',pixel:'Pixel 8-bit',cassette:'Cassette',vangogh:'Van Gogh',beret:'Béret'};
+const D={standard:'[[Đen tuyền, gọn gàng, hợp với macOS.||Pure black and tidy, right at home on macOS.]]',pixel:'[[Khung pixel, chữ VT323 và thanh EXP lên cấp theo bài hát.||Pixel frames, VT323 type and an EXP bar that levels up with each song.]]',cassette:'[[Băng cassette quay khi phát nhạc, lịch bàn xé từng tờ.||A cassette that spins as music plays, and a tear-off desk calendar.]]',f1:'[[Xe chạy theo bài hát. Mở tab mức dùng AI để xem hạn mức nào của Claude hay Codex sắp được đặt lại.||Your car laps the circuit as the song plays. Open AI usage to see which Claude or Codex limit resets next.]]',beret:'[[Icon vẽ tay xanh da trời, lịch đóng dấu hình nhỏ cho ngày đã qua.||Hand-drawn sky-blue icons, and a calendar that stamps each day gone by.]]'};
+const N={standard:'[[Mặc định||Default]]',pixel:'Pixel 8-bit',cassette:'Cassette',f1:'F1',beret:'Béret'};
 const T=Object.keys(N),ts=$('#themes'),tn=$$('.tn'),tc=$$('#ttabs .chip'),cards=$$('.card'),td=$('#tdesc');let ti=0,tk='media';
 const showT=()=>{const th=T[ti];cards.forEach((c,i)=>c.style.setProperty('--d',(i-ti+5)%5));sel(tn,tn[ti]);ts.dataset.t=th;td.innerHTML='<b>'+N[th]+'.</b> '+D[th]};
 tn.forEach((b,i)=>b.addEventListener('click',()=>{ti=i;showT()}));

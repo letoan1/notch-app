@@ -10,7 +10,7 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parent
 SITE = SRC.parent
 REPO = SITE.parent
-SIZE_MB = 21  # cỡ file .dmg (MB), sửa khi bản mới nặng hơn nhiều
+SIZE_MB = 28  # cỡ file .dmg (MB), sửa khi bản mới nặng hơn nhiều
 
 version = plistlib.loads((REPO / "Info.plist").read_bytes())["CFBundleShortVersionString"]
 dmg = f"https://github.com/letoan1/notch-app/releases/download/v{version}/Roost-{version}.dmg"
@@ -36,13 +36,13 @@ def releases(lang):
 
 
 NAMES = {"standard": ("Mặc định", "Default"), "pixel": ("Pixel 8-bit",) * 2, "cassette": ("Cassette",) * 2,
-         "vangogh": ("Van Gogh",) * 2, "beret": ("Béret",) * 2}
+         "f1": ("F1",) * 2, "beret": ("Béret",) * 2}
 TABS = {"media": ("nhạc", "music"), "ai": ("mức dùng AI", "AI usage"), "tray": ("khay file", "file tray"),
         "system": ("hệ thống", "system")}
-ROW1 = [(t, "media") for t in NAMES] + [("pixel", "ai"), ("vangogh", "system"), ("cassette", "tray")]
-ROW2 = [("beret", "ai"), ("standard", "system"), ("vangogh", "tray"), ("cassette", "ai"), ("pixel", "system"),
-        ("beret", "tray"), ("standard", "ai"), ("vangogh", "ai")]
-DOT = {"standard": "var(--ink)", "pixel": "var(--lime)", "cassette": "var(--o)", "vangogh": "var(--blue)", "beret": "var(--pink)"}
+ROW1 = [(t, "media") for t in NAMES] + [("pixel", "ai"), ("f1", "system"), ("cassette", "tray")]
+ROW2 = [("beret", "ai"), ("standard", "system"), ("f1", "tray"), ("cassette", "ai"), ("pixel", "system"),
+        ("beret", "tray"), ("standard", "ai"), ("f1", "ai")]
+DOT = {"standard": "var(--ink)", "pixel": "var(--lime)", "cassette": "var(--o)", "f1": "#f54937", "beret": "var(--pink)"}
 
 
 def marquee(row, lang, root, alt=True):
